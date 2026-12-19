@@ -3,7 +3,10 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>モナタイムズ | MONA TIMES</title>
+  <title>The Mona Times | モナタイムズ</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=UnifrakturMaguntia&family=Playfair+Display:wght@700&display=swap" rel="stylesheet" />
   <style>
     :root {
       --paper: #f8f5ef;
@@ -30,20 +33,38 @@
       text-align: center;
       border-top: 4px solid var(--rule);
       border-bottom: 4px double var(--rule);
-      padding: 16px 8px 12px;
+      padding: 10px 8px 14px;
       margin-bottom: 12px;
     }
-    .masthead .kicker {
-      font-size: 0.72rem;
-      letter-spacing: 0.22em;
+    .masthead-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+      font-size: 0.7rem;
+      letter-spacing: 0.18em;
       color: var(--muted);
-      font-family: system-ui, -apple-system, sans-serif;
+      font-family: "Playfair Display", Georgia, serif;
+      text-transform: uppercase;
+      border-bottom: 1px solid var(--rule-light);
+      padding-bottom: 6px;
+      margin-bottom: 8px;
     }
     .masthead h1 {
       margin: 4px 0 6px;
-      font-size: clamp(2rem, 6vw, 3.2rem);
-      letter-spacing: 0.12em;
-      line-height: 1.1;
+      font-family: "UnifrakturMaguntia", "Playfair Display", Georgia, "Times New Roman", serif;
+      font-weight: 400;
+      font-size: clamp(2.4rem, 7.2vw, 4.1rem);
+      letter-spacing: 0.03em;
+      line-height: 1.08;
+      color: var(--ink);
+    }
+    .masthead-sub {
+      font-size: 0.76rem;
+      letter-spacing: 0.16em;
+      color: var(--muted);
+      font-family: system-ui, -apple-system, sans-serif;
     }
     .meta-bar {
       display: flex;
@@ -303,8 +324,20 @@
       display: flex;
       justify-content: space-between;
       align-items: baseline;
-      gap: 8px;
-      margin-bottom: 2px;
+      flex-wrap: wrap;
+      gap: 4px 10px;
+      margin-bottom: 3px;
+    }
+    .tx-bundle-items {
+      margin: 4px 0;
+      font-size: 0.78rem;
+      line-height: 1.5;
+      color: var(--ink);
+      word-break: break-all;
+    }
+    .tx-bundle-items a {
+      color: var(--accent);
+      text-decoration: underline;
     }
     .tx-badge {
       display: inline-block;
@@ -492,8 +525,13 @@
 <body>
   <div class="page">
     <header class="masthead">
-      <div class="kicker">MONACOIN COMMUNITY DIGEST • PORTAL.N-ISTA.ORG</div>
-      <h1>モナタイムズ</h1>
+      <div class="masthead-top">
+        <span>EST. 2026</span>
+        <span>MONACOIN COMMUNITY DIGEST</span>
+        <span>PORTAL.N-ISTA.ORG</span>
+      </div>
+      <h1>The Mona Times</h1>
+      <div class="masthead-sub">モナタイムズ — 非公式モナコイン日刊情報紙</div>
     </header>
 
     <div class="meta-bar">
@@ -538,7 +576,7 @@
     </main>
 
     <footer>
-      モナタイムズ — 自動巡回＋AIひと言解説による非公式モナコイン情報紙
+      The Mona Times（モナタイムズ）— 自動巡回＋AIひと言解説による非公式モナコイン情報紙
       <button id="toggle-admin" class="footer-link" type="button">AIソース操作</button>
     </footer>
   </div>
@@ -560,6 +598,16 @@
 
     function getItemDate(item) {
       return item && (item.publishedAt || item.published_at || item.fetched_at || '');
+    }
+
+    function getItemTimestamp(item) {
+      const raw = getItemDate(item);
+      const t = raw ? new Date(raw).getTime() : 0;
+      return isNaN(t) ? 0 : t;
+    }
+
+    function sortByNewest(list) {
+      return (list || []).slice().sort((a, b) => getItemTimestamp(b) - getItemTimestamp(a));
     }
 
     function getItemImage(item) {
@@ -661,14 +709,14 @@
     }
 
     function buildBalancedFrontPageItems() {
-      const siteItems = allItems.filter(i => i.type === 'site');
+      const siteItems = sortByNewest(allItems.filter(i => i.type === 'site'));
       const cardItems = allItems.filter(i => i.type === 'monacard');
       const onchainItems = allItems.filter(i => i.type === 'onchain');
 
-      const cardsPool = cardItems.length ? cardItems : featuredMonacards;
-      const onchainPool = onchainItems.length ? onchainItems : featuredOnchain;
+      const cardsPool = sortByNewest(cardItems.length ? cardItems : featuredMonacards);
+      const onchainPool = sortByNewest(onchainItems.length ? onchainItems : featuredOnchain);
 
-      // 一面トップはWebサイト最新記事を優先、それ以下を各タブからバランスよく交互配置
+      // 各タブから最新の記事をバランスよくピックアップし、全体を新しい順で並べる
       const picked = [];
       const seenUrl = new Set();
       const pushUnique = (item) => {
@@ -679,28 +727,18 @@
         picked.push(item);
       };
 
-      if (siteItems.length) pushUnique(siteItems[0]);
+      siteItems.slice(0, 4).forEach(pushUnique);
+      cardsPool.slice(0, 3).forEach(pushUnique);
+      onchainPool.slice(0, 2).forEach(pushUnique);
 
-      const buckets = [
-        siteItems.slice(1, 5),
-        cardsPool.slice(0, 3),
-        onchainPool.slice(0, 2)
-      ];
-      let added = true;
-      let idx = 0;
-      while (added && picked.length < 10) {
-        added = false;
-        for (const b of buckets) {
-          if (idx < b.length) {
-            pushUnique(b[idx]);
-            added = true;
-            if (picked.length >= 10) break;
-          }
-        }
-        idx++;
+      // 枠に空きがあれば残りの最新記事で補完
+      if (picked.length < 9) {
+        sortByNewest(allItems).forEach(item => {
+          if (picked.length < 9 && item.type !== 'monadom') pushUnique(item);
+        });
       }
 
-      return picked.length ? picked : allItems.slice(0, 10);
+      return sortByNewest(picked).slice(0, 9);
     }
 
     function renderArticleList(container, list, headerHtml = '', afterLeadHtml = '') {
@@ -915,7 +953,7 @@
         return;
       }
 
-      const filtered = allItems.filter(i => i.type === currentType);
+      const filtered = sortByNewest(allItems.filter(i => i.type === currentType));
       if (!filtered.length) {
         if (currentType === 'onchain') {
           fetchOnchainLive(container);
@@ -966,9 +1004,57 @@
           throw new Error(data.error || '取引履歴の取得に失敗しました');
         }
 
-        const monaTxs = Array.isArray(data.monaTxs) ? data.monaTxs : (Array.isArray(data.txs) ? data.txs : []);
-        const receivedTokens = Array.isArray(data.receivedTokens) ? data.receivedTokens : [];
+        const rawMonaTxs = Array.isArray(data.monaTxs) ? data.monaTxs : (Array.isArray(data.txs) ? data.txs : []);
+        const rawReceived = Array.isArray(data.receivedTokens) ? data.receivedTokens : [];
         const monaVal = data.monaBalance ?? data.estimatedBalance;
+
+        // 念のためフロント側でも同一txidの重複行を1本に集約
+        const monaTxs = [];
+        const seenMonaTx = new Map();
+        for (const tx of rawMonaTxs) {
+          const id = String(tx.txid || tx.tx_hash || tx.hash || '').trim();
+          if (id && seenMonaTx.has(id)) {
+            const prev = seenMonaTx.get(id);
+            prev._mergedCount = (prev._mergedCount || 1) + 1;
+            prev.signedAmount = (prev.direction === 'out' ? '-' : '+') + prev._mergedCount + '種';
+            prev.asset = '一括送受信';
+            continue;
+          }
+          const copy = Object.assign({}, tx, { txid: id });
+          if (id) seenMonaTx.set(id, copy);
+          monaTxs.push(copy);
+        }
+
+        const receivedTokens = [];
+        const seenRecvTx = new Map();
+        for (const tok of rawReceived) {
+          const id = String(tok.txid || '').trim();
+          const unitItem = {
+            asset: tok.asset || '',
+            displayName: tok.displayName || tok.asset || 'トークン',
+            quantity: tok.quantity || '1',
+            isMonacard: Boolean(tok.isMonacard),
+            ownerName: tok.ownerName || '',
+            image: tok.image || '',
+            url: tok.url || ''
+          };
+          const itemsArr = Array.isArray(tok.items) && tok.items.length ? tok.items : [unitItem];
+          if (id && seenRecvTx.has(id)) {
+            const prev = seenRecvTx.get(id);
+            prev.items.push(...itemsArr);
+            prev.count = prev.items.length;
+            prev.isMonacard = prev.isMonacard || Boolean(tok.isMonacard);
+            if (!prev.image && tok.image) prev.image = tok.image;
+            continue;
+          }
+          const entry = Object.assign({}, tok, {
+            txid: id,
+            items: itemsArr.slice(),
+            count: itemsArr.length
+          });
+          if (id) seenRecvTx.set(id, entry);
+          receivedTokens.push(entry);
+        }
 
         const summaryItems = [];
         if (monaVal !== null && monaVal !== undefined && monaVal !== '') {
@@ -1012,14 +1098,36 @@
               const badge = tok.isMonacard ? 'モナカード' : 'トークン';
               const time = tok.timestamp ? formatDate(tok.timestamp) : '';
               const peer = shortAddr(tok.from || '-');
-              const titleHtml = `<a href="${escapeAttr(safeUrl(tok.url))}" target="_blank" rel="noopener noreferrer">${escapeHtml(tok.displayName || tok.asset)}</a>`;
-              const subParts = [`相手: ${peer}`];
-              if (tok.ownerName) subParts.push(`作者: ${tok.ownerName}`);
-              if (tok.memo) subParts.push(`メモ: ${tok.memo}`);
+              const hash = tok.txid || '';
+              const txLink = hash
+                ? ` ｜ <a href="https://mpchain.info/tx/${encodeURIComponent(hash)}" target="_blank" rel="noopener noreferrer">TX</a>`
+                : '';
               const thumbUrl = safeUrl(tok.image) !== '#' ? safeUrl(tok.image) : '';
               const thumbHtml = thumbUrl
                 ? `<img class="tx-thumb" src="${escapeAttr(thumbUrl)}" alt="${escapeAttr(tok.displayName || '')}" loading="lazy" referrerpolicy="no-referrer" onerror="this.style.display='none'" />`
                 : '';
+
+              const isBundle = tok.items && tok.items.length > 1;
+              let headlineHtml = '';
+              let bundleHtml = '';
+              const subParts = [`相手: ${peer}`];
+
+              if (isBundle) {
+                const totalQty = tok.totalQuantity || tok.items.reduce((a, i) => a + (Number(i.quantity) || 0), 0);
+                headlineHtml = `+${escapeHtml(totalQty)}（${tok.items.length}種まとめて受取）`;
+                const shown = tok.items.slice(0, 5).map(i =>
+                  `<a href="${escapeAttr(safeUrl(i.url))}" target="_blank" rel="noopener noreferrer">${escapeHtml(i.displayName || i.asset)}</a>×${escapeHtml(i.quantity || '1')}`
+                );
+                if (tok.items.length > 5) shown.push(`他 ${tok.items.length - 5} 種`);
+                bundleHtml = `<div class="tx-bundle-items">${shown.join('、')}</div>`;
+              } else {
+                const one = (tok.items && tok.items[0]) || tok;
+                const titleHtml = `<a href="${escapeAttr(safeUrl(one.url || tok.url))}" target="_blank" rel="noopener noreferrer">${escapeHtml(one.displayName || one.asset)}</a>`;
+                headlineHtml = `+${escapeHtml(one.quantity || '1')} ${titleHtml}`;
+                if (one.ownerName) subParts.push(`作者: ${one.ownerName}`);
+              }
+              if (tok.memo) subParts.push(`メモ: ${tok.memo}`);
+
               return `
                 <div class="tx-row${thumbHtml ? ' tx-row-with-thumb' : ''}">
                   ${thumbHtml}
@@ -1027,11 +1135,12 @@
                     <div class="tx-row-top">
                       <span class="tx-in">
                         <span class="tx-badge">${escapeHtml(badge)}</span>
-                        <span class="tx-amount">+${escapeHtml(tok.quantity || '1')} ${titleHtml}</span>
+                        <span class="tx-amount">${headlineHtml}</span>
                       </span>
                       <span class="tx-meta">${escapeHtml(time)}</span>
                     </div>
-                    <div class="tx-meta">${escapeHtml(subParts.join(' ／ '))}</div>
+                    ${bundleHtml}
+                    <div class="tx-meta">${escapeHtml(subParts.join(' ／ '))}${txLink}</div>
                   </div>
                 </div>
               `;
