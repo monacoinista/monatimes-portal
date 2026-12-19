@@ -188,13 +188,29 @@
       font-family: system-ui, -apple-system, sans-serif;
     }
     .grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
-      gap: 20px;
+      column-count: 3;
+      column-gap: 24px;
+      column-rule: 1px solid var(--rule-light);
+    }
+    @media (max-width: 820px) {
+      .grid {
+        column-count: 2;
+      }
+    }
+    @media (max-width: 540px) {
+      .grid {
+        column-count: 1;
+        column-rule: none;
+      }
     }
     .article {
+      display: inline-block;
+      width: 100%;
+      break-inside: avoid;
+      -webkit-column-break-inside: avoid;
       border-top: 1px solid var(--rule);
       padding-top: 12px;
+      margin-bottom: 20px;
     }
     .article .tag-line {
       display: flex;
@@ -212,7 +228,7 @@
       margin: 0 0 6px;
       font-size: 1.05rem;
       line-height: 1.4;
-      word-break: break-all;
+      overflow-wrap: anywhere;
     }
     .article h3 a {
       color: inherit;
@@ -223,7 +239,7 @@
       margin: 0;
       font-size: 0.88rem;
       color: #2f2b27;
-      word-break: break-all;
+      overflow-wrap: anywhere;
     }
     .section-heading {
       margin: 24px 0 12px;
@@ -422,7 +438,7 @@
       font-size: 0.72rem;
       font-family: system-ui, -apple-system, sans-serif;
       color: var(--ink);
-      word-break: break-all;
+      overflow-wrap: anywhere;
     }
     .duel-vs-label {
       font-weight: 700;
@@ -591,6 +607,7 @@
     let featuredMonacards = [];
     let featuredOnchain = [];
     let featuredMonachaya = [];
+    let featuredMonatalk = [];
     let liveOnchainData = null;
     let liveMonadomData = null;
     let liveMonacardItems = null;
@@ -715,13 +732,31 @@
       `;
     }
 
+    function isMonatalkArticle(item) {
+      const u = String((item && item.url) || '');
+      return /monatalk\.com\/article\.php/i.test(u);
+    }
+
+    function isMonachayaThread(item) {
+      const u = String((item && item.url) || '');
+      return /monachaya\.party\/thread\//i.test(u);
+    }
+
     function mergeUniqueSiteItems(baseSiteItems) {
-      // モナ茶屋スレッド更新（同一スレッドは最新の書き込みを優先）＋既存Web記事を統合
+      // もなとーく個別記事・モナ茶屋スレッド更新がある場合は各トップURL単体の旧記事を除外して統合
+      const hasTalkArticles = featuredMonatalk.length > 0 || baseSiteItems.some(isMonatalkArticle);
+      const hasChayaThreads = featuredMonachaya.length > 0 || baseSiteItems.some(isMonachayaThread);
+
       const merged = [];
       const seenBaseUrl = new Set();
-      const all = sortByNewest([...featuredMonachaya, ...baseSiteItems]);
+      const all = sortByNewest([...featuredMonatalk, ...featuredMonachaya, ...baseSiteItems]);
       for (const item of all) {
-        const baseKey = String(item.url || '').replace(/#.*$/, '');
+        const rawUrl = String(item.url || '').trim();
+        const rawSrc = String(item.source || '').trim();
+        if (/モナレッジ|monaledge/i.test(rawSrc + ' ' + rawUrl)) continue;
+        const baseKey = rawUrl.replace(/#.*$/, '');
+        if (hasTalkArticles && /^https?:\/\/monatalk\.com\/?$/i.test(baseKey)) continue;
+        if (hasChayaThreads && /^https?:\/\/monachaya\.party\/?$/i.test(baseKey)) continue;
         if (baseKey && seenBaseUrl.has(baseKey)) continue;
         if (baseKey) seenBaseUrl.add(baseKey);
         merged.push(item);
@@ -729,15 +764,49 @@
       return merged;
     }
 
+    function scoreMonachayaThread(item) {
+      const hoursAgo = Math.max(0, (Date.now() - getItemTimestamp(item)) / 3600000);
+      const recency = Math.max(0, 120 - hoursAgo);
+      const replyBonus = (item.isUpdated ? 40 : 0) + Math.min(20, Number(item.deltaPosts || 0) * 10);
+      const tipBonus = Number(item.tipMona || 0) >= 0.1 ? 25 : (Number(item.tipMona || 0) > 0 ? 10 : 0);
+      return recency + replyBonus + tipBonus;
+    }
+
+    function scoreMonatalkArticle(item) {
+      const hoursAgo = Math.max(0, (Date.now() - getItemTimestamp(item)) / 3600000);
+      const recency = Math.max(0, 168 - hoursAgo);
+      const cmtBonus = Math.min(30, Number(item.commentCount || 0) * 10);
+      const imgBonus = getItemImage(item) ? 12 : 0;
+      return recency + cmtBonus + imgBonus;
+    }
+
     function buildBalancedFrontPageItems() {
-      const siteItems = mergeUniqueSiteItems(allItems.filter(i => i.type === 'site'));
+      const allSite = mergeUniqueSiteItems(allItems.filter(i => i.type === 'site'));
+
+      // ソース別の総合面掲載基準でピックアップ
+      // 1. もなとーく個別記事（鮮度＋コメント数＋画像で優先・最大3件）
+      const talkPool = allSite
+        .filter(isMonatalkArticle)
+        .sort((a, b) => scoreMonatalkArticle(b) - scoreMonatalkArticle(a));
+
+      // 2. モナ茶屋スレッド（1レス以上のアクティブスレのみ・鮮度＋新着増＋投げ銭優先・最大2件）
+      const chayaPool = allSite
+        .filter(item => {
+          if (!isMonachayaThread(item)) return false;
+          if (typeof item.postCount === 'number') return item.postCount >= 1;
+          return !/（全0レス）/.test(String(item.title || ''));
+        })
+        .sort((a, b) => scoreMonachayaThread(b) - scoreMonachayaThread(a));
+
+      // 3. その他Webサイト（モナレッジ・秘密結社にすた等・最大2件）
+      const otherSitePool = sortByNewest(allSite.filter(i => !isMonatalkArticle(i) && !isMonachayaThread(i)));
+
+      // 4. 新着Monacard（最大3件）・オンチェーン注目イベント（ある場合のみ最大1件）
       const cardItems = allItems.filter(i => i.type === 'monacard');
       const onchainItems = allItems.filter(i => i.type === 'onchain');
-
       const cardsPool = sortByNewest(cardItems.length ? cardItems : featuredMonacards);
       const onchainPool = sortByNewest(onchainItems.length ? onchainItems : featuredOnchain);
 
-      // 各タブから最新の記事をバランスよくピックアップし、全体を新しい順で並べる
       const picked = [];
       const seenUrl = new Set();
       const pushUnique = (item) => {
@@ -748,18 +817,14 @@
         picked.push(item);
       };
 
-      siteItems.slice(0, 4).forEach(pushUnique);
+      talkPool.slice(0, 3).forEach(pushUnique);
+      chayaPool.slice(0, 2).forEach(pushUnique);
+      otherSitePool.slice(0, 2).forEach(pushUnique);
       cardsPool.slice(0, 3).forEach(pushUnique);
-      onchainPool.slice(0, 2).forEach(pushUnique);
+      onchainPool.slice(0, 1).forEach(pushUnique);
 
-      // 枠に空きがあれば残りの最新記事で補完
-      if (picked.length < 9) {
-        sortByNewest(allItems).forEach(item => {
-          if (picked.length < 9 && item.type !== 'monadom') pushUnique(item);
-        });
-      }
-
-      return sortByNewest(picked).slice(0, 9);
+      // 最終的に全体を日時の新しい順で並べて、最新の動きが1面トップに来るようにする
+      return sortByNewest(picked).slice(0, 10);
     }
 
     function renderArticleList(container, list, headerHtml = '', afterLeadHtml = '') {
@@ -1353,6 +1418,7 @@
         featuredMonacards = Array.isArray(data.featuredMonacards) ? data.featuredMonacards : [];
         featuredOnchain = Array.isArray(data.featuredOnchain) ? data.featuredOnchain : [];
         featuredMonachaya = Array.isArray(data.featuredMonachaya) ? data.featuredMonachaya : [];
+        featuredMonatalk = Array.isArray(data.featuredMonatalk) ? data.featuredMonatalk : [];
         document.getElementById('edition-date').textContent = `最終更新: ${formatDate(data.updatedAt)}`;
         document.getElementById('edition-count').textContent = `掲載件数: ${allItems.length}件`;
         if (currentType !== 'wallet') render();

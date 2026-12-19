@@ -6,6 +6,12 @@ const MT_SHEETS = {
 };
 
 const MT_PRIORITY_KEYWORDS = ['モナ茶屋', 'もなとーく', 'モナトーク', 'monachaya', 'monatalk'];
+const MT_EXCLUDED_KEYWORDS = ['モナレッジ', 'monaledge'];
+
+function mtIsExcludedSource(obj) {
+  const hay = `${(obj && obj.source) || ''} ${(obj && obj.name) || ''} ${(obj && obj.url) || ''}`.toLowerCase();
+  return MT_EXCLUDED_KEYWORDS.some(k => hay.includes(k.toLowerCase()));
+}
 
 function doGet(e) {
   const params = (e && e.parameter) || {};
@@ -56,6 +62,7 @@ function doGet(e) {
     featuredMonacards: frontExtras.featuredMonacards || [],
     featuredOnchain: frontExtras.featuredOnchain || [],
     featuredMonachaya: frontExtras.featuredMonachaya || [],
+    featuredMonatalk: frontExtras.featuredMonatalk || [],
     items
   });
 }
@@ -105,7 +112,7 @@ function runCrawlAndSummarize() {
     throw new Error('sources または items シートが見つかりません');
   }
 
-  const sources = mtReadSourcesSheet().filter(s => mtIsEnabled(s.enabled));
+  const sources = mtReadSourcesSheet().filter(s => mtIsEnabled(s.enabled) && !mtIsExcludedSource(s));
   const sortedSources = sources.sort((a, b) => mtPriorityScore(b) - mtPriorityScore(a));
   const existingUrls = new Set(
     mtReadItemsSheet()
@@ -161,6 +168,18 @@ function runCrawlAndSummarize() {
     }
   } catch (err) {
     mtAppendLog('monachaya_error', String(err.message || err));
+  }
+
+  // 1c. もなとーくの個別記事を公式RSS＋トップ画像から取得して追記
+  try {
+    const talkArticles = mtFetchMonatalkArticles(6);
+    for (const art of talkArticles) {
+      if (!art.url || existingUrls.has(art.url)) continue;
+      existingUrls.add(art.url);
+      newEntries.push(art);
+    }
+  } catch (err) {
+    mtAppendLog('monatalk_error', String(err.message || err));
   }
 
   // 2. 新着モナカードを追加（モナダムタグ付きは自動で monadom 分類）
@@ -245,13 +264,13 @@ function runCrawlAndSummarize() {
   }
 }
 
-const MT_SNAPSHOT_VERSION = 3;
+const MT_SNAPSHOT_VERSION = 4;
 
 // 30分〜1時間トリガーでも単独実行できるスナップショット事前生成関数
 function refreshPortalSnapshot() {
   const nowIso = new Date().toISOString();
   const network = mtFetchMpchainNetwork();
-  const onchainItems = mtFetchOnchainEvents(12, network);
+  const onchainItems = mtFetchOnchainEvents(10, network);
   const aiSummary = mtSummarizeOnchainWithGemini(network, onchainItems);
   const onchainDigest = {
     updatedAt: nowIso,
@@ -269,7 +288,8 @@ function refreshPortalSnapshot() {
   const recentMonacards = mtFetchRecentMonacards(12);
   const prevFront = mtReadSnapshotFromSheet('front_extras');
   const prevPosMap = (prevFront && prevFront.monachayaPosMap) || {};
-  const chayaData = mtFetchMonachayaActiveThreads(5, prevPosMap);
+  const chayaData = mtFetchMonachayaActiveThreads(6, prevPosMap);
+  const monatalkArticles = mtFetchMonatalkArticles(6);
 
   const payloads = {
     front_extras: {
@@ -281,6 +301,7 @@ function refreshPortalSnapshot() {
       featuredMonacards: recentMonacards.filter(c => c.type === 'monacard').slice(0, 3),
       featuredOnchain: onchainItems.slice(0, 3),
       featuredMonachaya: chayaData.items,
+      featuredMonatalk: monatalkArticles,
       monachayaPosMap: chayaData.posMap
     },
     onchain_feed: {
@@ -581,6 +602,10 @@ function mtFetchMonachayaActiveThreads(limit, prevPosMap) {
         title: titleText,
         url: `https://monachaya.party/thread/${encodeURIComponent(tid)}${lastNo ? '#post-' + lastNo : ''}`,
         image: '',
+        postCount,
+        tipMona: tipMona ? Number(tipMona) : 0,
+        deltaPosts,
+        isUpdated,
         summary: summaryParts.join(' ／ ') || 'モナ茶屋のアクティブスレッドです。',
         publishedAt
       });
@@ -588,6 +613,86 @@ function mtFetchMonachayaActiveThreads(limit, prevPosMap) {
   } catch (_) {}
 
   return { items, posMap };
+}
+
+function mtFetchMonatalkArticles(limit) {
+  const maxItems = limit || 6;
+  const results = [];
+  try {
+    // 1. トップページHTMLから記事ごとのメイン画像・コメント数を抽出
+    const metaById = {};
+    try {
+      const topRes = UrlFetchApp.fetch('https://monatalk.com/', {
+        muteHttpExceptions: true,
+        headers: { 'User-Agent': 'MonaTimesBot/1.0 (+https://portal.n-ista.org/)' }
+      });
+      if (topRes.getResponseCode() === 200) {
+        const topHtml = topRes.getContentText() || '';
+        const articleRegex = /<article\b[^>]*>([\s\S]*?)<\/article>/gi;
+        let m;
+        while ((m = articleRegex.exec(topHtml)) !== null) {
+          const block = m[1] || '';
+          const idMatch = block.match(/article\.php\?id=(\d+)/i);
+          if (!idMatch) continue;
+          const id = idMatch[1];
+          const imgMatch = block.match(/class="item item2"[^>]*>[\s\S]*?<img[^>]+src=["']([^"']+)["']/i);
+          const cmtMatch = block.match(/コメント数:\s*(\d+)\s*件/);
+          const imgUrl = imgMatch && imgMatch[1] ? mtResolveUrl('https://monatalk.com/', imgMatch[1].trim()) : '';
+          metaById[id] = {
+            image: mtIsSafeHttpUrl(imgUrl) ? imgUrl : '',
+            commentCount: cmtMatch ? Number(cmtMatch[1]) : 0
+          };
+        }
+      }
+    } catch (_) {}
+
+    // 2. 公式RSS（全体公開記事のみ配信）から個別記事を取得
+    const rssRes = UrlFetchApp.fetch('https://monatalk.com/rss', {
+      muteHttpExceptions: true,
+      headers: { 'User-Agent': 'MonaTimesBot/1.0 (+https://portal.n-ista.org/)' }
+    });
+    if (rssRes.getResponseCode() !== 200) return [];
+    const xml = XmlService.parse(rssRes.getContentText());
+    const root = xml.getRootElement();
+    const channel = root.getChild('channel');
+    if (!channel) return [];
+    const items = channel.getChildren('item') || [];
+
+    for (const item of items.slice(0, maxItems)) {
+      const title = mtStripTags(mtChildText(item, 'title') || '無題').trim();
+      const url = mtResolveUrl('https://monatalk.com/', String(mtChildText(item, 'link') || '').trim());
+      if (!mtIsSafeHttpUrl(url)) continue;
+      const author = mtStripTags(mtChildText(item, 'author') || '').trim();
+      const desc = mtStripTags(mtChildText(item, 'description') || '').replace(/\s+/g, ' ').trim().slice(0, 90);
+      const cats = (item.getChildren('category') || []).map(c => mtStripTags(c.getText()).trim()).filter(Boolean);
+      const pub = mtChildText(item, 'pubDate');
+      const parsedDate = pub ? new Date(pub) : new Date();
+      const publishedAt = isNaN(parsedDate.getTime()) ? new Date().toISOString() : parsedDate.toISOString();
+
+      const idMatch = url.match(/article\.php\?id=(\d+)/i);
+      const extra = (idMatch && metaById[idMatch[1]]) || { image: '', commentCount: 0 };
+
+      const summaryParts = [];
+      if (author) summaryParts.push(`作者: ${author}`);
+      if (cats.length) summaryParts.push(`タグ: ${cats.join(', ')}`);
+      if (extra.commentCount > 0) summaryParts.push(`コメント ${extra.commentCount}件`);
+      if (desc) summaryParts.push(desc);
+
+      results.push({
+        type: 'site',
+        source: 'もなとーく',
+        title,
+        url,
+        image: extra.image || '',
+        author,
+        commentCount: extra.commentCount || 0,
+        summary: summaryParts.join(' ／ ') || 'もなとーくの新着記事です。',
+        publishedAt
+      });
+    }
+  } catch (_) {}
+
+  return results;
 }
 
 function mtMonadomCardThumbUrl(asset, imageNo) {
@@ -915,12 +1020,12 @@ function mtFetchOnchainEvents(limitCount, networkInfo) {
   const net = networkInfo || mtFetchMpchainNetwork();
   if (!net || !net.txIndex) return [];
 
-  // DEXの機械的注文(Order/Cancel)を除外し、発行・ディスペンサー・告知・送付などの注目イベントを最大45件遡って抽出
+  // DEXの機械的注文(Order/Cancel)を除外し、発行・ディスペンサー・告知・送付などの注目イベントを最大25件遡って抽出
   const ignoredTypes = { Order: true, Cancel: true };
   const highlightTypes = { Issuance: true, Dispenser: true, Dispense: true, Broadcast: true, Dividend: true };
   const highlighted = [];
   const others = [];
-  const maxScan = 45;
+  const maxScan = 25;
   const batchSize = 15;
 
   for (let offset = 0; offset < maxScan && (highlighted.length + others.length) < maxItems; offset += batchSize) {
@@ -974,7 +1079,7 @@ function mtSummarizeOnchainWithGemini(network, txs) {
   const breakdown = Object.keys(counts).map(k => `${k}:${counts[k]}件`).join('、');
   const blockText = network && network.blockHeight ? `最新ブロック #${network.blockHeight}` : 'モナコインチェーン';
   const unconfText = network ? `未確認TXはMONA ${network.unconfirmedMona || 0}件・XMP ${network.unconfirmedXmp || 0}件` : '';
-  const fallbackSummary = `${blockText}。${unconfText ? unconfText + '。' : ''}${breakdown ? 'DEX注文を除いた直近の注目イベントは' + breakdown + 'です。' : '直近45件では新規発行・ディスペンサー等の目立った動きは落ち着いています。'}`;
+  const fallbackSummary = `${blockText}。${unconfText ? unconfText + '。' : ''}${breakdown ? 'DEX注文を除いた直近の注目イベントは' + breakdown + 'です。' : '直近では新規発行・ディスペンサー等の目立った動きは落ち着いています。'}`;
 
   const apiKey = PropertiesService.getScriptProperties().getProperty('GEMINI_API_KEY');
   if (!apiKey) return fallbackSummary;
@@ -1540,7 +1645,7 @@ function mtReadItemsSheet() {
     const obj = {};
     headers.forEach((h, i) => obj[h] = r[i]);
     return obj;
-  }).reverse();
+  }).filter(item => !mtIsExcludedSource(item)).reverse();
 }
 
 function mtAppendLog(kind, detail) {
