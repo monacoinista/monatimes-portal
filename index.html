@@ -590,6 +590,7 @@
     let monadomSpotlight = null;
     let featuredMonacards = [];
     let featuredOnchain = [];
+    let featuredMonachaya = [];
     let liveOnchainData = null;
     let liveMonadomData = null;
     let liveMonacardItems = null;
@@ -650,6 +651,12 @@
       render();
     }
 
+    function normalizeSourceLabel(item) {
+      const src = String((item && item.source) || '').trim();
+      if (src === 'Monacard') return '新着Monacard';
+      return src;
+    }
+
     function buildArticleCardHtml(item) {
       const img = getItemImage(item);
       const photoHtml = img
@@ -658,7 +665,7 @@
       return `
         <article class="article">
           <div class="tag-line">
-            <span class="source">${escapeHtml(item.source)}</span>
+            <span class="source">${escapeHtml(normalizeSourceLabel(item))}</span>
             <time>${formatDate(getItemDate(item))}</time>
           </div>
           ${photoHtml}
@@ -708,8 +715,22 @@
       `;
     }
 
+    function mergeUniqueSiteItems(baseSiteItems) {
+      // モナ茶屋スレッド更新（同一スレッドは最新の書き込みを優先）＋既存Web記事を統合
+      const merged = [];
+      const seenBaseUrl = new Set();
+      const all = sortByNewest([...featuredMonachaya, ...baseSiteItems]);
+      for (const item of all) {
+        const baseKey = String(item.url || '').replace(/#.*$/, '');
+        if (baseKey && seenBaseUrl.has(baseKey)) continue;
+        if (baseKey) seenBaseUrl.add(baseKey);
+        merged.push(item);
+      }
+      return merged;
+    }
+
     function buildBalancedFrontPageItems() {
-      const siteItems = sortByNewest(allItems.filter(i => i.type === 'site'));
+      const siteItems = mergeUniqueSiteItems(allItems.filter(i => i.type === 'site'));
       const cardItems = allItems.filter(i => i.type === 'monacard');
       const onchainItems = allItems.filter(i => i.type === 'onchain');
 
@@ -721,7 +742,7 @@
       const seenUrl = new Set();
       const pushUnique = (item) => {
         if (!item) return;
-        const key = String(item.url || item.title || '');
+        const key = String(item.url || item.title || '').replace(/#.*$/, '');
         if (key && seenUrl.has(key)) return;
         if (key) seenUrl.add(key);
         picked.push(item);
@@ -749,7 +770,7 @@
           <span class="tag">${escapeHtml(LABELS[lead.type] || lead.type)}</span>
           <h2><a href="${escapeAttr(safeUrl(lead.url))}" target="_blank" rel="noopener noreferrer">${escapeHtml(lead.title)}</a></h2>
           <p>${escapeHtml(lead.summary || '')}</p>
-          <div class="byline">${escapeHtml(lead.source)} ｜ ${formatDate(getItemDate(lead))}</div>
+          <div class="byline">${escapeHtml(normalizeSourceLabel(lead))} ｜ ${formatDate(getItemDate(lead))}</div>
         </div>
       `;
       const leadPhotoHtml = leadImg
@@ -953,7 +974,9 @@
         return;
       }
 
-      const filtered = sortByNewest(allItems.filter(i => i.type === currentType));
+      const filtered = currentType === 'site'
+        ? mergeUniqueSiteItems(allItems.filter(i => i.type === 'site'))
+        : sortByNewest(allItems.filter(i => i.type === currentType));
       if (!filtered.length) {
         if (currentType === 'onchain') {
           fetchOnchainLive(container);
@@ -1329,6 +1352,7 @@
         monadomSpotlight = data.monadomSpotlight || null;
         featuredMonacards = Array.isArray(data.featuredMonacards) ? data.featuredMonacards : [];
         featuredOnchain = Array.isArray(data.featuredOnchain) ? data.featuredOnchain : [];
+        featuredMonachaya = Array.isArray(data.featuredMonachaya) ? data.featuredMonachaya : [];
         document.getElementById('edition-date').textContent = `最終更新: ${formatDate(data.updatedAt)}`;
         document.getElementById('edition-count').textContent = `掲載件数: ${allItems.length}件`;
         if (currentType !== 'wallet') render();

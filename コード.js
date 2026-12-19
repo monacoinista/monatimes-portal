@@ -55,6 +55,7 @@ function doGet(e) {
     monadomSpotlight: frontExtras.monadomSpotlight || null,
     featuredMonacards: frontExtras.featuredMonacards || [],
     featuredOnchain: frontExtras.featuredOnchain || [],
+    featuredMonachaya: frontExtras.featuredMonachaya || [],
     items
   });
 }
@@ -148,6 +149,20 @@ function runCrawlAndSummarize() {
     }
   }
 
+  // 1b. モナ茶屋スレッドの新着書き込みを専用APIから検知して追記（同一スレッドも新レス番号ごとに反映）
+  try {
+    const prevFront = mtReadSnapshotFromSheet('front_extras');
+    const prevPosMap = (prevFront && prevFront.monachayaPosMap) || {};
+    const chaya = mtFetchMonachayaActiveThreads(5, prevPosMap);
+    for (const th of chaya.items) {
+      if (!th.url || existingUrls.has(th.url)) continue;
+      existingUrls.add(th.url);
+      newEntries.push(th);
+    }
+  } catch (err) {
+    mtAppendLog('monachaya_error', String(err.message || err));
+  }
+
   // 2. 新着モナカードを追加（モナダムタグ付きは自動で monadom 分類）
   try {
     const cards = mtFetchRecentMonacards(10);
@@ -230,6 +245,8 @@ function runCrawlAndSummarize() {
   }
 }
 
+const MT_SNAPSHOT_VERSION = 3;
+
 // 30分〜1時間トリガーでも単独実行できるスナップショット事前生成関数
 function refreshPortalSnapshot() {
   const nowIso = new Date().toISOString();
@@ -250,18 +267,25 @@ function refreshPortalSnapshot() {
   const monadomCards = mtFetchMonadomOfficialCards(10);
   const monadomSpotlight = monadomDuels.length ? mtWriteSportsArticleForDuel(monadomDuels[0]) : null;
   const recentMonacards = mtFetchRecentMonacards(12);
+  const prevFront = mtReadSnapshotFromSheet('front_extras');
+  const prevPosMap = (prevFront && prevFront.monachayaPosMap) || {};
+  const chayaData = mtFetchMonachayaActiveThreads(5, prevPosMap);
 
   const payloads = {
     front_extras: {
       ok: true,
+      version: MT_SNAPSHOT_VERSION,
       updatedAt: nowIso,
       onchainDigest,
       monadomSpotlight,
       featuredMonacards: recentMonacards.filter(c => c.type === 'monacard').slice(0, 3),
-      featuredOnchain: onchainItems.slice(0, 3)
+      featuredOnchain: onchainItems.slice(0, 3),
+      featuredMonachaya: chayaData.items,
+      monachayaPosMap: chayaData.posMap
     },
     onchain_feed: {
       ok: true,
+      version: MT_SNAPSHOT_VERSION,
       updatedAt: nowIso,
       network,
       aiSummary,
@@ -270,12 +294,14 @@ function refreshPortalSnapshot() {
     },
     monadom_feed: {
       ok: true,
+      version: MT_SNAPSHOT_VERSION,
       updatedAt: nowIso,
       duels: monadomDuels,
       cards: monadomCards
     },
     monacard_feed: {
       ok: true,
+      version: MT_SNAPSHOT_VERSION,
       updatedAt: nowIso,
       count: recentMonacards.length,
       items: recentMonacards
@@ -340,8 +366,8 @@ function mtReadSnapshotFromSheet(key) {
 
 function mtGetSnapshotOrRefresh(key) {
   const existing = mtReadSnapshotFromSheet(key);
-  if (existing) return existing;
-  // 初回のみ（snapshot シートが空の場合）自動生成して保存
+  if (existing && Number(existing.version || 0) >= MT_SNAPSHOT_VERSION) return existing;
+  // 初回またはスナップショット形式更新時のみ自動生成して保存
   const fresh = refreshPortalSnapshot();
   return fresh[key] || { ok: false, error: 'snapshot not available' };
 }
@@ -476,7 +502,7 @@ function mtFetchRecentMonacards(limit) {
       const regSec = Number(detail.regist_time || detail.update_time || 0);
       return {
         type: isMonadom ? 'monadom' : 'monacard',
-        source: isMonadom ? 'Knights of Monadom' : 'Monacard',
+        source: isMonadom ? 'Knights of Monadom' : '新着Monacard',
         title,
         url,
         image: imgUrl,
@@ -484,6 +510,84 @@ function mtFetchRecentMonacards(limit) {
         publishedAt: regSec ? new Date(regSec * 1000).toISOString() : new Date().toISOString()
       };
     });
+}
+
+function mtFetchMonachayaActiveThreads(limit, prevPosMap) {
+  const maxItems = limit || 5;
+  const posMap = {};
+  const items = [];
+
+  try {
+    const res = UrlFetchApp.fetch('https://monachaya.party/api/v1/threads?limit=' + Math.max(maxItems, 8), {
+      muteHttpExceptions: true,
+      headers: { 'User-Agent': 'MonaTimesBot/1.0 (+https://portal.n-ista.org/)' }
+    });
+    if (res.getResponseCode() !== 200) return { items, posMap };
+    const json = JSON.parse(res.getContentText() || '{}');
+    const threads = Array.isArray(json.threads) ? json.threads.slice(0, maxItems) : [];
+    if (!threads.length) return { items, posMap };
+
+    // 各スレッドの最新レス情報を並列取得
+    const postReqs = threads.map(th => ({
+      url: 'https://monachaya.party/api/v1/thread/' + encodeURIComponent(String(th.thread_id)) + '/posts',
+      muteHttpExceptions: true,
+      headers: { 'User-Agent': 'MonaTimesBot/1.0 (+https://portal.n-ista.org/)' }
+    }));
+    const postResList = UrlFetchApp.fetchAll(postReqs);
+
+    for (let i = 0; i < threads.length; i++) {
+      const th = threads[i];
+      const tid = String(th.thread_id || '');
+      if (!tid) continue;
+
+      const postCount = Number(th.post_count || 0);
+      const lastPos = Number(th.last_pos || 0);
+      posMap[tid] = { lastPos, postCount };
+
+      const prev = prevPosMap && prevPosMap[tid];
+      const deltaPosts = prev ? Math.max(0, postCount - Number(prev.postCount || 0)) : 0;
+      const isUpdated = Boolean(prev && (lastPos > Number(prev.lastPos || 0) || deltaPosts > 0));
+
+      let lastPost = null;
+      try {
+        const pr = postResList[i];
+        if (pr && pr.getResponseCode() === 200) {
+          const pj = JSON.parse(pr.getContentText() || '{}');
+          const posts = Array.isArray(pj.posts) ? pj.posts : [];
+          if (posts.length) lastPost = posts[posts.length - 1];
+        }
+      } catch (_) {}
+
+      const lastNo = (lastPost && lastPost.no) || postCount || 0;
+      const tsSec = Number((lastPost && lastPost.timestamp) || th.created_at || 0);
+      const publishedAt = tsSec ? new Date(tsSec * 1000).toISOString() : new Date().toISOString();
+      const tipMona = th.tip_total ? (Number(th.tip_total) / 1e8).toFixed(4).replace(/\.?0+$/, '') : '';
+      const lastBody = (lastPost && lastPost.body)
+        ? String(lastPost.body).replace(/\s+/g, ' ').trim().slice(0, 75)
+        : String(th.description || '').replace(/\s+/g, ' ').trim().slice(0, 75);
+
+      const newBadge = isUpdated
+        ? (deltaPosts > 0 ? `【+${deltaPosts}新着】` : '【新着更新】')
+        : '';
+      const titleText = `${newBadge}${th.title || 'モナ茶屋スレッド'}（全${postCount}レス）`;
+      const summaryParts = [];
+      if (lastNo > 0) summaryParts.push(`最新 >>${lastNo}`);
+      if (tipMona && Number(tipMona) > 0) summaryParts.push(`計 ${tipMona} MONA`);
+      if (lastBody) summaryParts.push(`「${lastBody}」`);
+
+      items.push({
+        type: 'site',
+        source: 'モナ茶屋（スレッド更新）',
+        title: titleText,
+        url: `https://monachaya.party/thread/${encodeURIComponent(tid)}${lastNo ? '#post-' + lastNo : ''}`,
+        image: '',
+        summary: summaryParts.join(' ／ ') || 'モナ茶屋のアクティブスレッドです。',
+        publishedAt
+      });
+    }
+  } catch (_) {}
+
+  return { items, posMap };
 }
 
 function mtMonadomCardThumbUrl(asset, imageNo) {
@@ -811,33 +915,50 @@ function mtFetchOnchainEvents(limitCount, networkInfo) {
   const net = networkInfo || mtFetchMpchainNetwork();
   if (!net || !net.txIndex) return [];
 
-  const fetchCount = Math.min(Math.max(maxItems, 1), 15);
-  const requests = [];
-  for (let i = 0; i < fetchCount; i++) {
-    const idx = net.txIndex - i;
-    if (idx <= 0) break;
-    requests.push({
-      url: 'https://mpchain.info/api/tx/' + idx,
-      muteHttpExceptions: true
-    });
+  // DEXの機械的注文(Order/Cancel)を除外し、発行・ディスペンサー・告知・送付などの注目イベントを最大45件遡って抽出
+  const ignoredTypes = { Order: true, Cancel: true };
+  const highlightTypes = { Issuance: true, Dispenser: true, Dispense: true, Broadcast: true, Dividend: true };
+  const highlighted = [];
+  const others = [];
+  const maxScan = 45;
+  const batchSize = 15;
+
+  for (let offset = 0; offset < maxScan && (highlighted.length + others.length) < maxItems; offset += batchSize) {
+    const requests = [];
+    for (let j = 0; j < batchSize && (offset + j) < maxScan; j++) {
+      const idx = net.txIndex - (offset + j);
+      if (idx <= 0) break;
+      requests.push({
+        url: 'https://mpchain.info/api/tx/' + idx,
+        muteHttpExceptions: true
+      });
+    }
+    if (!requests.length) break;
+
+    try {
+      const responses = UrlFetchApp.fetchAll(requests);
+      for (const res of responses) {
+        if (res.getResponseCode() !== 200) continue;
+        try {
+          const tx = JSON.parse(res.getContentText() || '{}');
+          if (!tx || tx.error) continue;
+          const txType = String(tx.tx_type || tx.type || '');
+          if (ignoredTypes[txType]) continue;
+          const entry = mtFormatMpchainTxAsEntry(tx);
+          if (!entry) continue;
+          if (highlightTypes[txType]) {
+            highlighted.push(entry);
+          } else {
+            others.push(entry);
+          }
+        } catch (_) {}
+      }
+    } catch (_) {
+      break;
+    }
   }
 
-  const results = [];
-  try {
-    const responses = UrlFetchApp.fetchAll(requests);
-    for (const res of responses) {
-      if (res.getResponseCode() !== 200) continue;
-      try {
-        const tx = JSON.parse(res.getContentText() || '{}');
-        if (tx && !tx.error) {
-          const entry = mtFormatMpchainTxAsEntry(tx);
-          if (entry) results.push(entry);
-        }
-      } catch (_) {}
-    }
-  } catch (_) {}
-
-  return results;
+  return highlighted.concat(others).slice(0, maxItems);
 }
 
 function mtSummarizeOnchainWithGemini(network, txs) {
@@ -853,7 +974,7 @@ function mtSummarizeOnchainWithGemini(network, txs) {
   const breakdown = Object.keys(counts).map(k => `${k}:${counts[k]}件`).join('、');
   const blockText = network && network.blockHeight ? `最新ブロック #${network.blockHeight}` : 'モナコインチェーン';
   const unconfText = network ? `未確認TXはMONA ${network.unconfirmedMona || 0}件・XMP ${network.unconfirmedXmp || 0}件` : '';
-  const fallbackSummary = `${blockText}。${unconfText ? unconfText + '。' : ''}直近のMonapartyでは${breakdown || '取引記録を確認中'}の動きが見られます。`;
+  const fallbackSummary = `${blockText}。${unconfText ? unconfText + '。' : ''}${breakdown ? 'DEX注文を除いた直近の注目イベントは' + breakdown + 'です。' : '直近45件では新規発行・ディスペンサー等の目立った動きは落ち着いています。'}`;
 
   const apiKey = PropertiesService.getScriptProperties().getProperty('GEMINI_API_KEY');
   if (!apiKey) return fallbackSummary;
