@@ -204,6 +204,36 @@
       color: #2f2b27;
       word-break: break-all;
     }
+    .section-heading {
+      margin: 24px 0 12px;
+      padding-bottom: 6px;
+      border-bottom: 2px solid var(--rule);
+      font-size: 1rem;
+      letter-spacing: 0.08em;
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+    }
+    .section-heading small {
+      font-size: 0.75rem;
+      color: var(--muted);
+      font-family: system-ui, -apple-system, sans-serif;
+    }
+    .wallet-summary-box {
+      border: 1px solid var(--rule-light);
+      background: #fbf9f5;
+      padding: 10px 14px;
+      margin-bottom: 16px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px 20px;
+      font-size: 0.85rem;
+      font-family: system-ui, -apple-system, sans-serif;
+    }
+    .wallet-summary-box a {
+      color: var(--accent);
+      text-decoration: underline;
+    }
     footer {
       margin-top: 36px;
       padding-top: 12px;
@@ -241,6 +271,7 @@
       <button class="tab" data-type="site">Webサイト</button>
       <button class="tab" data-type="monacard">モナカード</button>
       <button class="tab" data-type="monadom">モナダムカード</button>
+      <button class="tab" data-type="onchain">オンチェーン</button>
       <button class="tab" data-type="wallet">ウォレット連携</button>
     </nav>
 
@@ -252,7 +283,7 @@
         <button id="clear-wallet" class="wallet-btn-clear" type="button">解除</button>
       </div>
       <div id="wallet-status" class="wallet-status">
-        アドレスはこの端末のみに保存され、モナタイムズのシートには送信しません。
+        アドレスはこの端末のみに保存し、シートには保存しません（照会時のみ GAS プロキシ経由で mpchain.info に問い合わせ、最大120秒一時キャッシュします）。
       </div>
     </section>
 
@@ -280,10 +311,66 @@
   <script>
     const GAS_API_URL = 'https://script.google.com/macros/s/AKfycbz3mA7vy5xVjY6789870DnpZhR0-IfaOujjy19RN7fzN3JYSYLB_65zSuY9Gy68P-iHOg/exec';
     const WALLET_STORAGE_KEY = 'monatimes_wallet_address';
-    const LABELS = { site: 'Webサイト', monacard: 'モナカード', monadom: 'モナダムカード' };
+    const LABELS = { site: 'Webサイト', monacard: 'モナカード', monadom: 'モナダムカード', onchain: 'オンチェーン' };
     let allItems = [];
+    let liveOnchainItems = null;
     let currentType = 'all';
     let pendingSourcePlan = null;
+
+    function renderArticleList(container, list) {
+      const [lead, ...rest] = list;
+      const leadHtml = `
+        <article class="lead-article">
+          <span class="tag">${escapeHtml(LABELS[lead.type] || lead.type)}</span>
+          <h2><a href="${escapeAttr(safeUrl(lead.url))}" target="_blank" rel="noopener noreferrer">${escapeHtml(lead.title)}</a></h2>
+          <p>${escapeHtml(lead.summary || '')}</p>
+          <div class="byline">${escapeHtml(lead.source)} ｜ ${formatDate(lead.publishedAt)}</div>
+        </article>
+      `;
+
+      const gridHtml = rest.length
+        ? `<div class="grid">${rest.map(item => `
+            <article class="article">
+              <div class="tag-line">
+                <span class="source">${escapeHtml(item.source)}</span>
+                <time>${formatDate(item.publishedAt)}</time>
+              </div>
+              <h3><a href="${escapeAttr(safeUrl(item.url))}" target="_blank" rel="noopener noreferrer">${escapeHtml(item.title)}</a></h3>
+              <p>${escapeHtml(item.summary || '')}</p>
+            </article>
+          `).join('')}</div>`
+        : '';
+
+      container.innerHTML = leadHtml + gridHtml;
+    }
+
+    async function fetchOnchainLive(container) {
+      if (Array.isArray(liveOnchainItems)) {
+        if (liveOnchainItems.length) {
+          renderArticleList(container, liveOnchainItems);
+        } else {
+          container.innerHTML = '<p style="text-align:center; color:#5c564f;">取得できるオンチェーンイベントがありませんでした。</p>';
+        }
+        return;
+      }
+      container.innerHTML = '<p style="text-align:center; color:#5c564f;">ブロックチェーン上の新着イベントを取得中...</p>';
+      try {
+        const res = await fetch(`${GAS_API_URL}?action=onchain`);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        liveOnchainItems = Array.isArray(data.items) ? data.items : [];
+        if (currentType !== 'onchain') return;
+        if (!liveOnchainItems.length) {
+          container.innerHTML = '<p style="text-align:center; color:#5c564f;">この面に掲載された記事はまだありません。</p>';
+          return;
+        }
+        renderArticleList(container, liveOnchainItems);
+      } catch (err) {
+        if (currentType === 'onchain') {
+          container.innerHTML = `<p style="text-align:center; color:#8b2635;">オンチェーン速報の取得に失敗しました（${escapeHtml(err.message)}）。</p>`;
+        }
+      }
+    }
 
     function render() {
       const container = document.getElementById('content');
@@ -305,34 +392,15 @@
       walletPanel.style.display = 'none';
       const filtered = currentType === 'all' ? allItems : allItems.filter(i => i.type === currentType);
       if (!filtered.length) {
+        if (currentType === 'onchain') {
+          fetchOnchainLive(container);
+          return;
+        }
         container.innerHTML = '<p style="text-align:center; color:#5c564f;">この面に掲載された記事はまだありません。</p>';
         return;
       }
 
-      const [lead, ...rest] = filtered;
-      const leadHtml = `
-        <article class="lead-article">
-          <span class="tag">${escapeHtml(LABELS[lead.type] || lead.type)}</span>
-          <h2><a href="${escapeAttr(lead.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(lead.title)}</a></h2>
-          <p>${escapeHtml(lead.summary || '')}</p>
-          <div class="byline">${escapeHtml(lead.source)} ｜ ${formatDate(lead.publishedAt)}</div>
-        </article>
-      `;
-
-      const gridHtml = rest.length
-        ? `<div class="grid">${rest.map(item => `
-            <article class="article">
-              <div class="tag-line">
-                <span class="source">${escapeHtml(item.source)}</span>
-                <time>${formatDate(item.publishedAt)}</time>
-              </div>
-              <h3><a href="${escapeAttr(item.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(item.title)}</a></h3>
-              <p>${escapeHtml(item.summary || '')}</p>
-            </article>
-          `).join('')}</div>`
-        : '';
-
-      container.innerHTML = leadHtml + gridHtml;
+      renderArticleList(container, filtered);
     }
 
     async function requestMpurseAddress() {
@@ -358,42 +426,100 @@
 
     async function fetchWalletHistory(address) {
       const container = document.getElementById('content');
-      container.innerHTML = '<p style="text-align:center; color:#5c564f;">入出金・送金履歴を照会中...</p>';
+      container.innerHTML = '<p style="text-align:center; color:#5c564f;">残高・保有アセット・送金履歴を照会中...</p>';
 
       try {
-        const endpoint = `https://mpchain.info/api/v1/address/${encodeURIComponent(address)}/transactions`;
+        const endpoint = `${GAS_API_URL}?action=wallet_tx&address=${encodeURIComponent(address)}`;
         const res = await fetch(endpoint);
-        if (!res.ok) throw new Error(`API応答エラー (${res.status})`);
+        if (!res.ok) throw new Error(`GAS API応答エラー (${res.status})`);
         const data = await res.json();
-        const txs = Array.isArray(data) ? data : (data.transactions || data.data || []);
-
-        if (!txs.length) {
-          container.innerHTML = '<p style="text-align:center; color:#5c564f;">表示できる取引履歴がありませんでした。</p>';
-          return;
+        if (data.ok === false) {
+          throw new Error(data.error || '取引履歴の取得に失敗しました');
         }
 
-        container.innerHTML = `
-          <div class="grid">
-            ${txs.slice(0, 20).map(tx => {
-              const hash = tx.tx_hash || tx.txid || tx.hash || '';
-              const time = tx.block_time ? formatDate(tx.block_time * 1000) : '';
-              return `
-                <article class="article">
-                  <div class="tag-line">
-                    <span class="source">TX</span>
-                    <time>${escapeHtml(time)}</time>
-                  </div>
-                  <h3>${escapeHtml(hash || 'トランザクション')}</h3>
-                  <p>アドレス: ${escapeHtml(address)}</p>
-                </article>
-              `;
-            }).join('')}
-          </div>
+        const balances = Array.isArray(data.balances) ? data.balances : [];
+        const txs = Array.isArray(data.txs) ? data.txs : [];
+        const monaVal = data.monaBalance ?? data.estimatedBalance;
+        const summaryItems = [];
+        if (monaVal !== null && monaVal !== undefined && monaVal !== '') {
+          summaryItems.push(`<span><strong>MONA残高:</strong> ${escapeHtml(monaVal)} MONA</span>`);
+        }
+        if (data.xmpBalance !== null && data.xmpBalance !== undefined && data.xmpBalance !== '') {
+          summaryItems.push(`<span><strong>XMP残高:</strong> ${escapeHtml(data.xmpBalance)} XMP</span>`);
+        }
+        if (typeof data.assetsCount === 'number') {
+          summaryItems.push(`<span><strong>保有アセット:</strong> ${data.assetsCount} 種</span>`);
+        }
+        summaryItems.push(`<a href="https://mpchain.info/address/${encodeURIComponent(address)}" target="_blank" rel="noopener noreferrer">mpchain.info で詳細を見る</a>`);
+
+        setWalletStatus(`照会済み: ${address}`);
+
+        const summaryHtml = `<div class="wallet-summary-box">${summaryItems.join('')}</div>`;
+
+        const balancesHtml = balances.length
+          ? `
+            <h2 class="section-heading">保有アセット・モナカード <small>${balances.length}件表示</small></h2>
+            <div class="grid">
+              ${balances.slice(0, 30).map(b => {
+                const badge = b.isMonacard ? 'モナカード' : 'アセット';
+                const qtyText = b.quantity ? `保有: ${b.quantity}` : '';
+                const metaParts = [];
+                if (b.asset && b.displayName !== b.asset) metaParts.push(b.asset);
+                if (b.ownerName) metaParts.push(`作者: ${b.ownerName}`);
+                if (b.tag) metaParts.push(`タグ: ${b.tag}`);
+                if (b.description) metaParts.push(b.description);
+                return `
+                  <article class="article">
+                    <div class="tag-line">
+                      <span class="source">${escapeHtml(badge)}</span>
+                      <span>${escapeHtml(qtyText)}</span>
+                    </div>
+                    <h3><a href="${escapeAttr(safeUrl(b.url))}" target="_blank" rel="noopener noreferrer">${escapeHtml(b.displayName || b.asset)}</a></h3>
+                    <p>${escapeHtml(metaParts.join(' ／ ') || 'Monaparty アセット')}</p>
+                  </article>
+                `;
+              }).join('')}
+            </div>
+          `
+          : '';
+
+        const txsHtml = `
+          <h2 class="section-heading">入出金・送金履歴 <small>${txs.length}件表示</small></h2>
+          ${txs.length ? `
+            <div class="grid">
+              ${txs.slice(0, 20).map(tx => {
+                const hash = tx.txid || tx.tx_hash || tx.hash || '';
+                const time = tx.timestamp ? formatDate(tx.timestamp) : '';
+                const dirLabel = tx.direction === 'in' ? '受取' : (tx.direction === 'out' ? '送金' : (tx.type || 'TX'));
+                const amountLine = [tx.amount, tx.asset].filter(Boolean).join(' ');
+                const detailLines = [];
+                if (amountLine) detailLines.push(`数量: ${amountLine}`);
+                if (tx.counterparty) detailLines.push(`相手先: ${tx.counterparty}`);
+                if (tx.memo) detailLines.push(`メモ: ${tx.memo}`);
+                if (!detailLines.length) detailLines.push(`アドレス: ${address}`);
+                const txLink = hash
+                  ? `<a href="https://mpchain.info/tx/${encodeURIComponent(hash)}" target="_blank" rel="noopener noreferrer">${escapeHtml(hash)}</a>`
+                  : 'トランザクション';
+                return `
+                  <article class="article">
+                    <div class="tag-line">
+                      <span class="source">${escapeHtml(dirLabel)}</span>
+                      <time>${escapeHtml(time)}</time>
+                    </div>
+                    <h3>${txLink}</h3>
+                    <p>${escapeHtml(detailLines.join(' ／ '))}</p>
+                  </article>
+                `;
+              }).join('')}
+            </div>
+          ` : '<p style="text-align:center; color:#5c564f;">表示できる取引履歴がありませんでした。</p>'}
         `;
+
+        container.innerHTML = summaryHtml + balancesHtml + txsHtml;
       } catch (err) {
         container.innerHTML = `
           <p style="text-align:center; color:#8b2635;">
-            履歴の取得に失敗しました（${escapeHtml(err.message)}）。CORS制限が出る場合はGAS側に単一アドレス照会エンドポイントを追加してください。
+            履歴の取得に失敗しました（${escapeHtml(err.message)}）。GASのデプロイ状態とアドレス形式を確認してください。
           </p>
         `;
       }
@@ -473,15 +599,25 @@
         out.textContent = 'AIでソース操作案を作成中...';
 
         try {
-          const endpoint = `${GAS_API_URL}?action=source_plan&instruction=${encodeURIComponent(instruction)}&key=${encodeURIComponent(key)}`;
-          const res = await fetch(endpoint);
+          const res = await fetch(GAS_API_URL, {
+            method: 'POST',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify({ action: 'source_plan', instruction, key })
+          });
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
           const data = await res.json();
+          if (data.ok === false) {
+            throw new Error(data.error || '操作案の作成に失敗しました');
+          }
           pendingSourcePlan = data.plan || data;
-          out.textContent = JSON.stringify(pendingSourcePlan, null, 2);
+          const prefix = data.usedAI === false
+            ? '簡易ルール案（GAS管理キー未入力/不一致のためAI未使用）:\n'
+            : '';
+          out.textContent = prefix + JSON.stringify(pendingSourcePlan, null, 2);
         } catch (_) {
-          // GAS側に未実装でもローカルでドラフトJSONを作成して確認できるようにする
+          // GAS側に未実装・通信エラー時でもローカルでドラフトJSONを作成して確認できるようにする
           pendingSourcePlan = buildHeuristicSourcePlan(instruction);
-          out.textContent = 'ローカル下書き案（GAS側未実装のため暫定表示）:\n' + JSON.stringify(pendingSourcePlan, null, 2);
+          out.textContent = 'ローカル下書き案（GAS側未反映または通信エラーのため暫定表示）:\n' + JSON.stringify(pendingSourcePlan, null, 2);
         }
       });
 
@@ -502,8 +638,13 @@
             headers: { 'Content-Type': 'text/plain;charset=utf-8' },
             body: JSON.stringify({ action: 'apply_source', key, plan: pendingSourcePlan })
           });
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
           const data = await res.json();
-          out.textContent = JSON.stringify(data, null, 2);
+          if (data.ok === false) {
+            out.textContent = `反映拒否: ${data.error || 'unknown error'}`;
+            return;
+          }
+          out.textContent = 'GASへ反映しました:\n' + JSON.stringify(data, null, 2);
         } catch (err) {
           out.textContent = `反映エラー: ${err.message}（GAS側に doPost(e) の apply_source 実装が必要です）`;
         }
@@ -514,7 +655,11 @@
       return String(s).replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
     }
     function escapeAttr(s) {
-      return String(s).replace(/"/g, '&quot;');
+      return escapeHtml(s);
+    }
+    function safeUrl(u) {
+      const s = String(u || '').trim();
+      return /^https?:\/\//i.test(s) ? s : '#';
     }
     function formatDate(iso) {
       const d = new Date(iso);

@@ -1,0 +1,12 @@
+# Exclude frontend & repository metadata from clasp push
+.git/**
+.gitignore
+.claspignore
+.clasp.json
+CNAME
+index.html
+gas/**
+node_modules/**
+README.md
+HANDOFF.md
+AGENTS.md

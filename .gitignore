@@ -1,0 +1,16 @@
+# clasp configuration & credentials (contains scriptId)
+.clasp.json
+gas/.clasp.json
+**/.clasp.json
+.clasprc.json
+
+# Local handoff & agent rules (keep private from public repo / GitHub Pages)
+HANDOFF.md
+AGENTS.md
+
+# Local environment & dependencies
+.env
+.env.*
+node_modules/
+.DS_Store
+Thumbs.db
