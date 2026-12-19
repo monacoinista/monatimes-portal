@@ -1,0 +1,266 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>モナタイムズ | MONA TIMES</title>
+  <style>
+    :root {
+      --paper: #f8f5ef;
+      --ink: #1a1816;
+      --muted: #5c564f;
+      --rule: #2c2824;
+      --rule-light: #d6cec2;
+      --accent: #8b2635;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--paper);
+      color: var(--ink);
+      font-family: "Hiragino Mincho ProN", "Yu Mincho", "Noto Serif JP", Georgia, serif;
+      line-height: 1.65;
+    }
+    .page {
+      max-width: 960px;
+      margin: 0 auto;
+      padding: 20px 16px 48px;
+    }
+    .masthead {
+      text-align: center;
+      border-top: 4px solid var(--rule);
+      border-bottom: 4px double var(--rule);
+      padding: 16px 8px 12px;
+      margin-bottom: 12px;
+    }
+    .masthead .kicker {
+      font-size: 0.72rem;
+      letter-spacing: 0.22em;
+      color: var(--muted);
+      font-family: system-ui, -apple-system, sans-serif;
+    }
+    .masthead h1 {
+      margin: 4px 0 6px;
+      font-size: clamp(2rem, 6vw, 3.2rem);
+      letter-spacing: 0.12em;
+      line-height: 1.1;
+    }
+    .meta-bar {
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+      font-size: 0.78rem;
+      color: var(--muted);
+      border-bottom: 1px solid var(--rule);
+      padding-bottom: 8px;
+      margin-bottom: 16px;
+      font-family: system-ui, -apple-system, sans-serif;
+    }
+    .tabs {
+      display: flex;
+      gap: 14px;
+      flex-wrap: wrap;
+      justify-content: center;
+      border-bottom: 1px solid var(--rule-light);
+      padding-bottom: 10px;
+      margin-bottom: 20px;
+      font-family: system-ui, -apple-system, sans-serif;
+    }
+    .tab {
+      background: none;
+      border: none;
+      border-bottom: 2px solid transparent;
+      padding: 4px 2px;
+      font-size: 0.85rem;
+      color: var(--muted);
+      cursor: pointer;
+      letter-spacing: 0.05em;
+    }
+    .tab.active {
+      color: var(--ink);
+      font-weight: 700;
+      border-bottom-color: var(--accent);
+    }
+    .lead-article {
+      border-bottom: 2px solid var(--rule);
+      padding-bottom: 20px;
+      margin-bottom: 20px;
+    }
+    .lead-article .tag {
+      display: inline-block;
+      font-size: 0.72rem;
+      font-family: system-ui, -apple-system, sans-serif;
+      color: #fff;
+      background: var(--accent);
+      padding: 2px 8px;
+      letter-spacing: 0.08em;
+      margin-bottom: 8px;
+    }
+    .lead-article h2 {
+      margin: 0 0 10px;
+      font-size: clamp(1.35rem, 3.5vw, 1.9rem);
+      line-height: 1.35;
+    }
+    .lead-article h2 a {
+      color: inherit;
+      text-decoration: none;
+    }
+    .lead-article h2 a:hover { text-decoration: underline; }
+    .lead-article p {
+      margin: 0 0 8px;
+      font-size: 0.98rem;
+    }
+    .byline {
+      font-size: 0.76rem;
+      color: var(--muted);
+      font-family: system-ui, -apple-system, sans-serif;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 20px;
+    }
+    .article {
+      border-top: 1px solid var(--rule);
+      padding-top: 12px;
+    }
+    .article .tag-line {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.72rem;
+      color: var(--muted);
+      font-family: system-ui, -apple-system, sans-serif;
+      margin-bottom: 6px;
+    }
+    .article .source {
+      font-weight: 700;
+      color: var(--accent);
+    }
+    .article h3 {
+      margin: 0 0 6px;
+      font-size: 1.05rem;
+      line-height: 1.4;
+    }
+    .article h3 a {
+      color: inherit;
+      text-decoration: none;
+    }
+    .article h3 a:hover { text-decoration: underline; }
+    .article p {
+      margin: 0;
+      font-size: 0.88rem;
+      color: #2f2b27;
+    }
+    footer {
+      margin-top: 36px;
+      padding-top: 12px;
+      border-top: 2px solid var(--rule);
+      text-align: center;
+      font-size: 0.75rem;
+      color: var(--muted);
+      font-family: system-ui, -apple-system, sans-serif;
+    }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <header class="masthead">
+      <div class="kicker">MONACOIN COMMUNITY DIGEST • PORTAL.N-ISTA.ORG</div>
+      <h1>モナタイムズ</h1>
+    </header>
+
+    <div class="meta-bar">
+      <span id="edition-date">発行日: 読み込み中...</span>
+      <span id="edition-count">掲載件数: - 件</span>
+    </div>
+
+    <nav class="tabs" id="tabs">
+      <button class="tab active" data-type="all">総合面</button>
+      <button class="tab" data-type="site">Webサイト</button>
+      <button class="tab" data-type="monacard">モナカード</button>
+      <button class="tab" data-type="monadom">モナダムカード</button>
+    </nav>
+
+    <main id="content">
+      <p style="text-align:center; color:#5c564f;">紙面を印刷中...</p>
+    </main>
+
+    <footer>
+      モナタイムズ — 自動巡回＋AIひと言解説による非公式モナコイン情報紙
+    </footer>
+  </div>
+
+  <script>
+    const GAS_API_URL = 'https://script.google.com/macros/s/AKfycbz3mA7vy5xVjY6789870DnpZhR0-IfaOujjy19RN7fzN3JYSYLB_65zSuY9Gy68P-iHOg/exec';
+    const LABELS = { site: 'Webサイト', monacard: 'モナカード', monadom: 'モナダムカード' };
+    let allItems = [];
+    let currentType = 'all';
+
+    function render() {
+      const container = document.getElementById('content');
+      const filtered = currentType === 'all' ? allItems : allItems.filter(i => i.type === currentType);
+      if (!filtered.length) {
+        container.innerHTML = '<p style="text-align:center; color:#5c564f;">この面に掲載された記事はまだありません。</p>';
+        return;
+      }
+
+      const [lead, ...rest] = filtered;
+      const leadHtml = `
+        <article class="lead-article">
+          <span class="tag">${escapeHtml(LABELS[lead.type] || lead.type)}</span>
+          <h2><a href="${escapeAttr(lead.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(lead.title)}</a></h2>
+          <p>${escapeHtml(lead.summary || '')}</p>
+          <div class="byline">${escapeHtml(lead.source)} ｜ ${formatDate(lead.publishedAt)}</div>
+        </article>
+      `;
+
+      const gridHtml = rest.length
+        ? `<div class="grid">${rest.map(item => `
+            <article class="article">
+              <div class="tag-line">
+                <span class="source">${escapeHtml(item.source)}</span>
+                <time>${formatDate(item.publishedAt)}</time>
+              </div>
+              <h3><a href="${escapeAttr(item.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(item.title)}</a></h3>
+              <p>${escapeHtml(item.summary || '')}</p>
+            </article>
+          `).join('')}</div>`
+        : '';
+
+      container.innerHTML = leadHtml + gridHtml;
+    }
+
+    function escapeHtml(s) {
+      return String(s).replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
+    }
+    function escapeAttr(s) {
+      return String(s).replace(/"/g, '&quot;');
+    }
+    function formatDate(iso) {
+      const d = new Date(iso);
+      return isNaN(d.getTime()) ? '' : d.toLocaleString('ja-JP', { year: 'numeric', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+    }
+
+    document.getElementById('tabs').addEventListener('click', e => {
+      if (!e.target.classList.contains('tab')) return;
+      document.querySelectorAll('.tab').forEach(b => b.classList.remove('active'));
+      e.target.classList.add('active');
+      currentType = e.target.dataset.type;
+      render();
+    });
+
+    fetch(GAS_API_URL)
+      .then(r => r.json())
+      .then(data => {
+        allItems = data.items || [];
+        document.getElementById('edition-date').textContent = `最終更新: ${formatDate(data.updatedAt)}`;
+        document.getElementById('edition-count').textContent = `掲載件数: ${allItems.length}件`;
+        render();
+      })
+      .catch(() => {
+        document.getElementById('content').innerHTML = '<p style="text-align:center; color:#8b2635;">紙面の読み込みに失敗しました。GASのURL・公開設定を確認してください。</p>';
+      });
+  </script>
+</body>
+</html>
