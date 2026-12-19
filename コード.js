@@ -22,9 +22,19 @@ function doGet(e) {
     return mtJsonResponse(mtFetchWalletTransactionsCached(address));
   }
 
-  // 2. オンチェーン速報（直近のMonaparty発行・ディスペンサーをキャッシュ返却）
+  // 2. オンチェーン速報（直近のMonaparty発行・ディスペンサー等をキャッシュ返却）
   if (action === 'onchain') {
     return mtJsonResponse(mtFetchOnchainFeedCached());
+  }
+
+  // 2b. モナダム速報（最新対戦結果＋公式登録カード新着をキャッシュ返却）
+  if (action === 'monadom') {
+    return mtJsonResponse(mtFetchMonadomFeedCached());
+  }
+
+  // 2c. 新着モナカード速報（画像付きでキャッシュ返却）
+  if (action === 'monacard') {
+    return mtJsonResponse(mtFetchMonacardFeedCached());
   }
 
   // 3. AIソース操作案の作成（GETでは管理キーを受け取らず簡易案のみ返却）
@@ -34,11 +44,16 @@ function doGet(e) {
     return mtJsonResponse({ ok: true, usedAI: false, plan });
   }
 
-  // 4. 公開紙面フィード
+  // 4. 公開紙面フィード（総合面向けのオンチェーンAI概況・モナダム注目の一戦・新着モナカードを同梱）
   const items = mtReadItemsSheet();
+  const frontExtras = mtGetFrontPageExtrasCached();
   return mtJsonResponse({
     updatedAt: new Date().toISOString(),
     count: items.length,
+    onchainDigest: frontExtras.onchainDigest,
+    monadomSpotlight: frontExtras.monadomSpotlight,
+    featuredMonacards: frontExtras.featuredMonacards,
+    featuredOnchain: frontExtras.featuredOnchain,
     items
   });
 }
@@ -122,6 +137,7 @@ function runCrawlAndSummarize() {
           source: name,
           title: cand.title,
           url: cand.url,
+          image: cand.image || '',
           summary,
           publishedAt: cand.publishedAt || new Date().toISOString()
         });
@@ -144,9 +160,15 @@ function runCrawlAndSummarize() {
     mtAppendLog('monacard_error', String(err.message || err));
   }
 
-  // 3. 新着モナダムカードを追加
+  // 3. 新着モナダム注目1試合＆公式カード3枚を追加（全試合はモナダム面でリアルタイム表示）
   try {
-    const monadomCards = mtFetchRecentMonadomCards(8);
+    const duels = mtFetchMonadomDuels(1);
+    for (const d of duels) {
+      if (!d.url || existingUrls.has(d.url)) continue;
+      existingUrls.add(d.url);
+      newEntries.push(d);
+    }
+    const monadomCards = mtFetchMonadomOfficialCards(3);
     for (const card of monadomCards) {
       if (!card.url || existingUrls.has(card.url)) continue;
       existingUrls.add(card.url);
@@ -168,18 +190,25 @@ function runCrawlAndSummarize() {
     mtAppendLog('onchain_error', String(err.message || err));
   }
 
-  // 5. items シートへ追記（実シートのヘッダー列順に合わせて動的マッピング）
+  // 5. items シートへ追記（実シートのヘッダー列順に合わせて動的マッピング、image列がなければ自動追加）
   if (newEntries.length > 0) {
-    const lastCol = Math.max(6, itemsSheet.getLastColumn());
-    const headers = itemsSheet.getRange(1, 1, 1, lastCol).getValues()[0].map(h => String(h || '').trim());
+    let lastCol = Math.max(6, itemsSheet.getLastColumn());
+    let headers = itemsSheet.getRange(1, 1, 1, lastCol).getValues()[0].map(h => String(h || '').trim());
+    if (headers.indexOf('image') < 0 && headers.indexOf('image_url') < 0) {
+      itemsSheet.getRange(1, lastCol + 1).setValue('image');
+      headers.push('image');
+    }
     const nowIso = new Date().toISOString();
     const rows = newEntries.map(entry => {
+      const safeImg = mtIsSafeHttpUrl(entry.image) ? String(entry.image).trim() : '';
       const record = {
         id: Utilities.getUuid().replace(/-/g, '').slice(0, 16),
         type: entry.type || 'site',
         source: entry.source || '',
         title: entry.title || '',
         url: entry.url || '',
+        image: safeImg,
+        image_url: safeImg,
         summary: entry.summary || '',
         publishedAt: entry.publishedAt || nowIso,
         published_at: entry.publishedAt || nowIso,
@@ -215,6 +244,7 @@ function mtFetchTopPageLinkCandidates(pageUrl, sourceName, type) {
   if (res.getResponseCode() < 200 || res.getResponseCode() >= 300) return [];
 
   const html = res.getContentText() || '';
+  const ogImg = mtExtractOgImage(html, pageUrl);
   const regex = /<a\b[^>]*href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi;
   const seen = new Set();
   const results = [];
@@ -237,11 +267,20 @@ function mtFetchTopPageLinkCandidates(pageUrl, sourceName, type) {
       source: sourceName,
       title: text,
       url: absUrl,
+      image: ogImg,
       publishedAt: new Date().toISOString()
     });
     if (results.length >= 25) break;
   }
   return results;
+}
+
+function mtExtractOgImage(html, baseUrl) {
+  const m = String(html || '').match(/<meta[^>]+(?:property|name)=["'](?:og:image|twitter:image)["'][^>]+content=["']([^"']+)["']/i)
+    || String(html || '').match(/<meta[^>]+content=["']([^"']+)["'][^>]+(?:property|name)=["'](?:og:image|twitter:image)["']/i);
+  if (!m || !m[1]) return '';
+  const resolved = mtResolveUrl(baseUrl, m[1].trim());
+  return mtIsSafeHttpUrl(resolved) ? resolved : '';
 }
 
 function mtFetchRssCandidates(feedUrl, sourceName, type) {
@@ -297,15 +336,170 @@ function mtFetchRecentMonacards(limit) {
       if (detail.owner_name) summaryParts.push(`作者: ${detail.owner_name}`);
       if (tagText) summaryParts.push(`タグ: ${tagText}`);
       if (detail.add_description) summaryParts.push(String(detail.add_description).slice(0, 60));
+      const imgUrl = detail.imgur_url && mtIsSafeHttpUrl(detail.imgur_url) ? String(detail.imgur_url).trim() : '';
       return {
         type: isMonadom ? 'monadom' : 'monacard',
         source: isMonadom ? 'Knights of Monadom' : 'Monacard',
         title,
         url,
+        image: imgUrl,
         summary: summaryParts.join(' ／ ') || '新着登録モナカード',
         publishedAt: detail.update_time ? new Date(Number(detail.update_time) * 1000).toISOString() : new Date().toISOString()
       };
     });
+}
+
+function mtMonadomCardThumbUrl(asset, imageNo) {
+  const a = String(asset || '').trim();
+  if (!a) return '';
+  const suffix = (imageNo !== undefined && imageNo !== null && Number(imageNo) !== 0) ? `${a}_${Number(imageNo)}` : a;
+  return 'https://knightsofmonadom.monatoka.com/monacard/small/' + encodeURIComponent(suffix) + '_small.png';
+}
+
+function mtFetchMonadomDuels(limit) {
+  const maxItems = limit || 10;
+  try {
+    const res = UrlFetchApp.fetch('https://api.knightsofmonadom.monatoka.com/get_history_open', {
+      method: 'post',
+      contentType: 'application/json',
+      payload: JSON.stringify({ body: { action: 'duelHistoryAll' } }),
+      muteHttpExceptions: true
+    });
+    if (res.getResponseCode() !== 200) return [];
+    const json = JSON.parse(res.getContentText() || '{}');
+    const list = (json.body && Array.isArray(json.body.duelHistory)) ? json.body.duelHistory : [];
+    return list.slice(0, maxItems).map(d => {
+      const nameA = String(d.duelistAUserName || 'プレイヤーA').trim();
+      const nameB = String(d.duelistBUserName || 'プレイヤーB').trim();
+      const ptA = d.pointA !== undefined ? d.pointA : '-';
+      const ptB = d.pointB !== undefined ? d.pointB : '-';
+      const winnerSide = d.duelWinner === 'A' ? 'A' : (d.duelWinner === 'B' ? 'B' : '');
+      const winnerName = winnerSide === 'A' ? nameA : (winnerSide === 'B' ? nameB : '引分');
+      const rounds = Array.isArray(d.result) ? d.result : [];
+      const lastRound = rounds.length ? rounds[rounds.length - 1] : null;
+      const monA = (lastRound && lastRound.monsters && lastRound.monsters.A) || '';
+      const monB = (lastRound && lastRound.monsters && lastRound.monsters.B) || '';
+      const imgNoA = lastRound && lastRound.imageNo ? lastRound.imageNo.A : 0;
+      const imgNoB = lastRound && lastRound.imageNo ? lastRound.imageNo.B : 0;
+      const imageA = mtMonadomCardThumbUrl(monA, imgNoA);
+      const imageB = mtMonadomCardThumbUrl(monB, imgNoB);
+      const mainImg = winnerSide === 'B' ? (imageB || imageA) : (imageA || imageB);
+      const liveText = (lastRound && lastRound.liveText) ? String(lastRound.liveText).replace(/\s+/g, ' ').trim().slice(0, 90) : '';
+      const url = (d.roomId && d.duelNo !== undefined)
+        ? `https://knightsofmonadom.monatoka.com/duelhistorydetail?roomid=${encodeURIComponent(d.roomId)}&duelno=${encodeURIComponent(d.duelNo)}`
+        : 'https://knightsofmonadom.monatoka.com/duelhistory';
+      const summaryParts = [`勝者: ${winnerName}（${rounds.length}R）`];
+      if (liveText) summaryParts.push(`実況: ${liveText}…`);
+      return {
+        type: 'monadom',
+        kind: 'duel',
+        source: 'モナダム対戦速報',
+        title: `Duel #${d.duelNo}: ${nameA} (${ptA} - ${ptB}) ${nameB}`,
+        url,
+        image: mainImg,
+        imageA,
+        imageB,
+        playerA: nameA,
+        playerB: nameB,
+        scoreA: ptA,
+        scoreB: ptB,
+        winnerSide,
+        summary: summaryParts.join(' ／ '),
+        publishedAt: d.startTime ? new Date(Number(d.startTime)).toISOString() : new Date().toISOString()
+      };
+    });
+  } catch (_) {
+    return [];
+  }
+}
+
+function mtFetchMonadomOfficialCards(limit) {
+  const maxItems = limit || 10;
+  try {
+    const res = UrlFetchApp.fetch('https://api.knightsofmonadom.monatoka.com/get_registered_card', {
+      method: 'post',
+      contentType: 'application/json',
+      payload: JSON.stringify({ body: {} }),
+      muteHttpExceptions: true
+    });
+    if (res.getResponseCode() !== 200) return [];
+    const json = JSON.parse(res.getContentText() || '{}');
+    const list = Array.isArray(json.body) ? json.body : [];
+    return list
+      .filter(c => c && c.status === 'enabled' && c.asset)
+      .sort((a, b) => Number(b.cardNo || 0) - Number(a.cardNo || 0))
+      .slice(0, maxItems)
+      .map(c => {
+        const asset = String(c.asset).trim();
+        const title = String(c.name || c.asset_longname || asset).trim();
+        const parts = [];
+        if (c.cardNo !== undefined) parts.push(`No.${c.cardNo}`);
+        if (c.attribute) parts.push(`属性: ${c.attribute}`);
+        if (c.creater) parts.push(`作者: ${c.creater}`);
+        if (c.feature) parts.push(String(c.feature).slice(0, 60));
+        return {
+          type: 'monadom',
+          kind: 'card',
+          source: 'モナダム公式カード',
+          title,
+          url: 'https://card.mona.jp/explorer/card_detail?asset=' + encodeURIComponent(asset),
+          image: mtMonadomCardThumbUrl(asset, 0),
+          summary: parts.join(' ／ ') || 'Knights of Monadom 登録カード',
+          publishedAt: new Date().toISOString()
+        };
+      });
+  } catch (_) {
+    return [];
+  }
+}
+
+function mtFetchMonadomFeedCached() {
+  const cache = CacheService.getScriptCache();
+  const cacheKey = 'monadom_feed_v1';
+  const cached = cache.get(cacheKey);
+  if (cached) {
+    try {
+      return JSON.parse(cached);
+    } catch (_) {}
+  }
+
+  const duels = mtFetchMonadomDuels(10);
+  const cards = mtFetchMonadomOfficialCards(10);
+  const payload = {
+    ok: true,
+    updatedAt: new Date().toISOString(),
+    duels,
+    cards
+  };
+  try {
+    const serialized = JSON.stringify(payload);
+    if (serialized.length < 95000) cache.put(cacheKey, serialized, 120);
+  } catch (_) {}
+  return payload;
+}
+
+function mtFetchMonacardFeedCached() {
+  const cache = CacheService.getScriptCache();
+  const cacheKey = 'monacard_feed_v1';
+  const cached = cache.get(cacheKey);
+  if (cached) {
+    try {
+      return JSON.parse(cached);
+    } catch (_) {}
+  }
+
+  const items = mtFetchRecentMonacards(12);
+  const payload = {
+    ok: true,
+    updatedAt: new Date().toISOString(),
+    count: items.length,
+    items
+  };
+  try {
+    const serialized = JSON.stringify(payload);
+    if (serialized.length < 95000) cache.put(cacheKey, serialized, 120);
+  } catch (_) {}
+  return payload;
 }
 
 function mtFetchRecentMonadomCards(limit) {
@@ -504,9 +698,162 @@ function mtFetchOnchainEvents(limitCount, networkInfo) {
   return results;
 }
 
+function mtSummarizeOnchainWithGemini(network, txs) {
+  const counts = {};
+  const highlights = [];
+  for (const tx of (txs || [])) {
+    const label = String(tx.source || 'Monaparty');
+    counts[label] = (counts[label] || 0) + 1;
+    if (highlights.length < 5) {
+      highlights.push(`${tx.title}（${tx.summary}）`);
+    }
+  }
+  const breakdown = Object.keys(counts).map(k => `${k}:${counts[k]}件`).join('、');
+  const blockText = network && network.blockHeight ? `最新ブロック #${network.blockHeight}` : 'モナコインチェーン';
+  const unconfText = network ? `未確認TXはMONA ${network.unconfirmedMona || 0}件・XMP ${network.unconfirmedXmp || 0}件` : '';
+  const fallbackSummary = `${blockText}。${unconfText ? unconfText + '。' : ''}直近のMonapartyでは${breakdown || '取引記録を確認中'}の動きが見られます。`;
+
+  const apiKey = PropertiesService.getScriptProperties().getProperty('GEMINI_API_KEY');
+  if (!apiKey) return fallbackSummary;
+
+  try {
+    const endpoint = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=' + encodeURIComponent(apiKey);
+    const prompt = [
+      'あなたはモナコイン情報紙「モナタイムズ」の編集者です。',
+      '次のブロックチェーン実データをもとに、読者向けの「本日のオンチェーン概況」を日本語で2〜3文（130文字以内、見出し・記号装飾なし）で簡潔に要約してください。',
+      `ネットワーク: ${blockText} / 最新TX #${(network && network.txIndex) || '-'} / ${unconfText}`,
+      `直近イベント内訳: ${breakdown || 'なし'}`,
+      `主なイベント:\n${highlights.join('\n') || 'なし'}`
+    ].join('\n');
+
+    const res = UrlFetchApp.fetch(endpoint, {
+      method: 'post',
+      contentType: 'application/json',
+      payload: JSON.stringify({
+        contents: [{ parts: [{ text: prompt }] }]
+      }),
+      muteHttpExceptions: true
+    });
+    if (res.getResponseCode() !== 200) return fallbackSummary;
+    const json = JSON.parse(res.getContentText() || '{}');
+    const text = json.candidates && json.candidates[0] && json.candidates[0].content && json.candidates[0].content.parts && json.candidates[0].content.parts[0].text;
+    return (text || fallbackSummary).trim();
+  } catch (_) {
+    return fallbackSummary;
+  }
+}
+
+function mtWriteSportsArticleForDuel(duel) {
+  if (!duel) return null;
+  const winnerName = duel.winnerSide === 'A' ? duel.playerA : (duel.winnerSide === 'B' ? duel.playerB : '両者');
+  const fallbackHeadline = `${winnerName}が制す！ ${duel.playerA} (${duel.scoreA}-${duel.scoreB}) ${duel.playerB}`;
+  const fallbackBody = duel.summary || `モナダム Duel #${duel.duelNo} は ${duel.scoreA}-${duel.scoreB} で ${winnerName} が勝利を収めました。`;
+
+  const apiKey = PropertiesService.getScriptProperties().getProperty('GEMINI_API_KEY');
+  if (!apiKey) {
+    return Object.assign({}, duel, {
+      sportsHeadline: fallbackHeadline,
+      sportsBody: fallbackBody
+    });
+  }
+
+  try {
+    const endpoint = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=' + encodeURIComponent(apiKey);
+    const prompt = [
+      'あなたはモナコイン新聞「モナタイムズ」のスポーツ面記者です。',
+      '次のモナダム対戦結果をもとに、スポーツ新聞の観戦記風に JSON のみで出力してください。',
+      '形式: {"headline":"30文字以内の熱い見出し","body":"日本語2〜3文・130文字以内の観戦記"}',
+      `試合: ${duel.title}`,
+      `詳細: ${duel.summary}`
+    ].join('\n');
+
+    const res = UrlFetchApp.fetch(endpoint, {
+      method: 'post',
+      contentType: 'application/json',
+      payload: JSON.stringify({
+        contents: [{ parts: [{ text: prompt }] }],
+        generationConfig: { responseMimeType: 'application/json' }
+      }),
+      muteHttpExceptions: true
+    });
+    if (res.getResponseCode() === 200) {
+      const json = JSON.parse(res.getContentText() || '{}');
+      const text = json.candidates && json.candidates[0] && json.candidates[0].content && json.candidates[0].content.parts && json.candidates[0].content.parts[0].text;
+      const parsed = JSON.parse(text || '{}');
+      return Object.assign({}, duel, {
+        sportsHeadline: String(parsed.headline || fallbackHeadline).trim(),
+        sportsBody: String(parsed.body || fallbackBody).trim()
+      });
+    }
+  } catch (_) {}
+
+  return Object.assign({}, duel, {
+    sportsHeadline: fallbackHeadline,
+    sportsBody: fallbackBody
+  });
+}
+
+function mtGetFrontPageExtrasCached() {
+  const cache = CacheService.getScriptCache();
+  const cacheKey = 'front_extras_v1';
+  const cached = cache.get(cacheKey);
+  if (cached) {
+    try {
+      return JSON.parse(cached);
+    } catch (_) {}
+  }
+
+  const onchainDigest = mtGetOnchainDigestCached();
+  const duels = mtFetchMonadomDuels(1);
+  const monadomSpotlight = duels.length ? mtWriteSportsArticleForDuel(duels[0]) : null;
+  const featuredMonacards = mtFetchRecentMonacards(4).filter(c => c.type === 'monacard').slice(0, 3);
+  const featuredOnchain = mtFetchOnchainEvents(3);
+
+  const extras = {
+    onchainDigest,
+    monadomSpotlight,
+    featuredMonacards,
+    featuredOnchain
+  };
+  try {
+    const serialized = JSON.stringify(extras);
+    if (serialized.length < 95000) cache.put(cacheKey, serialized, 1800);
+  } catch (_) {}
+  return extras;
+}
+
+function mtGetOnchainDigestCached() {
+  const cache = CacheService.getScriptCache();
+  const cacheKey = 'onchain_digest_v1';
+  const cached = cache.get(cacheKey);
+  if (cached) {
+    try {
+      return JSON.parse(cached);
+    } catch (_) {}
+  }
+
+  const network = mtFetchMpchainNetwork();
+  const txs = mtFetchOnchainEvents(10, network);
+  const summary = mtSummarizeOnchainWithGemini(network, txs);
+  const digest = {
+    updatedAt: new Date().toISOString(),
+    blockHeight: (network && network.blockHeight) || null,
+    txIndex: (network && network.txIndex) || null,
+    unconfirmedMona: (network && network.unconfirmedMona) || 0,
+    unconfirmedXmp: (network && network.unconfirmedXmp) || 0,
+    eventCount: txs.length,
+    summary
+  };
+  try {
+    // AI要約コストを抑えるため30分キャッシュ
+    cache.put(cacheKey, JSON.stringify(digest), 1800);
+  } catch (_) {}
+  return digest;
+}
+
 function mtFetchOnchainFeedCached() {
   const cache = CacheService.getScriptCache();
-  const cacheKey = 'onchain_feed_v2';
+  const cacheKey = 'onchain_feed_v3';
   const cached = cache.get(cacheKey);
   if (cached) {
     try {
@@ -516,10 +863,12 @@ function mtFetchOnchainFeedCached() {
 
   const network = mtFetchMpchainNetwork();
   const items = mtFetchOnchainEvents(12, network);
+  const digest = mtGetOnchainDigestCached();
   const payload = {
     ok: true,
     updatedAt: new Date().toISOString(),
     network,
+    aiSummary: digest.summary,
     count: items.length,
     items
   };
@@ -528,6 +877,71 @@ function mtFetchOnchainFeedCached() {
     if (serialized.length < 95000) cache.put(cacheKey, serialized, 120);
   } catch (_) {}
   return payload;
+}
+
+function mtFormatMonaFromSat(sat) {
+  const num = Number(sat) / 1e8;
+  if (isNaN(num)) return '0';
+  return num.toFixed(6).replace(/\.?0+$/, '');
+}
+
+function mtFetchNativeMonaTxs(address) {
+  const encoded = encodeURIComponent(address);
+  try {
+    const res = UrlFetchApp.fetch(
+      'https://blockbook.electrum-mona.org/api/v2/address/' + encoded + '?details=txs&pageSize=20',
+      { muteHttpExceptions: true }
+    );
+    if (res.getResponseCode() !== 200) return { balance: null, txs: [] };
+    const raw = JSON.parse(res.getContentText() || '{}');
+    const balance = raw.balance !== undefined ? mtFormatMonaFromSat(raw.balance) : null;
+    const list = Array.isArray(raw.transactions) ? raw.transactions : [];
+
+    const txs = list.slice(0, 20).map(tx => {
+      let inSat = 0;
+      let outSat = 0;
+      let fromOther = '';
+      let toOther = '';
+
+      for (const vin of (tx.vin || [])) {
+        const addrs = Array.isArray(vin.addresses) ? vin.addresses : [];
+        if (addrs.indexOf(address) >= 0) {
+          inSat += Number(vin.value || 0);
+        } else if (!fromOther && addrs.length) {
+          fromOther = addrs[0];
+        }
+      }
+      for (const vout of (tx.vout || [])) {
+        const addrs = Array.isArray(vout.addresses) ? vout.addresses : [];
+        if (addrs.indexOf(address) >= 0) {
+          outSat += Number(vout.value || 0);
+        } else if (!toOther && addrs.length) {
+          toOther = addrs[0];
+        }
+      }
+
+      const netSat = outSat - inSat;
+      const direction = netSat >= 0 ? 'in' : 'out';
+      const absAmount = mtFormatMonaFromSat(Math.abs(netSat));
+      const signedAmount = (direction === 'in' ? '+' : '-') + absAmount;
+      const counterparty = direction === 'in' ? fromOther : toOther;
+      const ts = tx.blockTime ? Number(tx.blockTime) * 1000 : null;
+
+      return {
+        txid: String(tx.txid || ''),
+        timestamp: ts,
+        direction,
+        amount: absAmount,
+        signedAmount,
+        asset: 'MONA',
+        counterparty: counterparty || (direction === 'in' ? '複数/マイニング' : '複数/自分宛')
+      };
+    });
+
+    return { balance, txs };
+  } catch (_) {
+    return { balance: null, txs: [] };
+  }
 }
 
 function mtParseInlineMonacardMeta(description) {
@@ -560,7 +974,7 @@ function mtFetchMpchainList(urls) {
 
 function mtFetchWalletTransactionsCached(address) {
   const cache = CacheService.getScriptCache();
-  const cacheKey = 'wallet_tx_v3_' + address;
+  const cacheKey = 'wallet_tx_v4_' + address;
   const cached = cache.get(cacheKey);
   if (cached) {
     try {
@@ -571,94 +985,82 @@ function mtFetchWalletTransactionsCached(address) {
   }
 
   const encoded = encodeURIComponent(address);
-  const addrRes = UrlFetchApp.fetch('https://mpchain.info/api/address/' + encoded, { muteHttpExceptions: true });
-  const addrCode = addrRes.getResponseCode();
-  if (addrCode < 200 || addrCode >= 300) {
-    return { ok: false, error: 'mpchain status ' + addrCode, address, balances: [], txs: [] };
-  }
 
-  let raw = {};
+  // 1. ネイティブ MONA 送受信履歴（Blockbook: +/- X MONA と相手）
+  const nativeData = mtFetchNativeMonaTxs(address);
+
+  // 2. Monaparty 履歴（新たに入手したモナパトークン・モナカード＋残高フォールバック）
+  let addrRaw = {};
   try {
-    raw = JSON.parse(addrRes.getContentText() || '{}');
-  } catch (err) {
-    return { ok: false, error: 'invalid mpchain response', address, balances: [], txs: [] };
-  }
+    const addrRes = UrlFetchApp.fetch('https://mpchain.info/api/address/' + encoded, { muteHttpExceptions: true });
+    if (addrRes.getResponseCode() >= 200 && addrRes.getResponseCode() < 300) {
+      addrRaw = JSON.parse(addrRes.getContentText() || '{}');
+    }
+  } catch (_) {}
 
-  // 1. 保有アセット / トークン残高一覧（/api/balances/{address}）
-  const rawBalances = mtFetchMpchainList([
-    'https://mpchain.info/api/balances/' + encoded,
-    'https://mpchain.info/api/balances/' + encoded + '/1/30'
+  const mpHistory = mtFetchMpchainList([
+    'https://mpchain.info/api/sends/' + encoded,
+    'https://mpchain.info/api/history/' + encoded
   ]);
-  const balanceAssetNames = rawBalances.map(b => String(b.asset || '').trim()).filter(Boolean);
-  const cardDetailMap = mtFetchMonacardDetailsByAssets(balanceAssetNames);
 
-  const balances = rawBalances.slice(0, 30).map(b => {
-    const asset = String(b.asset || '').trim();
-    const longname = String(b.asset_longname || '').trim();
+  // 受信したモナパトークン（destination === address）を抽出してカード情報を補完
+  const receivedRaw = mpHistory
+    .filter(tx => tx.destination === address && tx.source !== address)
+    .slice(0, 20);
+  const receivedAssetNames = receivedRaw.map(tx => String(tx.asset || '').trim()).filter(Boolean);
+  const cardDetailMap = mtFetchMonacardDetailsByAssets(receivedAssetNames);
+
+  const receivedTokens = receivedRaw.map(tx => {
+    const asset = String(tx.asset || '').trim();
+    const longname = String(tx.asset_longname || '').trim();
     const card = cardDetailMap[asset] || (longname ? cardDetailMap[longname] : null);
-    const inlineCard = mtParseInlineMonacardMeta(b.description);
-    const isMonacard = Boolean(card || inlineCard);
-    const displayName = (card && card.card_name) || (inlineCard && inlineCard.name) || longname || asset;
-    const ownerName = (card && card.owner_name) || (inlineCard && inlineCard.owner) || '';
-    const tag = (card && card.tag) || (inlineCard && inlineCard.tag) || '';
-    const descText = (card && card.add_description) || (inlineCard && inlineCard.desc) || (inlineCard ? '' : b.description) || '';
+    const isMonacard = Boolean(card);
+    const rawTs = tx.timestamp !== undefined ? Number(tx.timestamp) : (tx.block_time !== undefined ? Number(tx.block_time) : null);
+    const timestamp = rawTs && !isNaN(rawTs) ? (rawTs < 1e12 ? rawTs * 1000 : rawTs) : null;
+    const qty = tx.quantity !== undefined ? String(tx.quantity).replace(/\.00000000$/, '') : '1';
     return {
+      txid: String(tx.tx_hash || tx.txid || ''),
+      timestamp,
       asset,
-      displayName: String(displayName),
-      assetLongname: longname,
-      quantity: b.quantity !== undefined ? String(b.quantity) : '',
-      description: String(descText).slice(0, 80),
+      displayName: (card && card.card_name) || longname || asset || 'トークン',
+      quantity: qty,
       isMonacard,
-      ownerName: String(ownerName),
-      tag: String(tag),
+      ownerName: (card && card.owner_name) ? String(card.owner_name) : '',
+      image: (card && card.imgur_url && mtIsSafeHttpUrl(card.imgur_url)) ? String(card.imgur_url).trim() : '',
+      from: String(tx.source || ''),
+      memo: tx.memo ? String(tx.memo).slice(0, 60) : '',
       url: isMonacard
         ? 'https://card.mona.jp/explorer/card_detail?asset=' + encodeURIComponent(asset)
         : 'https://mpchain.info/asset/' + encodeURIComponent(asset)
     };
   });
 
-  // 2. 入出金・送金履歴（address内transactions → history → sends の順で取得）
-  let rawTxs = Array.isArray(raw.transactions) ? raw.transactions : [];
-  if (!rawTxs.length) {
-    rawTxs = mtFetchMpchainList([
-      'https://mpchain.info/api/history/' + encoded,
-      'https://mpchain.info/api/sends/' + encoded
-    ]);
-  }
-
-  const txs = rawTxs.slice(0, 20).map(tx => {
-    const rawTs = tx.timestamp !== undefined ? Number(tx.timestamp) : (tx.block_time !== undefined ? Number(tx.block_time) : null);
-    const timestamp = rawTs && !isNaN(rawTs) ? (rawTs < 1e12 ? rawTs * 1000 : rawTs) : null;
-    const direction = tx.direction || (tx.source === address ? 'out' : (tx.destination === address ? 'in' : ''));
-    const amountVal = tx.quantity !== undefined ? tx.quantity : (tx.amount !== undefined ? tx.amount : '');
-    return {
-      txid: tx.tx_hash || tx.txid || tx.hash || '',
-      timestamp,
-      type: tx.type || 'send',
-      direction,
-      asset: tx.asset_longname || tx.asset || '',
-      amount: amountVal !== '' ? String(amountVal) : '',
-      counterparty: direction === 'out' ? (tx.destination || '') : (tx.source || ''),
-      memo: tx.memo ? String(tx.memo).slice(0, 80) : ''
-    };
-  });
-
-  const assetsField = raw.assets || raw.balances || [];
-  const assetsCount = balances.length > 0
-    ? balances.length
-    : (typeof raw.assets === 'object' && raw.assets !== null
-      ? (raw.assets.held !== undefined ? Number(raw.assets.held) : (Array.isArray(assetsField) ? assetsField.length : Object.keys(assetsField).length))
-      : (Array.isArray(assetsField) ? assetsField.length : 0));
+  // Blockbook取得失敗時は mpchain 履歴を txs フォールバック
+  const monaTxs = nativeData.txs.length
+    ? nativeData.txs
+    : mpHistory.slice(0, 20).map(tx => {
+        const rawTs = tx.timestamp !== undefined ? Number(tx.timestamp) : (tx.block_time !== undefined ? Number(tx.block_time) : null);
+        const timestamp = rawTs && !isNaN(rawTs) ? (rawTs < 1e12 ? rawTs * 1000 : rawTs) : null;
+        const direction = tx.source === address ? 'out' : 'in';
+        const qty = tx.quantity !== undefined ? String(tx.quantity).replace(/\.00000000$/, '') : '';
+        return {
+          txid: String(tx.tx_hash || tx.txid || ''),
+          timestamp,
+          direction,
+          amount: qty,
+          signedAmount: qty ? ((direction === 'in' ? '+' : '-') + qty) : '',
+          asset: tx.asset_longname || tx.asset || '',
+          counterparty: direction === 'out' ? (tx.destination || '') : (tx.source || '')
+        };
+      });
 
   const payload = {
     ok: true,
     address,
-    monaBalance: raw.mona_balance || raw.estimated_balance || (raw.estimated_value && raw.estimated_value.mona) || null,
-    xmpBalance: raw.xmp_balance || (raw.estimated_value && raw.estimated_value.xmp) || null,
-    estimatedBalance: raw.mona_balance || raw.estimated_balance || (raw.estimated_value && raw.estimated_value.mona) || null,
-    assetsCount,
-    balances,
-    txs
+    monaBalance: nativeData.balance || addrRaw.mona_balance || null,
+    monaTxs,
+    receivedTokens,
+    txs: monaTxs
   };
 
   try {
@@ -666,9 +1068,7 @@ function mtFetchWalletTransactionsCached(address) {
     if (serialized.length < 95000) {
       cache.put(cacheKey, serialized, 120);
     }
-  } catch (_) {
-    // キャッシュ書き込み失敗は無視
-  }
+  } catch (_) {}
   return payload;
 }
 

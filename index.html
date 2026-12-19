@@ -234,6 +234,241 @@
       color: var(--accent);
       text-decoration: underline;
     }
+    .onchain-digest-box {
+      border-top: 3px double var(--rule);
+      border-bottom: 1px solid var(--rule);
+      background: #fbf9f5;
+      padding: 12px 14px;
+      margin-bottom: 20px;
+    }
+    .onchain-digest-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 6px;
+      font-family: system-ui, -apple-system, sans-serif;
+      font-size: 0.78rem;
+      color: var(--muted);
+    }
+    .onchain-digest-title {
+      font-weight: 700;
+      color: var(--accent);
+      letter-spacing: 0.08em;
+    }
+    .onchain-digest-body {
+      margin: 0;
+      font-size: 0.92rem;
+      line-height: 1.6;
+    }
+    .wallet-two-col {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 20px;
+      align-items: start;
+    }
+    @media (max-width: 720px) {
+      .wallet-two-col {
+        grid-template-columns: 1fr;
+      }
+    }
+    .wallet-col-title {
+      margin: 0 0 10px;
+      padding-bottom: 6px;
+      border-bottom: 2px solid var(--rule);
+      font-size: 0.95rem;
+      letter-spacing: 0.06em;
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+    }
+    .wallet-col-title small {
+      font-size: 0.74rem;
+      color: var(--muted);
+      font-family: system-ui, -apple-system, sans-serif;
+    }
+    .tx-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .tx-row {
+      border-top: 1px solid var(--rule-light);
+      padding-top: 8px;
+      font-family: system-ui, -apple-system, sans-serif;
+      font-size: 0.84rem;
+    }
+    .tx-row-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 8px;
+      margin-bottom: 2px;
+    }
+    .tx-badge {
+      display: inline-block;
+      font-size: 0.7rem;
+      font-weight: 700;
+      padding: 1px 6px;
+      border: 1px solid currentColor;
+      margin-right: 6px;
+    }
+    .tx-in { color: #1f6f43; }
+    .tx-out { color: #8b2635; }
+    .tx-amount {
+      font-weight: 700;
+      font-size: 0.95rem;
+    }
+    .tx-meta {
+      font-size: 0.76rem;
+      color: var(--muted);
+      word-break: break-all;
+    }
+    .tx-meta a {
+      color: inherit;
+      text-decoration: underline;
+    }
+    .lead-article.has-image {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 230px;
+      gap: 20px;
+      align-items: start;
+    }
+    .lead-photo, .article-photo {
+      border: 1px solid var(--rule);
+      background: #efeae0;
+      padding: 4px;
+      text-align: center;
+    }
+    .lead-photo img {
+      display: block;
+      width: 100%;
+      max-height: 240px;
+      object-fit: contain;
+      filter: contrast(1.03);
+    }
+    .article-photo {
+      margin: 6px 0 8px;
+    }
+    .article-photo img {
+      display: block;
+      width: 100%;
+      height: 170px;
+      object-fit: contain;
+      filter: contrast(1.03);
+    }
+    .duel-vs-box {
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      gap: 8px;
+      align-items: center;
+      margin: 8px 0;
+      padding: 8px;
+      border: 1px solid var(--rule-light);
+      background: #efeae0;
+    }
+    .duel-side {
+      text-align: center;
+    }
+    .duel-side img {
+      display: block;
+      margin: 0 auto 4px;
+      width: 100%;
+      max-width: 110px;
+      height: 120px;
+      object-fit: contain;
+      border: 1px solid var(--rule-light);
+      background: #fbf9f5;
+      padding: 2px;
+    }
+    .duel-side.winner img {
+      border: 2px solid var(--accent);
+    }
+    .duel-side-name {
+      font-size: 0.72rem;
+      font-family: system-ui, -apple-system, sans-serif;
+      color: var(--ink);
+      word-break: break-all;
+    }
+    .duel-vs-label {
+      font-weight: 700;
+      font-size: 0.85rem;
+      color: var(--accent);
+      font-family: system-ui, -apple-system, sans-serif;
+      letter-spacing: 0.08em;
+    }
+    .sports-spotlight {
+      border-top: 3px solid var(--rule);
+      border-bottom: 2px solid var(--rule);
+      background: #fbf9f5;
+      padding: 14px 16px;
+      margin: 20px 0 22px;
+    }
+    .sports-spotlight-kicker {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+      font-family: system-ui, -apple-system, sans-serif;
+      font-size: 0.76rem;
+      color: var(--muted);
+      margin-bottom: 10px;
+    }
+    .sports-spotlight-badge {
+      background: var(--ink);
+      color: #fff;
+      font-weight: 700;
+      padding: 2px 8px;
+      letter-spacing: 0.08em;
+    }
+    .sports-spotlight-grid {
+      display: grid;
+      grid-template-columns: 270px minmax(0, 1fr);
+      gap: 18px;
+      align-items: center;
+    }
+    .sports-spotlight h3 {
+      margin: 0 0 8px;
+      font-size: 1.2rem;
+      line-height: 1.35;
+    }
+    .sports-spotlight h3 a {
+      color: inherit;
+      text-decoration: none;
+    }
+    .sports-spotlight h3 a:hover {
+      text-decoration: underline;
+    }
+    .sports-spotlight p {
+      margin: 0 0 8px;
+      font-size: 0.92rem;
+      line-height: 1.65;
+    }
+    @media (max-width: 720px) {
+      .sports-spotlight-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+    .tx-row-with-thumb {
+      display: flex;
+      gap: 10px;
+      align-items: flex-start;
+    }
+    .tx-thumb {
+      width: 44px;
+      height: 58px;
+      object-fit: contain;
+      border: 1px solid var(--rule-light);
+      background: #efeae0;
+      flex-shrink: 0;
+    }
+    @media (max-width: 680px) {
+      .lead-article.has-image {
+        grid-template-columns: 1fr;
+      }
+    }
     footer {
       margin-top: 36px;
       padding-top: 12px;
@@ -270,7 +505,7 @@
       <button class="tab active" data-type="all">総合面</button>
       <button class="tab" data-type="site">Webサイト</button>
       <button class="tab" data-type="monacard">モナカード</button>
-      <button class="tab" data-type="monadom">モナダムカード</button>
+      <button class="tab" data-type="monadom">モナダム</button>
       <button class="tab" data-type="onchain">オンチェーン</button>
       <button class="tab" data-type="wallet">ウォレット連携</button>
     </nav>
@@ -283,7 +518,7 @@
         <button id="clear-wallet" class="wallet-btn-clear" type="button">解除</button>
       </div>
       <div id="wallet-status" class="wallet-status">
-        アドレスはこの端末のみに保存し、シートには保存しません（照会時のみ GAS プロキシ経由で mpchain.info に問い合わせ、最大120秒一時キャッシュします）。
+        アドレスはこの端末のみに保存し、シートには保存しません（照会時のみ GAS プロキシ経由でブロックチェーン API に問い合わせ、最大120秒一時キャッシュします）。
       </div>
     </section>
 
@@ -311,9 +546,15 @@
   <script>
     const GAS_API_URL = 'https://script.google.com/macros/s/AKfycbz3mA7vy5xVjY6789870DnpZhR0-IfaOujjy19RN7fzN3JYSYLB_65zSuY9Gy68P-iHOg/exec';
     const WALLET_STORAGE_KEY = 'monatimes_wallet_address';
-    const LABELS = { site: 'Webサイト', monacard: 'モナカード', monadom: 'モナダムカード', onchain: 'オンチェーン' };
+    const LABELS = { site: 'Webサイト', monacard: 'モナカード', monadom: 'モナダム', onchain: 'オンチェーン' };
     let allItems = [];
+    let onchainDigest = null;
+    let monadomSpotlight = null;
+    let featuredMonacards = [];
+    let featuredOnchain = [];
     let liveOnchainData = null;
+    let liveMonadomData = null;
+    let liveMonacardItems = null;
     let currentType = 'all';
     let pendingSourcePlan = null;
 
@@ -321,31 +562,276 @@
       return item && (item.publishedAt || item.published_at || item.fetched_at || '');
     }
 
-    function renderArticleList(container, list, headerHtml = '') {
+    function getItemImage(item) {
+      const raw = item && (item.image || item.image_url || '');
+      const safe = safeUrl(raw);
+      return safe === '#' ? '' : safe;
+    }
+
+    function shortAddr(addr) {
+      const s = String(addr || '').trim();
+      if (s.length <= 18) return s || '-';
+      return s.slice(0, 8) + '…' + s.slice(-6);
+    }
+
+    function buildOnchainDigestBoxHtml(digest, showTabLink = false) {
+      if (!digest || !digest.summary) return '';
+      const metaParts = [];
+      if (digest.blockHeight) metaParts.push(`ブロック #${Number(digest.blockHeight).toLocaleString()}`);
+      if (digest.txIndex) metaParts.push(`TX #${Number(digest.txIndex).toLocaleString()}`);
+      if (digest.updatedAt) metaParts.push(formatDate(digest.updatedAt));
+      const jumpBtn = showTabLink
+        ? '<button type="button" class="footer-link" onclick="switchToTab(\'onchain\')">オンチェーン面を見る →</button>'
+        : '';
+      return `
+        <section class="onchain-digest-box">
+          <div class="onchain-digest-header">
+            <span class="onchain-digest-title">◆ 本日のオンチェーン概況（AI要約）</span>
+            <span>${escapeHtml(metaParts.join(' ｜ '))}${jumpBtn}</span>
+          </div>
+          <p class="onchain-digest-body">${escapeHtml(digest.summary)}</p>
+        </section>
+      `;
+    }
+
+    function switchToTab(type) {
+      document.querySelectorAll('.tab').forEach(b => {
+        b.classList.toggle('active', b.dataset.type === type);
+      });
+      currentType = type;
+      render();
+    }
+
+    function buildArticleCardHtml(item) {
+      const img = getItemImage(item);
+      const photoHtml = img
+        ? `<div class="article-photo"><a href="${escapeAttr(safeUrl(item.url))}" target="_blank" rel="noopener noreferrer"><img src="${escapeAttr(img)}" alt="${escapeAttr(item.title || '')}" loading="lazy" referrerpolicy="no-referrer" onerror="this.closest('.article-photo').style.display='none'" /></a></div>`
+        : '';
+      return `
+        <article class="article">
+          <div class="tag-line">
+            <span class="source">${escapeHtml(item.source)}</span>
+            <time>${formatDate(getItemDate(item))}</time>
+          </div>
+          ${photoHtml}
+          <h3><a href="${escapeAttr(safeUrl(item.url))}" target="_blank" rel="noopener noreferrer">${escapeHtml(item.title)}</a></h3>
+          <p>${escapeHtml(item.summary || '')}</p>
+        </article>
+      `;
+    }
+
+    function buildMonadomSpotlightHtml(duel) {
+      if (!duel) return '';
+      const imgA = safeUrl(duel.imageA) !== '#' ? safeUrl(duel.imageA) : '';
+      const imgB = safeUrl(duel.imageB) !== '#' ? safeUrl(duel.imageB) : '';
+      const vsHtml = `
+        <div class="duel-vs-box" style="margin:0;">
+          <div class="duel-side${duel.winnerSide === 'A' ? ' winner' : ''}">
+            ${imgA ? `<img src="${escapeAttr(imgA)}" alt="${escapeAttr(duel.playerA || 'A')}" loading="lazy" referrerpolicy="no-referrer" onerror="this.style.display='none'" />` : ''}
+            <div class="duel-side-name">${escapeHtml(duel.playerA || 'A')} (${escapeHtml(duel.scoreA ?? '-')})</div>
+          </div>
+          <div class="duel-vs-label">VS</div>
+          <div class="duel-side${duel.winnerSide === 'B' ? ' winner' : ''}">
+            ${imgB ? `<img src="${escapeAttr(imgB)}" alt="${escapeAttr(duel.playerB || 'B')}" loading="lazy" referrerpolicy="no-referrer" onerror="this.style.display='none'" />` : ''}
+            <div class="duel-side-name">${escapeHtml(duel.playerB || 'B')} (${escapeHtml(duel.scoreB ?? '-')})</div>
+          </div>
+        </div>
+      `;
+      const headline = duel.sportsHeadline || duel.title || 'モナダム注目の一戦';
+      const body = duel.sportsBody || duel.summary || '';
+      return `
+        <section class="sports-spotlight">
+          <div class="sports-spotlight-kicker">
+            <span><span class="sports-spotlight-badge">スポーツ面・モナダム注目の一戦</span></span>
+            <span>${escapeHtml(formatDate(getItemDate(duel)))}<button type="button" class="footer-link" onclick="switchToTab('monadom')">モナダム面で全試合を見る →</button></span>
+          </div>
+          <div class="sports-spotlight-grid">
+            ${vsHtml}
+            <div>
+              <h3><a href="${escapeAttr(safeUrl(duel.url))}" target="_blank" rel="noopener noreferrer">${escapeHtml(headline)}</a></h3>
+              <p>${escapeHtml(body)}</p>
+              <div class="byline">
+                ${escapeHtml(duel.title || '')} ｜
+                <a href="${escapeAttr(safeUrl(duel.url))}" target="_blank" rel="noopener noreferrer" style="color:var(--accent);">公式リプレイを見る →</a>
+              </div>
+            </div>
+          </div>
+        </section>
+      `;
+    }
+
+    function buildBalancedFrontPageItems() {
+      const siteItems = allItems.filter(i => i.type === 'site');
+      const cardItems = allItems.filter(i => i.type === 'monacard');
+      const onchainItems = allItems.filter(i => i.type === 'onchain');
+
+      const cardsPool = cardItems.length ? cardItems : featuredMonacards;
+      const onchainPool = onchainItems.length ? onchainItems : featuredOnchain;
+
+      // 一面トップはWebサイト最新記事を優先、それ以下を各タブからバランスよく交互配置
+      const picked = [];
+      const seenUrl = new Set();
+      const pushUnique = (item) => {
+        if (!item) return;
+        const key = String(item.url || item.title || '');
+        if (key && seenUrl.has(key)) return;
+        if (key) seenUrl.add(key);
+        picked.push(item);
+      };
+
+      if (siteItems.length) pushUnique(siteItems[0]);
+
+      const buckets = [
+        siteItems.slice(1, 5),
+        cardsPool.slice(0, 3),
+        onchainPool.slice(0, 2)
+      ];
+      let added = true;
+      let idx = 0;
+      while (added && picked.length < 10) {
+        added = false;
+        for (const b of buckets) {
+          if (idx < b.length) {
+            pushUnique(b[idx]);
+            added = true;
+            if (picked.length >= 10) break;
+          }
+        }
+        idx++;
+      }
+
+      return picked.length ? picked : allItems.slice(0, 10);
+    }
+
+    function renderArticleList(container, list, headerHtml = '', afterLeadHtml = '') {
       const [lead, ...rest] = list;
-      const leadHtml = `
-        <article class="lead-article">
+      const leadImg = getItemImage(lead);
+      const leadBodyHtml = `
+        <div>
           <span class="tag">${escapeHtml(LABELS[lead.type] || lead.type)}</span>
           <h2><a href="${escapeAttr(safeUrl(lead.url))}" target="_blank" rel="noopener noreferrer">${escapeHtml(lead.title)}</a></h2>
           <p>${escapeHtml(lead.summary || '')}</p>
           <div class="byline">${escapeHtml(lead.source)} ｜ ${formatDate(getItemDate(lead))}</div>
+        </div>
+      `;
+      const leadPhotoHtml = leadImg
+        ? `<div class="lead-photo"><a href="${escapeAttr(safeUrl(lead.url))}" target="_blank" rel="noopener noreferrer"><img src="${escapeAttr(leadImg)}" alt="${escapeAttr(lead.title || '')}" referrerpolicy="no-referrer" onerror="this.closest('.lead-photo').style.display='none'" /></a></div>`
+        : '';
+      const leadHtml = `
+        <article class="lead-article${leadImg ? ' has-image' : ''}">
+          ${leadBodyHtml}
+          ${leadPhotoHtml}
         </article>
       `;
 
       const gridHtml = rest.length
-        ? `<div class="grid">${rest.map(item => `
-            <article class="article">
-              <div class="tag-line">
-                <span class="source">${escapeHtml(item.source)}</span>
-                <time>${formatDate(getItemDate(item))}</time>
-              </div>
-              <h3><a href="${escapeAttr(safeUrl(item.url))}" target="_blank" rel="noopener noreferrer">${escapeHtml(item.title)}</a></h3>
-              <p>${escapeHtml(item.summary || '')}</p>
-            </article>
-          `).join('')}</div>`
+        ? `<div class="grid">${rest.map(buildArticleCardHtml).join('')}</div>`
         : '';
 
-      container.innerHTML = headerHtml + leadHtml + gridHtml;
+      container.innerHTML = headerHtml + leadHtml + afterLeadHtml + gridHtml;
+    }
+
+    function renderMonadomSection(container, data) {
+      const duels = Array.isArray(data.duels) ? data.duels : [];
+      const cards = Array.isArray(data.cards) ? data.cards : [];
+
+      const duelsHtml = duels.length
+        ? `
+          <h2 class="section-heading">モナダム最新対戦速報 <small>${duels.length}試合</small></h2>
+          <div class="grid">
+            ${duels.map(d => {
+              const imgA = safeUrl(d.imageA) !== '#' ? safeUrl(d.imageA) : '';
+              const imgB = safeUrl(d.imageB) !== '#' ? safeUrl(d.imageB) : '';
+              const vsHtml = (imgA || imgB)
+                ? `
+                  <div class="duel-vs-box">
+                    <div class="duel-side${d.winnerSide === 'A' ? ' winner' : ''}">
+                      ${imgA ? `<img src="${escapeAttr(imgA)}" alt="${escapeAttr(d.playerA || 'A')}" loading="lazy" referrerpolicy="no-referrer" onerror="this.style.display='none'" />` : ''}
+                      <div class="duel-side-name">${escapeHtml(d.playerA || 'A')} (${escapeHtml(d.scoreA ?? '-')})</div>
+                    </div>
+                    <div class="duel-vs-label">VS</div>
+                    <div class="duel-side${d.winnerSide === 'B' ? ' winner' : ''}">
+                      ${imgB ? `<img src="${escapeAttr(imgB)}" alt="${escapeAttr(d.playerB || 'B')}" loading="lazy" referrerpolicy="no-referrer" onerror="this.style.display='none'" />` : ''}
+                      <div class="duel-side-name">${escapeHtml(d.playerB || 'B')} (${escapeHtml(d.scoreB ?? '-')})</div>
+                    </div>
+                  </div>
+                `
+                : '';
+              return `
+                <article class="article">
+                  <div class="tag-line">
+                    <span class="source">${escapeHtml(d.source || 'モナダム対戦速報')}</span>
+                    <time>${formatDate(getItemDate(d))}</time>
+                  </div>
+                  <h3><a href="${escapeAttr(safeUrl(d.url))}" target="_blank" rel="noopener noreferrer">${escapeHtml(d.title)}</a></h3>
+                  ${vsHtml}
+                  <p>${escapeHtml(d.summary || '')}</p>
+                </article>
+              `;
+            }).join('')}
+          </div>
+        `
+        : '';
+
+      const cardsHtml = cards.length
+        ? `
+          <h2 class="section-heading">モナダム公式カード新着 <small>${cards.length}枚</small></h2>
+          <div class="grid">${cards.map(buildArticleCardHtml).join('')}</div>
+        `
+        : '';
+
+      container.innerHTML = (duelsHtml + cardsHtml) || '<p style="text-align:center; color:#5c564f;">取得できるモナダム情報がありませんでした。</p>';
+    }
+
+    async function fetchMonadomLive(container) {
+      if (liveMonadomData) {
+        renderMonadomSection(container, liveMonadomData);
+        return;
+      }
+      container.innerHTML = '<p style="text-align:center; color:#5c564f;">モナダムの対戦速報・公式カードを取得中...</p>';
+      try {
+        const res = await fetch(`${GAS_API_URL}?action=monadom`);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        liveMonadomData = {
+          duels: Array.isArray(data.duels) ? data.duels : [],
+          cards: Array.isArray(data.cards) ? data.cards : []
+        };
+        if (currentType !== 'monadom') return;
+        renderMonadomSection(container, liveMonadomData);
+      } catch (err) {
+        if (currentType === 'monadom') {
+          container.innerHTML = `<p style="text-align:center; color:#8b2635;">モナダム情報の取得に失敗しました（${escapeHtml(err.message)}）。</p>`;
+        }
+      }
+    }
+
+    async function fetchMonacardLive(container) {
+      if (Array.isArray(liveMonacardItems)) {
+        if (liveMonacardItems.length) {
+          renderArticleList(container, liveMonacardItems);
+        } else {
+          container.innerHTML = '<p style="text-align:center; color:#5c564f;">取得できるモナカードがありませんでした。</p>';
+        }
+        return;
+      }
+      container.innerHTML = '<p style="text-align:center; color:#5c564f;">新着モナカードを読み込み中...</p>';
+      try {
+        const res = await fetch(`${GAS_API_URL}?action=monacard`);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        liveMonacardItems = Array.isArray(data.items) ? data.items : [];
+        if (currentType !== 'monacard') return;
+        if (!liveMonacardItems.length) {
+          container.innerHTML = '<p style="text-align:center; color:#5c564f;">取得できるモナカードがありませんでした。</p>';
+          return;
+        }
+        renderArticleList(container, liveMonacardItems);
+      } catch (err) {
+        if (currentType === 'monacard') {
+          container.innerHTML = `<p style="text-align:center; color:#8b2635;">モナカードの取得に失敗しました（${escapeHtml(err.message)}）。</p>`;
+        }
+      }
     }
 
     function buildNetworkBarHtml(network) {
@@ -360,7 +846,8 @@
 
     async function fetchOnchainLive(container) {
       if (liveOnchainData) {
-        const netHtml = buildNetworkBarHtml(liveOnchainData.network);
+        const netHtml = buildNetworkBarHtml(liveOnchainData.network)
+          + buildOnchainDigestBoxHtml(liveOnchainData.aiSummary ? { summary: liveOnchainData.aiSummary } : null, false);
         if (liveOnchainData.items.length) {
           renderArticleList(container, liveOnchainData.items, netHtml);
         } else {
@@ -375,10 +862,12 @@
         const data = await res.json();
         liveOnchainData = {
           network: data.network || null,
+          aiSummary: data.aiSummary || '',
           items: Array.isArray(data.items) ? data.items : []
         };
         if (currentType !== 'onchain') return;
-        const netHtml = buildNetworkBarHtml(liveOnchainData.network);
+        const netHtml = buildNetworkBarHtml(liveOnchainData.network)
+          + buildOnchainDigestBoxHtml(liveOnchainData.aiSummary ? { summary: liveOnchainData.aiSummary } : null, false);
         if (!liveOnchainData.items.length) {
           container.innerHTML = netHtml + '<p style="text-align:center; color:#5c564f;">取得できるオンチェーンイベントがありませんでした。</p>';
           return;
@@ -409,10 +898,31 @@
       }
 
       walletPanel.style.display = 'none';
-      const filtered = currentType === 'all' ? allItems : allItems.filter(i => i.type === currentType);
+      if (currentType === 'monadom') {
+        fetchMonadomLive(container);
+        return;
+      }
+
+      if (currentType === 'all') {
+        const balanced = buildBalancedFrontPageItems();
+        const topHeaderHtml = buildOnchainDigestBoxHtml(onchainDigest, true);
+        const sportsHtml = buildMonadomSpotlightHtml(monadomSpotlight);
+        if (!balanced.length) {
+          container.innerHTML = topHeaderHtml + sportsHtml + '<p style="text-align:center; color:#5c564f;">この面に掲載された記事はまだありません。</p>';
+          return;
+        }
+        renderArticleList(container, balanced, topHeaderHtml, sportsHtml);
+        return;
+      }
+
+      const filtered = allItems.filter(i => i.type === currentType);
       if (!filtered.length) {
         if (currentType === 'onchain') {
           fetchOnchainLive(container);
+          return;
+        }
+        if (currentType === 'monacard') {
+          fetchMonacardLive(container);
           return;
         }
         container.innerHTML = '<p style="text-align:center; color:#5c564f;">この面に掲載された記事はまだありません。</p>';
@@ -445,7 +955,7 @@
 
     async function fetchWalletHistory(address) {
       const container = document.getElementById('content');
-      container.innerHTML = '<p style="text-align:center; color:#5c564f;">残高・保有アセット・送金履歴を照会中...</p>';
+      container.innerHTML = '<p style="text-align:center; color:#5c564f;">送受信履歴と入手トークンを照会中...</p>';
 
       try {
         const endpoint = `${GAS_API_URL}?action=wallet_tx&address=${encodeURIComponent(address)}`;
@@ -456,85 +966,91 @@
           throw new Error(data.error || '取引履歴の取得に失敗しました');
         }
 
-        const balances = Array.isArray(data.balances) ? data.balances : [];
-        const txs = Array.isArray(data.txs) ? data.txs : [];
+        const monaTxs = Array.isArray(data.monaTxs) ? data.monaTxs : (Array.isArray(data.txs) ? data.txs : []);
+        const receivedTokens = Array.isArray(data.receivedTokens) ? data.receivedTokens : [];
         const monaVal = data.monaBalance ?? data.estimatedBalance;
+
         const summaryItems = [];
         if (monaVal !== null && monaVal !== undefined && monaVal !== '') {
-          summaryItems.push(`<span><strong>MONA残高:</strong> ${escapeHtml(monaVal)} MONA</span>`);
-        }
-        if (data.xmpBalance !== null && data.xmpBalance !== undefined && data.xmpBalance !== '') {
-          summaryItems.push(`<span><strong>XMP残高:</strong> ${escapeHtml(data.xmpBalance)} XMP</span>`);
-        }
-        if (typeof data.assetsCount === 'number') {
-          summaryItems.push(`<span><strong>保有アセット:</strong> ${data.assetsCount} 種</span>`);
+          summaryItems.push(`<span><strong>残高:</strong> ${escapeHtml(monaVal)} MONA</span>`);
         }
         summaryItems.push(`<a href="https://mpchain.info/address/${encodeURIComponent(address)}" target="_blank" rel="noopener noreferrer">mpchain.info で詳細を見る</a>`);
 
         setWalletStatus(`照会済み: ${address}`);
-
         const summaryHtml = `<div class="wallet-summary-box">${summaryItems.join('')}</div>`;
 
-        const balancesHtml = balances.length
-          ? `
-            <h2 class="section-heading">保有アセット・モナカード <small>${balances.length}件表示</small></h2>
-            <div class="grid">
-              ${balances.slice(0, 30).map(b => {
-                const badge = b.isMonacard ? 'モナカード' : 'アセット';
-                const qtyText = b.quantity ? `保有: ${b.quantity}` : '';
-                const metaParts = [];
-                if (b.asset && b.displayName !== b.asset) metaParts.push(b.asset);
-                if (b.ownerName) metaParts.push(`作者: ${b.ownerName}`);
-                if (b.tag) metaParts.push(`タグ: ${b.tag}`);
-                if (b.description) metaParts.push(b.description);
-                return `
-                  <article class="article">
-                    <div class="tag-line">
-                      <span class="source">${escapeHtml(badge)}</span>
-                      <span>${escapeHtml(qtyText)}</span>
-                    </div>
-                    <h3><a href="${escapeAttr(safeUrl(b.url))}" target="_blank" rel="noopener noreferrer">${escapeHtml(b.displayName || b.asset)}</a></h3>
-                    <p>${escapeHtml(metaParts.join(' ／ ') || 'Monaparty アセット')}</p>
-                  </article>
-                `;
-              }).join('')}
-            </div>
-          `
-          : '';
+        const leftRowsHtml = monaTxs.length
+          ? `<div class="tx-list">${monaTxs.slice(0, 20).map(tx => {
+              const isIn = tx.direction === 'in';
+              const cls = isIn ? 'tx-in' : 'tx-out';
+              const dirLabel = isIn ? '受取' : '送金';
+              const signed = tx.signedAmount || ((isIn ? '+' : '-') + (tx.amount || '0'));
+              const unit = tx.asset || 'MONA';
+              const time = tx.timestamp ? formatDate(tx.timestamp) : '';
+              const peer = shortAddr(tx.counterparty || '-');
+              const hash = tx.txid || '';
+              const txLink = hash
+                ? ` ｜ <a href="https://mpchain.info/tx/${encodeURIComponent(hash)}" target="_blank" rel="noopener noreferrer">TX</a>`
+                : '';
+              return `
+                <div class="tx-row">
+                  <div class="tx-row-top">
+                    <span class="${cls}">
+                      <span class="tx-badge">${escapeHtml(dirLabel)}</span>
+                      <span class="tx-amount">${escapeHtml(signed)} ${escapeHtml(unit)}</span>
+                    </span>
+                    <span class="tx-meta">${escapeHtml(time)}</span>
+                  </div>
+                  <div class="tx-meta">相手: ${escapeHtml(peer)}${txLink}</div>
+                </div>
+              `;
+            }).join('')}</div>`
+          : '<p style="color:#5c564f; font-size:0.85rem;">表示できる送受信履歴がありませんでした。</p>';
 
-        const txsHtml = `
-          <h2 class="section-heading">入出金・送金履歴 <small>${txs.length}件表示</small></h2>
-          ${txs.length ? `
-            <div class="grid">
-              ${txs.slice(0, 20).map(tx => {
-                const hash = tx.txid || tx.tx_hash || tx.hash || '';
-                const time = tx.timestamp ? formatDate(tx.timestamp) : '';
-                const dirLabel = tx.direction === 'in' ? '受取' : (tx.direction === 'out' ? '送金' : (tx.type || 'TX'));
-                const amountLine = [tx.amount, tx.asset].filter(Boolean).join(' ');
-                const detailLines = [];
-                if (amountLine) detailLines.push(`数量: ${amountLine}`);
-                if (tx.counterparty) detailLines.push(`相手先: ${tx.counterparty}`);
-                if (tx.memo) detailLines.push(`メモ: ${tx.memo}`);
-                if (!detailLines.length) detailLines.push(`アドレス: ${address}`);
-                const txLink = hash
-                  ? `<a href="https://mpchain.info/tx/${encodeURIComponent(hash)}" target="_blank" rel="noopener noreferrer">${escapeHtml(hash)}</a>`
-                  : 'トランザクション';
-                return `
-                  <article class="article">
-                    <div class="tag-line">
-                      <span class="source">${escapeHtml(dirLabel)}</span>
-                      <time>${escapeHtml(time)}</time>
+        const rightRowsHtml = receivedTokens.length
+          ? `<div class="tx-list">${receivedTokens.slice(0, 20).map(tok => {
+              const badge = tok.isMonacard ? 'モナカード' : 'トークン';
+              const time = tok.timestamp ? formatDate(tok.timestamp) : '';
+              const peer = shortAddr(tok.from || '-');
+              const titleHtml = `<a href="${escapeAttr(safeUrl(tok.url))}" target="_blank" rel="noopener noreferrer">${escapeHtml(tok.displayName || tok.asset)}</a>`;
+              const subParts = [`相手: ${peer}`];
+              if (tok.ownerName) subParts.push(`作者: ${tok.ownerName}`);
+              if (tok.memo) subParts.push(`メモ: ${tok.memo}`);
+              const thumbUrl = safeUrl(tok.image) !== '#' ? safeUrl(tok.image) : '';
+              const thumbHtml = thumbUrl
+                ? `<img class="tx-thumb" src="${escapeAttr(thumbUrl)}" alt="${escapeAttr(tok.displayName || '')}" loading="lazy" referrerpolicy="no-referrer" onerror="this.style.display='none'" />`
+                : '';
+              return `
+                <div class="tx-row${thumbHtml ? ' tx-row-with-thumb' : ''}">
+                  ${thumbHtml}
+                  <div style="flex:1; min-width:0;">
+                    <div class="tx-row-top">
+                      <span class="tx-in">
+                        <span class="tx-badge">${escapeHtml(badge)}</span>
+                        <span class="tx-amount">+${escapeHtml(tok.quantity || '1')} ${titleHtml}</span>
+                      </span>
+                      <span class="tx-meta">${escapeHtml(time)}</span>
                     </div>
-                    <h3>${txLink}</h3>
-                    <p>${escapeHtml(detailLines.join(' ／ '))}</p>
-                  </article>
-                `;
-              }).join('')}
-            </div>
-          ` : '<p style="text-align:center; color:#5c564f;">表示できる取引履歴がありませんでした。</p>'}
+                    <div class="tx-meta">${escapeHtml(subParts.join(' ／ '))}</div>
+                  </div>
+                </div>
+              `;
+            }).join('')}</div>`
+          : '<p style="color:#5c564f; font-size:0.85rem;">新たに入手したモナパトークンはありませんでした。</p>';
+
+        container.innerHTML = `
+          ${summaryHtml}
+          <div class="wallet-two-col">
+            <section>
+              <h2 class="wallet-col-title">送金・受取（MONA） <small>${monaTxs.length}件</small></h2>
+              ${leftRowsHtml}
+            </section>
+            <section>
+              <h2 class="wallet-col-title">新たに入手したモナパトークン（モナカード） <small>${receivedTokens.length}件</small></h2>
+              ${rightRowsHtml}
+            </section>
+          </div>
         `;
-
-        container.innerHTML = summaryHtml + balancesHtml + txsHtml;
       } catch (err) {
         container.innerHTML = `
           <p style="text-align:center; color:#8b2635;">
@@ -700,6 +1216,10 @@
       .then(r => r.json())
       .then(data => {
         allItems = data.items || [];
+        onchainDigest = data.onchainDigest || null;
+        monadomSpotlight = data.monadomSpotlight || null;
+        featuredMonacards = Array.isArray(data.featuredMonacards) ? data.featuredMonacards : [];
+        featuredOnchain = Array.isArray(data.featuredOnchain) ? data.featuredOnchain : [];
         document.getElementById('edition-date').textContent = `最終更新: ${formatDate(data.updatedAt)}`;
         document.getElementById('edition-count').textContent = `掲載件数: ${allItems.length}件`;
         if (currentType !== 'wallet') render();
