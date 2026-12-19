@@ -82,6 +82,56 @@
       font-weight: 700;
       border-bottom-color: var(--accent);
     }
+    /* ウォレット連携パネル */
+    .wallet-panel {
+      display: none;
+      border: 1px solid var(--rule);
+      padding: 14px;
+      margin-bottom: 20px;
+      background: #fbf9f5;
+      font-family: system-ui, -apple-system, sans-serif;
+    }
+    .wallet-controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      margin-bottom: 10px;
+    }
+    .wallet-btn-primary {
+      padding: 8px 14px;
+      background: var(--accent);
+      color: #fff;
+      border: none;
+      cursor: pointer;
+      font-weight: 700;
+    }
+    .wallet-input {
+      flex: 1;
+      min-width: 220px;
+      padding: 8px;
+      border: 1px solid var(--rule);
+      background: #fff;
+      font-family: monospace;
+    }
+    .wallet-btn-sub {
+      padding: 8px 12px;
+      border: 1px solid var(--rule);
+      background: #fff;
+      cursor: pointer;
+    }
+    .wallet-btn-clear {
+      padding: 8px 12px;
+      border: 1px solid var(--muted);
+      background: transparent;
+      color: var(--muted);
+      cursor: pointer;
+    }
+    .wallet-status {
+      font-size: 0.8rem;
+      color: var(--muted);
+      word-break: break-all;
+    }
     .lead-article {
       border-bottom: 2px solid var(--rule);
       padding-bottom: 20px;
@@ -141,6 +191,7 @@
       margin: 0 0 6px;
       font-size: 1.05rem;
       line-height: 1.4;
+      word-break: break-all;
     }
     .article h3 a {
       color: inherit;
@@ -151,6 +202,7 @@
       margin: 0;
       font-size: 0.88rem;
       color: #2f2b27;
+      word-break: break-all;
     }
     footer {
       margin-top: 36px;
@@ -180,7 +232,20 @@
       <button class="tab" data-type="site">Webサイト</button>
       <button class="tab" data-type="monacard">モナカード</button>
       <button class="tab" data-type="monadom">モナダムカード</button>
+      <button class="tab" data-type="wallet">ウォレット連携</button>
     </nav>
+
+    <section id="wallet-panel" class="wallet-panel">
+      <div class="wallet-controls">
+        <button id="connect-mpurse" class="wallet-btn-primary" type="button">ウォレット連携</button>
+        <input id="wallet-address" class="wallet-input" type="text" placeholder="M...（または連携で自動入力）" autocomplete="off" />
+        <button id="lookup-wallet" class="wallet-btn-sub" type="button">照会</button>
+        <button id="clear-wallet" class="wallet-btn-clear" type="button">解除</button>
+      </div>
+      <div id="wallet-status" class="wallet-status">
+        アドレスはこの端末のみに保存され、モナタイムズのシートには送信しません。
+      </div>
+    </section>
 
     <main id="content">
       <p style="text-align:center; color:#5c564f;">紙面を印刷中...</p>
@@ -193,12 +258,29 @@
 
   <script>
     const GAS_API_URL = 'https://script.google.com/macros/s/AKfycbz3mA7vy5xVjY6789870DnpZhR0-IfaOujjy19RN7fzN3JYSYLB_65zSuY9Gy68P-iHOg/exec';
+    const WALLET_STORAGE_KEY = 'monatimes_wallet_address';
     const LABELS = { site: 'Webサイト', monacard: 'モナカード', monadom: 'モナダムカード' };
     let allItems = [];
     let currentType = 'all';
 
     function render() {
       const container = document.getElementById('content');
+      const walletPanel = document.getElementById('wallet-panel');
+
+      if (currentType === 'wallet') {
+        walletPanel.style.display = 'block';
+        const saved = (localStorage.getItem(WALLET_STORAGE_KEY) || '').trim();
+        if (saved) {
+          document.getElementById('wallet-address').value = saved;
+          setWalletStatus(`照会対象: ${saved}`);
+          fetchWalletHistory(saved);
+        } else {
+          container.innerHTML = '<p style="text-align:center; color:#5c564f;">「ウォレット連携」を押すか、Monacoinアドレス（M...）を入力して照会してください。</p>';
+        }
+        return;
+      }
+
+      walletPanel.style.display = 'none';
       const filtered = currentType === 'all' ? allItems : allItems.filter(i => i.type === currentType);
       if (!filtered.length) {
         container.innerHTML = '<p style="text-align:center; color:#5c564f;">この面に掲載された記事はまだありません。</p>';
@@ -231,6 +313,107 @@
       container.innerHTML = leadHtml + gridHtml;
     }
 
+    async function requestMpurseAddress() {
+      const provider = window.mpurse;
+      if (!provider) {
+        throw new Error('Mpurse拡張機能が見つかりません。アドレスを手動入力してください。');
+      }
+      if (typeof provider.getAddress === 'function') {
+        return await provider.getAddress();
+      }
+      if (typeof provider.request === 'function') {
+        const res = await provider.request({ method: 'getAddress' });
+        return typeof res === 'string' ? res : (res && res.address);
+      }
+      throw new Error('アドレス取得APIに対応していません。');
+    }
+
+    function setWalletStatus(msg, isError = false) {
+      const el = document.getElementById('wallet-status');
+      el.textContent = msg;
+      el.style.color = isError ? '#8b2635' : '#5c564f';
+    }
+
+    async function fetchWalletHistory(address) {
+      const container = document.getElementById('content');
+      container.innerHTML = '<p style="text-align:center; color:#5c564f;">入出金・送金履歴を照会中...</p>';
+
+      try {
+        const endpoint = `https://mpchain.info/api/v1/address/${encodeURIComponent(address)}/transactions`;
+        const res = await fetch(endpoint);
+        if (!res.ok) throw new Error(`API応答エラー (${res.status})`);
+        const data = await res.json();
+        const txs = Array.isArray(data) ? data : (data.transactions || data.data || []);
+
+        if (!txs.length) {
+          container.innerHTML = '<p style="text-align:center; color:#5c564f;">表示できる取引履歴がありませんでした。</p>';
+          return;
+        }
+
+        container.innerHTML = `
+          <div class="grid">
+            ${txs.slice(0, 20).map(tx => {
+              const hash = tx.tx_hash || tx.txid || tx.hash || '';
+              const time = tx.block_time ? formatDate(tx.block_time * 1000) : '';
+              return `
+                <article class="article">
+                  <div class="tag-line">
+                    <span class="source">TX</span>
+                    <time>${escapeHtml(time)}</time>
+                  </div>
+                  <h3>${escapeHtml(hash || 'トランザクション')}</h3>
+                  <p>アドレス: ${escapeHtml(address)}</p>
+                </article>
+              `;
+            }).join('')}
+          </div>
+        `;
+      } catch (err) {
+        container.innerHTML = `
+          <p style="text-align:center; color:#8b2635;">
+            履歴の取得に失敗しました（${escapeHtml(err.message)}）。CORS制限が出る場合はGAS側に単一アドレス照会エンドポイントを追加してください。
+          </p>
+        `;
+      }
+    }
+
+    function initWalletEvents() {
+      const input = document.getElementById('wallet-address');
+      const saved = (localStorage.getItem(WALLET_STORAGE_KEY) || '').trim();
+      if (saved) input.value = saved;
+
+      document.getElementById('connect-mpurse').addEventListener('click', async () => {
+        try {
+          const addr = (await requestMpurseAddress() || '').trim();
+          if (!addr) throw new Error('アドレスが空でした。');
+          input.value = addr;
+          localStorage.setItem(WALLET_STORAGE_KEY, addr);
+          setWalletStatus(`連携済み: ${addr}`);
+          fetchWalletHistory(addr);
+        } catch (err) {
+          setWalletStatus(err.message, true);
+        }
+      });
+
+      document.getElementById('lookup-wallet').addEventListener('click', () => {
+        const addr = input.value.trim();
+        if (!addr) {
+          setWalletStatus('Monacoinアドレスを入力してください。', true);
+          return;
+        }
+        localStorage.setItem(WALLET_STORAGE_KEY, addr);
+        setWalletStatus(`照会対象: ${addr}`);
+        fetchWalletHistory(addr);
+      });
+
+      document.getElementById('clear-wallet').addEventListener('click', () => {
+        localStorage.removeItem(WALLET_STORAGE_KEY);
+        input.value = '';
+        setWalletStatus('保存されたアドレスを解除しました。');
+        document.getElementById('content').innerHTML = '<p style="text-align:center; color:#5c564f;">ウォレット連携を解除しました。</p>';
+      });
+    }
+
     function escapeHtml(s) {
       return String(s).replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
     }
@@ -250,16 +433,20 @@
       render();
     });
 
+    initWalletEvents();
+
     fetch(GAS_API_URL)
       .then(r => r.json())
       .then(data => {
         allItems = data.items || [];
         document.getElementById('edition-date').textContent = `最終更新: ${formatDate(data.updatedAt)}`;
         document.getElementById('edition-count').textContent = `掲載件数: ${allItems.length}件`;
-        render();
+        if (currentType !== 'wallet') render();
       })
       .catch(() => {
-        document.getElementById('content').innerHTML = '<p style="text-align:center; color:#8b2635;">紙面の読み込みに失敗しました。GASのURL・公開設定を確認してください。</p>';
+        if (currentType !== 'wallet') {
+          document.getElementById('content').innerHTML = '<p style="text-align:center; color:#8b2635;">紙面の読み込みに失敗しました。GASのURL・公開設定を確認してください。</p>';
+        }
       });
   </script>
 </body>
