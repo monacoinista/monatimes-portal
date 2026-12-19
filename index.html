@@ -82,8 +82,7 @@
       font-weight: 700;
       border-bottom-color: var(--accent);
     }
-    /* ウォレット連携パネル */
-    .wallet-panel {
+    .wallet-panel, .admin-panel {
       display: none;
       border: 1px solid var(--rule);
       padding: 14px;
@@ -91,14 +90,14 @@
       background: #fbf9f5;
       font-family: system-ui, -apple-system, sans-serif;
     }
-    .wallet-controls {
+    .wallet-controls, .admin-controls {
       display: flex;
       flex-wrap: wrap;
       gap: 8px;
       align-items: center;
       margin-bottom: 10px;
     }
-    .wallet-btn-primary {
+    .wallet-btn-primary, .admin-btn-primary {
       padding: 8px 14px;
       background: var(--accent);
       color: #fff;
@@ -106,7 +105,7 @@
       cursor: pointer;
       font-weight: 700;
     }
-    .wallet-input {
+    .wallet-input, .admin-input {
       flex: 1;
       min-width: 220px;
       padding: 8px;
@@ -114,7 +113,7 @@
       background: #fff;
       font-family: monospace;
     }
-    .wallet-btn-sub {
+    .wallet-btn-sub, .admin-btn-sub {
       padding: 8px 12px;
       border: 1px solid var(--rule);
       background: #fff;
@@ -127,10 +126,11 @@
       color: var(--muted);
       cursor: pointer;
     }
-    .wallet-status {
+    .wallet-status, .admin-output {
       font-size: 0.8rem;
       color: var(--muted);
       word-break: break-all;
+      white-space: pre-wrap;
     }
     .lead-article {
       border-bottom: 2px solid var(--rule);
@@ -213,6 +213,15 @@
       color: var(--muted);
       font-family: system-ui, -apple-system, sans-serif;
     }
+    .footer-link {
+      background: none;
+      border: none;
+      color: var(--muted);
+      text-decoration: underline;
+      cursor: pointer;
+      font-size: 0.75rem;
+      margin-left: 8px;
+    }
   </style>
 </head>
 <body>
@@ -247,12 +256,24 @@
       </div>
     </section>
 
+    <section id="admin-panel" class="admin-panel">
+      <div style="font-weight:700; margin-bottom:8px;">AIソース操作（管理者用・GAS側で反映）</div>
+      <div class="admin-controls">
+        <input id="admin-key" class="admin-input" type="password" placeholder="GAS管理キー（未設定ならJSON案のみ表示）" autocomplete="off" />
+        <input id="source-instruction" class="admin-input" type="text" placeholder="例: モナ茶屋を最優先HTML監視で追加 / もなとーくを一時停止" />
+        <button id="ai-plan-source" class="admin-btn-primary" type="button">AIで操作案を作成</button>
+        <button id="apply-source" class="admin-btn-sub" type="button">GASへ反映</button>
+      </div>
+      <div id="admin-output" class="admin-output">自然言語で指示すると、sources シート向けの変更JSONを作成します。</div>
+    </section>
+
     <main id="content">
       <p style="text-align:center; color:#5c564f;">紙面を印刷中...</p>
     </main>
 
     <footer>
       モナタイムズ — 自動巡回＋AIひと言解説による非公式モナコイン情報紙
+      <button id="toggle-admin" class="footer-link" type="button">AIソース操作</button>
     </footer>
   </div>
 
@@ -262,6 +283,7 @@
     const LABELS = { site: 'Webサイト', monacard: 'モナカード', monadom: 'モナダムカード' };
     let allItems = [];
     let currentType = 'all';
+    let pendingSourcePlan = null;
 
     function render() {
       const container = document.getElementById('content');
@@ -377,6 +399,25 @@
       }
     }
 
+    function buildHeuristicSourcePlan(text) {
+      const urlMatch = text.match(/https?:\/\/[^\s]+/i);
+      const isDisable = /停止|無効|外す|削除|off/i.test(text);
+      const isEnable = /再開|有効|on/i.test(text);
+      const type = /モナカード/i.test(text) ? 'monacard' : (/ダム/i.test(text) ? 'monadom' : 'site');
+      const mode = /rss/i.test(text) ? 'rss' : 'html';
+      const priority = /最優先|優先|高/i.test(text) ? 'high' : 'normal';
+      const name = /モナ茶屋/i.test(text) ? 'モナ茶屋' : (/もなとーく|モナトーク/i.test(text) ? 'もなとーく' : '新規ソース');
+      return {
+        op: isDisable ? 'disable' : (isEnable ? 'enable' : 'add'),
+        name,
+        url: urlMatch ? urlMatch[0] : '',
+        type,
+        mode,
+        priority,
+        enabled: !isDisable
+      };
+    }
+
     function initWalletEvents() {
       const input = document.getElementById('wallet-address');
       const saved = (localStorage.getItem(WALLET_STORAGE_KEY) || '').trim();
@@ -414,6 +455,61 @@
       });
     }
 
+    function initAdminEvents() {
+      const panel = document.getElementById('admin-panel');
+      const out = document.getElementById('admin-output');
+
+      document.getElementById('toggle-admin').addEventListener('click', () => {
+        panel.style.display = panel.style.display === 'block' ? 'none' : 'block';
+      });
+
+      document.getElementById('ai-plan-source').addEventListener('click', async () => {
+        const instruction = document.getElementById('source-instruction').value.trim();
+        const key = document.getElementById('admin-key').value.trim();
+        if (!instruction) {
+          out.textContent = '指示を入力してください。';
+          return;
+        }
+        out.textContent = 'AIでソース操作案を作成中...';
+
+        try {
+          const endpoint = `${GAS_API_URL}?action=source_plan&instruction=${encodeURIComponent(instruction)}&key=${encodeURIComponent(key)}`;
+          const res = await fetch(endpoint);
+          const data = await res.json();
+          pendingSourcePlan = data.plan || data;
+          out.textContent = JSON.stringify(pendingSourcePlan, null, 2);
+        } catch (_) {
+          // GAS側に未実装でもローカルでドラフトJSONを作成して確認できるようにする
+          pendingSourcePlan = buildHeuristicSourcePlan(instruction);
+          out.textContent = 'ローカル下書き案（GAS側未実装のため暫定表示）:\n' + JSON.stringify(pendingSourcePlan, null, 2);
+        }
+      });
+
+      document.getElementById('apply-source').addEventListener('click', async () => {
+        const key = document.getElementById('admin-key').value.trim();
+        if (!pendingSourcePlan) {
+          out.textContent = '先に「AIで操作案を作成」を押してください。';
+          return;
+        }
+        if (!key) {
+          out.textContent = 'GAS管理キーを入力してください。';
+          return;
+        }
+        out.textContent = 'GASへ反映中...';
+        try {
+          const res = await fetch(GAS_API_URL, {
+            method: 'POST',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify({ action: 'apply_source', key, plan: pendingSourcePlan })
+          });
+          const data = await res.json();
+          out.textContent = JSON.stringify(data, null, 2);
+        } catch (err) {
+          out.textContent = `反映エラー: ${err.message}（GAS側に doPost(e) の apply_source 実装が必要です）`;
+        }
+      });
+    }
+
     function escapeHtml(s) {
       return String(s).replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
     }
@@ -434,6 +530,7 @@
     });
 
     initWalletEvents();
+    initAdminEvents();
 
     fetch(GAS_API_URL)
       .then(r => r.json())
