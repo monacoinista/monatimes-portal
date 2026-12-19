@@ -313,18 +313,22 @@
     const WALLET_STORAGE_KEY = 'monatimes_wallet_address';
     const LABELS = { site: 'Webサイト', monacard: 'モナカード', monadom: 'モナダムカード', onchain: 'オンチェーン' };
     let allItems = [];
-    let liveOnchainItems = null;
+    let liveOnchainData = null;
     let currentType = 'all';
     let pendingSourcePlan = null;
 
-    function renderArticleList(container, list) {
+    function getItemDate(item) {
+      return item && (item.publishedAt || item.published_at || item.fetched_at || '');
+    }
+
+    function renderArticleList(container, list, headerHtml = '') {
       const [lead, ...rest] = list;
       const leadHtml = `
         <article class="lead-article">
           <span class="tag">${escapeHtml(LABELS[lead.type] || lead.type)}</span>
           <h2><a href="${escapeAttr(safeUrl(lead.url))}" target="_blank" rel="noopener noreferrer">${escapeHtml(lead.title)}</a></h2>
           <p>${escapeHtml(lead.summary || '')}</p>
-          <div class="byline">${escapeHtml(lead.source)} ｜ ${formatDate(lead.publishedAt)}</div>
+          <div class="byline">${escapeHtml(lead.source)} ｜ ${formatDate(getItemDate(lead))}</div>
         </article>
       `;
 
@@ -333,7 +337,7 @@
             <article class="article">
               <div class="tag-line">
                 <span class="source">${escapeHtml(item.source)}</span>
-                <time>${formatDate(item.publishedAt)}</time>
+                <time>${formatDate(getItemDate(item))}</time>
               </div>
               <h3><a href="${escapeAttr(safeUrl(item.url))}" target="_blank" rel="noopener noreferrer">${escapeHtml(item.title)}</a></h3>
               <p>${escapeHtml(item.summary || '')}</p>
@@ -341,30 +345,45 @@
           `).join('')}</div>`
         : '';
 
-      container.innerHTML = leadHtml + gridHtml;
+      container.innerHTML = headerHtml + leadHtml + gridHtml;
+    }
+
+    function buildNetworkBarHtml(network) {
+      if (!network) return '';
+      const parts = [];
+      if (network.blockHeight) parts.push(`<span><strong>最新ブロック:</strong> #${escapeHtml(network.blockHeight.toLocaleString())}</span>`);
+      if (network.txIndex) parts.push(`<span><strong>最新Monaparty TX:</strong> #${escapeHtml(network.txIndex.toLocaleString())}</span>`);
+      parts.push(`<span><strong>未確認TX:</strong> MONA ${escapeHtml(network.unconfirmedMona || 0)} / XMP ${escapeHtml(network.unconfirmedXmp || 0)}</span>`);
+      parts.push(`<a href="https://mpchain.info/" target="_blank" rel="noopener noreferrer">mpchain.info</a>`);
+      return `<div class="wallet-summary-box">${parts.join('')}</div>`;
     }
 
     async function fetchOnchainLive(container) {
-      if (Array.isArray(liveOnchainItems)) {
-        if (liveOnchainItems.length) {
-          renderArticleList(container, liveOnchainItems);
+      if (liveOnchainData) {
+        const netHtml = buildNetworkBarHtml(liveOnchainData.network);
+        if (liveOnchainData.items.length) {
+          renderArticleList(container, liveOnchainData.items, netHtml);
         } else {
-          container.innerHTML = '<p style="text-align:center; color:#5c564f;">取得できるオンチェーンイベントがありませんでした。</p>';
+          container.innerHTML = netHtml + '<p style="text-align:center; color:#5c564f;">取得できるオンチェーンイベントがありませんでした。</p>';
         }
         return;
       }
-      container.innerHTML = '<p style="text-align:center; color:#5c564f;">ブロックチェーン上の新着イベントを取得中...</p>';
+      container.innerHTML = '<p style="text-align:center; color:#5c564f;">ブロックチェーン上の最新状況・イベントを取得中...</p>';
       try {
         const res = await fetch(`${GAS_API_URL}?action=onchain`);
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const data = await res.json();
-        liveOnchainItems = Array.isArray(data.items) ? data.items : [];
+        liveOnchainData = {
+          network: data.network || null,
+          items: Array.isArray(data.items) ? data.items : []
+        };
         if (currentType !== 'onchain') return;
-        if (!liveOnchainItems.length) {
-          container.innerHTML = '<p style="text-align:center; color:#5c564f;">この面に掲載された記事はまだありません。</p>';
+        const netHtml = buildNetworkBarHtml(liveOnchainData.network);
+        if (!liveOnchainData.items.length) {
+          container.innerHTML = netHtml + '<p style="text-align:center; color:#5c564f;">取得できるオンチェーンイベントがありませんでした。</p>';
           return;
         }
-        renderArticleList(container, liveOnchainItems);
+        renderArticleList(container, liveOnchainData.items, netHtml);
       } catch (err) {
         if (currentType === 'onchain') {
           container.innerHTML = `<p style="text-align:center; color:#8b2635;">オンチェーン速報の取得に失敗しました（${escapeHtml(err.message)}）。</p>`;
