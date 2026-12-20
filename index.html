@@ -1778,6 +1778,34 @@
       flex-direction: column;
       gap: 6px;
     }
+    .story-ep-switcher {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 12px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--rule-light);
+    }
+    .story-ep-btn {
+      border: 1px solid #b8a388;
+      background: #fffdf8;
+      color: #5c4632;
+      font-family: system-ui, -apple-system, sans-serif;
+      font-size: 0.74rem;
+      font-weight: 700;
+      padding: 4px 10px;
+      cursor: pointer;
+    }
+    .story-ep-btn.is-current {
+      background: #4e3b2c;
+      border-color: #4e3b2c;
+      color: #fff;
+    }
+    .monameshi-next-schedule {
+      font-family: system-ui, -apple-system, sans-serif;
+      font-size: 0.71rem;
+      color: #6b5a49;
+    }
     @media (max-width: 640px) {
       .story-modal-backdrop { padding: 8px; }
       .story-modal { padding: 16px 15px 20px; max-height: 92vh; }
@@ -2885,6 +2913,9 @@
         const archivesHtml = archives.length
           ? `<div class="monameshi-archives"><span class="monameshi-archives-label">📚 過去回アーカイブ（もなとーく）</span>${archives.map(a => `<a href="${escapeAttr(safeUrl(a.url))}" target="_blank" rel="noopener noreferrer">${escapeHtml((a.ep ? a.ep + ' ' : '') + (a.title || ''))} →</a>`).join('')}</div>`
           : '';
+        const nextSchedHtml = (teaser && teaser.nextSchedule && teaser.nextSchedule.publishDate)
+          ? `<div class="monameshi-next-schedule">次回予約：${escapeHtml(teaser.nextSchedule.ep || '次回')}（${escapeHtml(teaser.nextSchedule.publishDate)} 公開予定）</div>`
+          : '';
         const novelBoxHtml = teaser
           ? `<div class="monameshi-novel-box">
                <div class="monameshi-novel-head">
@@ -2894,9 +2925,10 @@
                <div class="monameshi-novel-title">『${escapeHtml(teaser.title || '')}』${teaser.company ? `（${escapeHtml(teaser.company)}）` : ''}</div>
                ${teaser.excerpt ? `<p class="monameshi-novel-excerpt">${escapeHtml(teaser.excerpt)}</p>` : ''}
                ${loggedInAddr
-                 ? `<button type="button" class="monameshi-novel-btn is-unlocked" onclick="openMonameshiLatestStory(false)">📖 最新話を読む（全編）</button>`
+                 ? `<button type="button" class="monameshi-novel-btn is-unlocked" onclick="openMonameshiLatestStory(false)">📖 最新話を読む${teaser.publishedCount > 1 ? `（全${teaser.publishedCount}話公開中）` : '（全編）'}</button>`
                  : `<button type="button" class="monameshi-novel-btn" onclick="openMonameshiLatestStory(true)">🔐 ウォレット接続で最新話を読む</button>`
                }
+               ${nextSchedHtml}
                ${monameshiStoryError ? `<div class="monameshi-novel-err">${escapeHtml(monameshiStoryError)}</div>` : ''}
                ${archivesHtml}
              </div>`
@@ -3480,14 +3512,22 @@
       if (e.key === 'Escape') closeMonameshiStoryModal();
     });
 
-    function renderMonameshiStoryModal(data) {
+    function selectMonameshiStoryInModal(storyId) {
+      if (!monameshiStoryCache || !monameshiStoryCache.data) return;
+      renderMonameshiStoryModal(monameshiStoryCache.data, storyId);
+    }
+
+    function renderMonameshiStoryModal(data, selectedId) {
       const modal = document.getElementById('monameshi-story-modal');
       const kickerEl = document.getElementById('story-modal-kicker');
       const titleEl = document.getElementById('story-modal-title');
       const contentEl = document.getElementById('story-modal-content');
       if (!modal || !titleEl || !contentEl) return;
 
-      const latest = data && data.latest;
+      const list = (data && Array.isArray(data.publishedStories) && data.publishedStories.length)
+        ? data.publishedStories
+        : (data && data.latest ? [data.latest] : []);
+      const latest = (selectedId && list.find(s => s.id === selectedId)) || (data && data.latest) || list[list.length - 1] || null;
       if (!latest || !latest.body) {
         titleEl.textContent = '最新話が見つかりませんでした';
         contentEl.innerHTML = '<p style="font-size:0.86rem; color:#5c564f;">しばらくしてから再度お試しください。</p>';
@@ -3498,6 +3538,9 @@
         kickerEl.textContent = `もなめし年代記 ― 名もなきモナーたちの食卓 ｜ ${latest.ep || '最新話'}（ログイン特典）`;
       }
       titleEl.textContent = `『${latest.title || ''}』`;
+      const epSwitcherHtml = list.length >= 2
+        ? `<div class="story-ep-switcher" aria-label="公開済み話数の切り替え">${list.map(s => `<button type="button" class="story-ep-btn${s.id === latest.id ? ' is-current' : ''}" onclick="selectMonameshiStoryInModal('${escapeAttr(s.id)}')">${escapeHtml(s.ep || s.id)}${data.latest && s.id === data.latest.id ? '（最新）' : ''}</button>`).join('')}</div>`
+        : '';
       const imgSrc = safeUrl(latest.image);
       const cardHref = safeUrl(latest.cardUrl);
       const loreHref = safeUrl(latest.loreUrl || 'https://github.com/monacoinista/monatimes-portal/blob/main/LORE_MONAMESHI.md');
@@ -3510,11 +3553,16 @@
       const archHtml = archives.length
         ? `<div class="monameshi-archives"><span class="monameshi-archives-label">📚 過去回アーカイブ（もなとーく）</span>${archives.map(a => `<a href="${escapeAttr(safeUrl(a.url))}" target="_blank" rel="noopener noreferrer">${escapeHtml((a.ep ? a.ep + ' ' : '') + (a.title || ''))} →</a>`).join('')}</div>`
         : '';
+      const nextSched = data && data.nextSchedule && data.nextSchedule.publishDate
+        ? `<div>次回公開予定：${escapeHtml(data.nextSchedule.ep || '次回')}${data.nextSchedule.title ? `『${escapeHtml(data.nextSchedule.title)}』` : ''}（${escapeHtml(data.nextSchedule.publishDate)} 公開予定）</div>`
+        : '';
       contentEl.innerHTML = `
+        ${epSwitcherHtml}
         <div class="story-modal-meta">
           ${thumbHtml}
           <div style="font-family:system-ui,-apple-system,sans-serif; font-size:0.78rem; color:#5c4632; line-height:1.6;">
             <div><strong>登場企業：</strong>${escapeHtml(latest.company || '')}</div>
+            ${latest.publishDate ? `<div><strong>公開日：</strong>${escapeHtml(latest.publishDate)}</div>` : ''}
             ${latest.asset ? `<div><strong>関連カード：</strong><a href="${escapeAttr(cardHref)}" target="_blank" rel="noopener noreferrer" style="color:var(--accent); text-decoration:underline;">${escapeHtml(latest.asset)}</a></div>` : ''}
             <div><a href="${escapeAttr(loreHref)}" target="_blank" rel="noopener noreferrer" style="color:#5c4632; text-decoration:underline;">もなめし正史年表を見る →</a></div>
           </div>
@@ -3523,6 +3571,7 @@
         <div class="story-modal-end">（了）</div>
         <div class="story-modal-next">
           ${latest.nextPreview ? `<div>${escapeHtml(latest.nextPreview)}</div>` : ''}
+          ${nextSched}
           ${archHtml}
           <div style="font-size:0.72rem; color:#7c6f62;">※最新話はモナタイムズ・ログイン特典として先行公開し、過去回は順次もなとーくへアーカイブされます。</div>
         </div>

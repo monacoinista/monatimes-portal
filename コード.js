@@ -95,18 +95,20 @@ function doGet(e) {
     });
   }
 
-  // 2f. もなめし年代記・最新話（ログイン特典：ウォレット連携必須）
+  // 2f. もなめし年代記・最新話（ログイン特典：ウォレット連携必須・publishDate 予約公開対応）
   if (action === 'monameshi_story') {
     const address = String(params.address || '').trim();
     const frontSnap = mtReadSnapshotFromSheet('front_extras') || {};
     const monatalkList = Array.isArray(frontSnap.featuredMonatalk) ? frontSnap.featuredMonatalk : [];
-    const bundle = mtBuildMonameshiStoryBundle(monatalkList);
+    const jstDate = mtGetJstDateString(new Date());
+    const bundle = mtBuildMonameshiStoryBundle(monatalkList, jstDate);
     if (!address || !mtIsValidMonacoinAddress(address)) {
       return mtJsonResponse({
         ok: false,
         loginRequired: true,
         error: 'もなめし年代記（最新話）の閲覧にはウォレット連携（Mpurse / Monakeys）が必要です。',
         teaser: bundle.teaser,
+        nextSchedule: bundle.nextSchedule,
         archiveList: bundle.archiveList
       });
     }
@@ -115,6 +117,8 @@ function doGet(e) {
       ok: true,
       loginRequired: false,
       latest: bundle.latest,
+      publishedStories: bundle.publishedStories,
+      nextSchedule: bundle.nextSchedule,
       archiveList: bundle.archiveList,
       heatmap: mtBuildReaderHeatmap(84, anonId)
     });
@@ -330,7 +334,7 @@ function runCrawlAndSummarize() {
   }
 }
 
-const MT_SNAPSHOT_VERSION = 17;
+const MT_SNAPSHOT_VERSION = 18;
 
 function mtResolveGeminiCandidates(apiKey) {
   const cache = CacheService.getScriptCache();
@@ -1100,8 +1104,8 @@ function mtReadMonameshiLoreSheet() {
 const MT_MONAMESHI_DEFAULT_STORIES = [
   {
     id: 'ep01',
-    ep: '第1話',
-    title: '煤煙と、冷えた一杯',
+    ep: '第1編・第1話',
+    title: '灰色のサイレンと、路地裏の木扉',
     company: 'Mona Beer Brewing',
     asset: 'MONAMESHI.BEER',
     excerpt: '午後七時のサイレンが鳴り終わるころ、港の西側から流れてくる灰色の煙が、通りの街灯をぼんやりと曇らせた。',
@@ -1111,23 +1115,170 @@ const MT_MONAMESHI_DEFAULT_STORIES = [
       '「サトウキビ農園の時代よりゃマシだろ」と親方は笑う。確かに鞭で打たれることは減った。だが十二時間の交代勤務を終えたあと、指の節に染み込んだ機械油と煤は、安い石鹸でいくら擦っても落ちやしない。昼休みに工場の食堂で啜ったヌードルファクトリーの麺の味も、夕方になるころには煙の苦味に塗りつぶされていた。',
       'それでも、工場街の路地裏にその小さな木扉が見えてくると、自然と足が早くなる。煤でくすんだ板看板には、白いペンキでこう書かれていた。',
       '『Mona Beer Brewing ― By モナー、For モナー、To モナー』',
-      '扉を押し開けると、湿った麦芽の香りと、低く陽気な笑い声が頬を打った。醸造タンクのすぐ隣に設えられた細長いビアホールは、今夜も満員だった。カウンターの端では、パリッとした襟のシャツを着た自由モナーが新聞を広げ、そのすぐ隣で、俺と同じ油まみれの作業着の男がジョッキを傾けている。ここでは誰も身分証を訊かないし、どこの寮の出身かも気にしない。',
+      '扉を押し開けると、湿った麦芽の香りと、低く陽気な笑い声が頬を打った。醸造タンクのすぐ隣に設えられた細長いビアホールは、今夜も満員だった。もな木工製作所が釘を一本も使わずに組んだという頑丈な一枚板のカウンターでは、パリッとした襟のシャツを着た自由モナーが新聞を広げ、そのすぐ隣で、俺と同じ油まみれの作業着の男がジョッキを傾けている。ここでは誰も身分証を訊かないし、どこの寮の出身かも気にしない。',
       '空いていた丸椅子に腰を下ろし、親指でカウンターを軽く叩く。',
       '「……一杯、頼む」',
       'ポケットの奥で温まっていたわずかなモナコインを差し出すと、やがて霧のように水滴を纏った琥珀色のジョッキが目の前に置かれた。工房の奥で仕込まれたばかりの、新興ブルワリー自慢のクラフトエールだ。',
       '両手で持ち上げ、一気に喉へ流し込む。冷たい苦味と柑橘のような香りが、一日中肺の奥に溜まっていた煙も、親方の怒鳴り声も、すべて泡と一緒に押し流していく。',
       '「……染みこんできやがる、体に……」',
-      '思わず口をついた独り言に、隣の席の男がニヤリと笑った。新聞の端を畳みながら、カウンターに置いてあった古い漫画雑誌を指差す。',
+      '思わず口をついた独り言に、隣の席の男がニヤリと笑った。新聞の端を畳みながら、カウンターの隅に置いてあった古い漫画雑誌を指差す。',
       '「あんたもか。この前の漫画で、『本当にやりかねない、ビール一本のために強盗だって』って台詞があったろう。あれ、大げさじゃねえよな」',
       '「強盗は勘弁だがな。明日もサイレンで起きなきゃならん」',
-      'そう言って苦笑すると、男は「全くだ」とジョッキを掲げた。男の手首にも、俺と同じ機械油の跡が薄く残っていた。自由モナーか、強制労働モナーかなんて、泡の向こう側ではどうでもよくなる。',
-      '店の外では、相変わらず工場の排気音が低く唸っている。壁の隅に貼られた八頭身製粉の古いポスターが、振動でかすかに震えていた。この島の法律が俺たちの味方になるのを待っていたら、たぶん俺の人生のほうが先に終わる。',
-      'けれど、ジョッキの底に残った最後の一口を飲み干し、少しだけ軽くなった息を吐き出したとき、俺はポケットの中で残りの小銭を確かめた。',
-      '今夜、この一杯があるうちは。明日もまた、灰色の空の下へ歩いていけそうだった。'
+      'そう言って苦笑すると、男は「全くだ」とジョッキを掲げた。よく見れば、男の手首にも俺と同じ機械油の跡が薄く残っていた。ただ、作業着の袖口からわずかに覗く革の伝票挟みは、港湾工場の連中が持つものではない。',
+      '「あんた、西港の第三工場か」',
+      '「ああ。……よく分かったな」',
+      '「においで分かるさ。あそこのボイラーの煙は、妙に鉄臭いからな」',
+      '男はそれだけ言うと、ポケットから古いブリキの煙草ケースを取り出し、中から紙ではなく小さな丸いビスケット――八頭身製粉のバタークッキーを一つ摘んで口に放り込んだ。そして飲み干したジョッキの脇に、王冠を一つ残して席を立った。',
+      '「忘れ物だぞ」と声をかけたが、男は振り返らずに手を振った。',
+      '「そいつは景品だ。裏を見てみな、たまに嫌な予言が書いてある」',
+      '木扉が閉まり、再び工場の排気音が低く響いた。俺は残されたモナコインサイダーの王冠をそっと裏返した。そこには安っぽい青いインクで、五七五の川柳が刷られていた。',
+      '『けむり止め　ちいさな窯は　あきのかぜ』',
+      'なんだ、ただの駄洒落か。そう思ってポケットにねじ込んだとき、壁に貼られた新聞の切り抜き――『群島議会、新環境基準法を審議入り』の見出しが、ふと視界の端を掠めた。'
     ].join('\n\n'),
-    nextPreview: '次回予告：第2話「終身寮の二十年目（モナコイニック・ヌードルファクトリー）」',
+    nextPreview: '次回予告：第1編・第2話「強盗だってやりかねない」',
+    publishDate: '2026-12-20',
     archiveUrl: '',
-    isLatest: true
+    isLatest: false
+  },
+  {
+    id: 'ep02',
+    ep: '第1編・第2話',
+    title: '強盗だってやりかねない',
+    company: 'Mona Beer Brewing',
+    asset: 'MONAMESHI.BEER',
+    excerpt: '翌週、第三工場の給料日はいつもよりさらに静かだった。封筒を開けたタケが小さく舌打ちをする。',
+    body: [
+      '翌週、第三工場の給料日はいつもよりさらに静かだった。',
+      '封筒を開けた瞬間、隣にいた若い強制労働モナーのタケが小さく舌打ちをした。予定より二割近く少ない。親方は事務所の窓から顔だけ出し、「機械の整備費と寮の炭代だ、文句があるならサトウキビ畑に戻るか」と言い捨てて硝子戸を閉めた。',
+      '「……ふざけんなよ」',
+      'タケは作業帽を床に叩きつけた。宿直室の隅では、ボイラーの蒸気パイプの上に赤道スパイス工場のカレーの空き缶が二つ並んでいる。昼に食い終わった缶を洗い、八頭身製粉の小麦粉と安い黒糖を溶いて蒸しているのだ。ほのかにカレーの匂いが混じった甘い湯気が立ち上るたび、俺たちの腹が情けなく鳴った。',
+      '「兄貴、俺、本当にやりかねないっすよ。……ビール一本のために、強盗だって」',
+      'タケが力なく笑って、流行りの漫画の台詞を真似た。俺は熱い空き缶をボロ布で掴み、蒸し上がったばかりの不格好なパンを二つに割って渡した。',
+      '「馬鹿言うな。強盗したら、明日から旨いエールが飲めなくなるぞ」',
+      '「でもよ、今日の封筒じゃ一杯も飲めねえ……」',
+      '俺は自分のポケットを探り、わずかなモナコインをタケの手のひらに押し込んだ。',
+      '「今夜は俺のおごりだ。来週、第七港湾食堂のコロッケでも返せ」',
+      '午後八時過ぎ、二人で路地裏の木扉を開けると、カウンターの奥で恰幅のいい店主が麦芽の袋を担いでいた。壁の額縁には、例の「強盗だって…」の漫画の切り抜きが堂々と飾られている。',
+      '「おや、今夜は連れがいるのかい」',
+      '店主が太い腕でジョッキを二つ並べる。タケは最初、自由モナーたちの視線を気にして肩をすぼめていたが、冷えた泡を一口飲み込んだ瞬間、目が丸くなった。',
+      '「……うめえ。なんだこれ、煙の味が消える」',
+      '「だろ？」と店主が豪快に笑った。「漫画じゃ強盗するだの物騒なこと書かれてるがな、うちは『By モナー、For モナー、To モナー』だ。強盗する前に、まずツケの相談をしてくれ」',
+      'タケが照れくさそうに頭を掻くと、店主はカウンターの端を布巾で拭きながら、少しだけ声を落とした。',
+      '「先の大戦が終わった直後、俺も収容所帰りのダチと港の焼け跡で泥水みたいな安酒を啜ってたんだ。そのとき約束したんだよ。いつか、身分も出自も関係なく、一日生き延びたモナー全員が胸を張って飲める一杯を造ろうってな」',
+      '店内の片隅で、昨日見かけた手首に油の跡がある男が、静かにジョッキを傾けていた。俺と目が合うと、男は軽く顎をしゃくった。',
+      '「よう。あの王冠の川柳、読んだか」',
+      '「……『けむり止め、ちいさな窯は、あきのかぜ』だろ。どういう意味だ？」',
+      '男は小さな声で呟いた。',
+      '「近いうち、この島で『自然環境保護』って名の条例が通る。大手のモナコイニックは平気だがな、浄化設備を買えない小さな焙煎所や醸造所は、軒並み潰れるって話だ」',
+      'カウンターの奥で、店主の手が一瞬だけ止まったのを、俺は見逃さなかった。'
+    ].join('\n\n'),
+    nextPreview: '次回予告：第1編・第3話「夜勤明けの午前七時」',
+    publishDate: '2026-12-27',
+    archiveUrl: '',
+    isLatest: false
+  },
+  {
+    id: 'ep03',
+    ep: '第1編・第3話',
+    title: '夜勤明けの午前七時',
+    company: 'Mona Beer Brewing',
+    asset: 'MONAMESHI.BEER',
+    excerpt: 'その朝、西港には今年三度目の濃煙注意報が出ていた。夜勤明けの午前七時、路地裏の黒板に「交代勤務明け割」の文字が揺れる。',
+    body: [
+      'その朝、西港には今年三度目の濃煙注意報が出ていた。',
+      '夜勤明けの午前七時、海からの湿った風に混じって工場の白煙が低く這い、通りの洗濯物を灰色に染めていく。咳き込みながら路地裏へ曲がると、Mona Beer Brewing の扉の前に小さな黒板が出ていた。',
+      '『交代勤務明け割 ― 午前七時台、エール一杯半額』',
+      '扉を開けると、朝の光が曇り硝子越しに差し込み、夜とは別の静けさが満ちていた。まだ開いたばかりのカウンターに腰を下ろすと、すでに三、四人の男たちが無言でジョッキを傾けている。',
+      'そこへ、仕立てのいい上着を着た自由モナーの男が一人、濡れた傘を畳みながら入ってきた。港湾事務所の役人風だった。彼は席に着くなり、隣に座っていた夜勤明けのタケの作業着をちらりと見て、あからさまに眉をひそめた。',
+      '「……おい、少し詰めてくれないか。油が服につく」',
+      'タケの肩がピクリと跳ねた。十二時間、ボイラーの前で汗と煤にまみれてきたばかりだ。',
+      '「あんたこそ、朝っぱらから工場街の店に来といて油がどうのってか」',
+      '「何だと。強制労働モナーの分際で口を利くのか」',
+      '空気が一気に凍りついた。タケが丸椅子を蹴って立ち上がろうとした瞬間、二人の間へすっと細長い手が伸びた。',
+      '「まあまあ、朝のビールがぬるくなるぜ」',
+      '割って入ったのは、あの手首に油の跡がある男だった。彼は革の伝票挟みをカウンターに置いた。背表紙には小さく『にすた商會』と刻印されている。絶版モナカードから手榴弾まで即日配送するという、あの老舗商社の配達員だったのだ。',
+      '「あんた、港湾局の環境課だろ？」とにすた商會の男は穏やかに笑った。「昨日、おたくの局宛てにモナコイニックからの『浄化設備仕様書』を即日配達したのは俺だよ。ずいぶん立派な数字が並んでいたな。中小の工房じゃ十年稼いでも買えない値段だったぜ」',
+      '役人風の自由モナーは、一瞬で顔色を変えた。',
+      '「……配達員が中身を知るはずがない」',
+      '「梱包の隙間から見えたのさ。なに、他言はしない。それよりほら、口直しにどうだ」',
+      '男は例のブリキの煙草ケースをパチンと開け、八頭身製粉のバタークッキーを二人の前に一枚ずつ置いた。',
+      '「戦時中、バターも小麦もなかったころは、自由も強制労働もなくみんな腹を空かせてたんだ。……店主、こいつらの分も俺のツケにしといてくれ」',
+      '店主は何も言わず、もな木工製作所製のカウンターの隅に刻まれた、古い小さな傷を指でなぞった。',
+      '「この傷はな、最初の仕込みの日に、自由モナーの溶接工と日系強制労働モナーの配管工が、二人でタンクを担ぎ込んだときについたんだ。どっちが欠けても、この店の一杯はできてねえ」',
+      '役人風の男はしばらく黙ってクッキーを見つめていたが、やがて小さな溜息をつき、ポケットから硬貨を置いた。',
+      '「……すまなかった。上からの通達で、来週にもこの通りへ査察が入る。……それだけ伝えておく」',
+      '男が逃げるように店を出たあと、朝の静けさの中で、タケがぽつりと呟いた。',
+      '「兄貴……この店、本当に潰れちまうのか？」'
+    ].join('\n\n'),
+    nextPreview: '次回予告：第1編・第4話「環境条例と、消えゆく路地裏」',
+    publishDate: '2027-01-03',
+    archiveUrl: '',
+    isLatest: false
+  },
+  {
+    id: 'ep04',
+    ep: '第1編・第4話',
+    title: '環境条例と、消えゆく路地裏',
+    company: 'Mona Beer Brewing',
+    asset: 'MONAMESHI.BEER',
+    excerpt: '「新環境基準法、賛成多数で可決」。夕刊の一面が出た翌日、Mona Beer Brewing の扉にも赤い査察通知書が貼られた。',
+    body: [
+      '「新環境基準法、賛成多数で可決」',
+      '夕刊の一面にその見出しが躍った翌日、路地裏の小さな焙煎所が二軒、相次いで看板を下ろした。どちらもモナコイニック・コーヒーカンパニーが「環境保全のための事業承継」と称して格安で買い取ったという。',
+      'そして金曜日の夕方、Mona Beer Brewing の扉にも、港湾局の赤い査察通知書が貼られた。',
+      '「……排気ダクトと排水槽の全面改修。期限は来月末、費用はモナコイン建てで……とても払える額じゃねえな」',
+      '店を閉めたあとの暗いビアホールで、店主は通知書を畳みながら苦笑した。醸造タンクが静かに冷えていく音が、やけに大きく響く。',
+      '「仕方ねえよ。俺みたいなちっぽけな工房が、大手のルールに逆らえるわけがねえ。……今まで通ってくれてありがとうな」',
+      '俺はカウンターに置いたままの、モナコインサイダーの王冠を見つめた。',
+      '『けむり止め　ちいさな窯は　あきのかぜ』',
+      '王冠の予言どおりに、この街の小さな灯りがまた一つ消えようとしている。公害を出しているのは西港の巨大な化学工場のほうなのに、真っ先に罰せられるのは、労働者の喉を潤してきた路地裏の小さな窯だ。',
+      '「……納得いかねえよ」',
+      'ぽつりと呟いたのは、いつも無口なタケだった。タケは立ち上がり、木扉を勢いよく開けた。',
+      '「兄貴、ちょっと待っててくれ！」',
+      '二時間後、閉めたはずの扉をノックする音が響いた。開けてみると、そこにはタケだけでなく、第三工場の夜勤組、第七港湾食堂の無口な給仕、さらには朝に言い争ったはずの自由モナーの溶接工や、近所の子どもたちまでが小さな輪を作っていた。',
+      '「俺たち、金はねえけどよ」とタケが息を弾ませて言った。「第七港湾食堂のオヤジが、店の裏で募金箱を置いてくれたんだ。それに……ほら」',
+      '工場街の小学生が、恥ずかしそうに小さな布袋を差し出した。中からジャラリと出てきたのは、モナコインサイダーの端材ガラスで作られた色とりどりのおはじきだった。',
+      '「おっちゃん、これ、気泡がモナーの顔に見えるレアなやつ！ お菓子三つ分になるから、店の煙突なおす足しにして！」',
+      '店主の目が、みるみるうちに赤くなった。そこへ人混みをかき分けて、角材とカンナを抱えた年配の職人たちが歩み寄ってきた。胸には『もな木工製作所』の半纏。',
+      '「排水槽の枠組みとダクトの防音箱なら、うちの端材でタダで組んでやるよ」と棟梁が笑った。「釘一本使わずに、戦車だって組んだ連中だ。役人の検査くらい、一晩で通してみせるさ」',
+      'さらに最後尾から、にすた商會の配達員が小さな紙袋を差し出した。',
+      '「浄化フィルターの特注部品だ。……差出人は『モナッピー有志一同』だとさ。代金はすでにモナコインで全額決済済み。にすた商會、即日お届け完了だ」',
+      '俺は思わず息を呑んだ。街のあちこちで名もなきモナーたちが投げ合った小さなチップが、いつしか大きな川になって、この路地裏へ流れ込んでいたのだ。'
+    ].join('\n\n'),
+    nextPreview: '次回予告：第1編・第5話（最終話）「泡の向こうの朝」',
+    publishDate: '2027-01-10',
+    archiveUrl: '',
+    isLatest: false
+  },
+  {
+    id: 'ep05',
+    ep: '第1編・第5話',
+    title: '泡の向こうの朝',
+    company: 'Mona Beer Brewing',
+    asset: 'MONAMESHI.BEER',
+    excerpt: '査察当日の朝、西港の空には珍しくわずかな青空が覗いていた。もな木工製作所の防音箱とモナッピー有志の装置が奇跡を起こす。',
+    body: [
+      '査察当日の朝、西港の空には珍しくわずかな青空が覗いていた。',
+      '役人たちが測った排水と排気の数値は、新環境基準をぴたりと下回っていた。もな木工製作所が組んだ木製の防音フィルター箱と、モナッピー有志の投げ銭で届いた特注浄化装置が、見事に機能したのだ。査察団の後ろに控えていた、あの朝の港湾局の男は、書類に合格印を捺したあと、誰にも見えないように小さく親指を立てて去っていった。',
+      '……もっとも、その日の深夜、地下の暗い部屋で『モナー事変追悼探究委員会（通称：マルも）』の無口な職員が、港湾局の査察報告書とモナッピーの投げ銭ログを並べ、「事変との関連なし・監視継続」と赤いスタンプを押しながら謎肉を齧っていたことなど、路地裏の俺たちは知る由もなかった。',
+      'その夜、Mona Beer Brewing は再開の看板を掲げた。',
+      '扉を開けると、満員のカウンターからわっと歓声が上がった。壁の棚の一番目立つ場所には、あの日子どもがくれた「モナー顔のおはじき」と、予言の王冠が仲良く並べて飾られている。',
+      '「……一杯、頼む」',
+      '俺がいつもの丸椅子に座ると、店主は満面の笑みで、これまでで一番泡立ちのいい琥珀色のジョッキを差し出した。',
+      '「今夜は特別仕込みだ。……お前さんたち全員のおかげだぜ」',
+      '隣ではタケが、自由モナーの溶接工と肩を組んで笑いながらジョッキを鳴らしている。その向こうでにすた商會の男が、いつものようにブリキの煙草ケースから八頭身製粉のクッキーを取り出し、俺にも一枚放ってよこした。',
+      '両手でジョッキを持ち上げ、一気に喉へ流し込む。',
+      '「……染みこんできやがる、体に……」',
+      '店の外では、相変わらず西港の化学工場が低い唸りを上げている。公害が明日すぐ消えるわけでも、俺たちの労働時間が急に短くなるわけでもない。',
+      'それでも、路地裏の木扉が灯り続けている限り、この島はまだ捨てたもんじゃない。',
+      'ジョッキを空けて店を出ると、夜の通りの向こうを、モナコイニック・ヌードルファクトリーの大きな小麦輸送トラックが通り過ぎていった。荷台の陰の小さな窓の奥、終身職人寮の方角に、ぽつりと一つだけ遅くまで点いている明かりが見えた。',
+      'あそこにも、明日を生きる名もなきモナーがいるのだろう。',
+      '俺はポケットの中で残りのモナコインをチャリと鳴らし、少しだけ背筋を伸ばして、夜の工場街へ歩き出した。'
+    ].join('\n\n'),
+    nextPreview: '第1編・完 ―― 次回シリーズ：第2編「終身寮の二十年目（モナコイニック・ヌードルファクトリー×西港化学工場編）」',
+    publishDate: '2027-01-17',
+    archiveUrl: '',
+    isLatest: false
   }
 ];
 
@@ -1140,7 +1291,7 @@ function mtReadMonameshiStoriesSheet() {
     if (!sheet) {
       try {
         sheet = ss.insertSheet(MT_SHEETS.monameshi_stories);
-        sheet.appendRow(['id', 'ep', 'title', 'company', 'asset', 'excerpt', 'body', 'nextPreview', 'archiveUrl', 'isLatest', 'enabled']);
+        sheet.appendRow(['id', 'ep', 'title', 'company', 'asset', 'excerpt', 'body', 'nextPreview', 'publishDate', 'archiveUrl', 'isLatest', 'enabled']);
       } catch (_) {
         sheet = ss.getSheetByName(MT_SHEETS.monameshi_stories);
       }
@@ -1158,6 +1309,7 @@ function mtReadMonameshiStoriesSheet() {
     const idxExcerpt = col('excerpt');
     const idxBody = col('body');
     const idxNext = col('nextpreview');
+    const idxPub = col('publishdate');
     const idxArchive = col('archiveurl');
     const idxLatest = col('islatest');
     const idxEnabled = col('enabled');
@@ -1171,6 +1323,10 @@ function mtReadMonameshiStoriesSheet() {
       const archiveUrl = idxArchive >= 0 ? String(row[idxArchive] || '').trim() : '';
       if (!title || (!body && !archiveUrl)) continue;
       const latestRaw = idxLatest >= 0 ? String(row[idxLatest] || '').trim().toLowerCase() : '';
+      const rawPub = idxPub >= 0 ? row[idxPub] : '';
+      const pubStr = rawPub instanceof Date && !isNaN(rawPub.getTime())
+        ? Utilities.formatDate(rawPub, 'Asia/Tokyo', 'yyyy-MM-dd')
+        : String(rawPub || '').trim();
       custom.push({
         id: (idxId >= 0 ? String(row[idxId] || '').trim() : '') || `story-${r}`,
         ep: (idxEp >= 0 ? String(row[idxEp] || '').trim() : '') || `第${r}話`,
@@ -1180,6 +1336,7 @@ function mtReadMonameshiStoriesSheet() {
         excerpt: (idxExcerpt >= 0 ? String(row[idxExcerpt] || '').trim() : '') || body.replace(/\s+/g, ' ').slice(0, 72),
         body,
         nextPreview: idxNext >= 0 ? String(row[idxNext] || '').trim() : '',
+        publishDate: pubStr,
         archiveUrl,
         isLatest: latestRaw === 'true' || latestRaw === '1' || latestRaw === 'yes'
       });
@@ -1190,54 +1347,98 @@ function mtReadMonameshiStoriesSheet() {
   return custom;
 }
 
-function mtBuildMonameshiStoryBundle(monatalkArticles) {
+function mtBuildMonameshiStoryBundle(monatalkArticles, jstDateInput) {
+  const todayJst = String(jstDateInput || mtGetJstDateString(new Date())).slice(0, 10);
   const sheetRows = mtReadMonameshiStoriesSheet();
   const byId = {};
   const merged = [];
-  for (const s of sheetRows) {
-    byId[s.id] = true;
+  for (const s of MT_MONAMESHI_DEFAULT_STORIES) {
+    byId[s.id] = merged.length;
     merged.push(s);
   }
-  for (const s of MT_MONAMESHI_DEFAULT_STORIES) {
-    if (byId[s.id]) continue;
-    merged.push(s);
+  for (const s of sheetRows) {
+    if (byId[s.id] !== undefined) {
+      merged[byId[s.id]] = s;
+    } else {
+      byId[s.id] = merged.length;
+      merged.push(s);
+    }
   }
 
-  // 最新話はシート上で isLatest=true の最新行（なければ本文を持つ先頭行）
-  const withBody = merged.filter(s => s.body);
-  const latestRaw = withBody.filter(s => s.isLatest).slice(-1)[0] || withBody[0] || null;
-  let latest = null;
-  let teaser = null;
-  if (latestRaw) {
-    const meta = (latestRaw.asset && MT_MONAMESHI_CARD_META[latestRaw.asset]) || {};
-    latest = {
-      id: latestRaw.id,
-      ep: latestRaw.ep || '最新話',
-      title: latestRaw.title || '',
-      company: latestRaw.company || '',
-      asset: latestRaw.asset || '',
-      cardName: meta.cardName || latestRaw.asset || '',
+  // publishDate が未来日（YYYY-MM-DD > todayJst）の話は予約待機扱い（本文は一切返さない）
+  const isScheduledFuture = s => Boolean(s.publishDate && /^\d{4}-\d{2}-\d{2}$/.test(s.publishDate) && s.publishDate > todayJst);
+  const upcoming = merged
+    .filter(s => isScheduledFuture(s) && s.body)
+    .sort((a, b) => String(a.publishDate).localeCompare(String(b.publishDate)));
+  const nextSchedule = upcoming.length
+    ? {
+        ep: upcoming[0].ep || '次回',
+        title: upcoming[0].title || '',
+        publishDate: upcoming[0].publishDate
+      }
+    : null;
+
+  const publishedRaw = merged.filter(s => !isScheduledFuture(s));
+  const withBody = publishedRaw.filter(s => s.body);
+
+  // 最新話：公開済みのうち publishDate 降順（同日または未指定なら isLatest=true／末尾優先）
+  const sortedForLatest = withBody.slice().sort((a, b) => {
+    const pa = (a.publishDate && /^\d{4}-\d{2}-\d{2}$/.test(a.publishDate)) ? a.publishDate : '0000-00-00';
+    const pb = (b.publishDate && /^\d{4}-\d{2}-\d{2}$/.test(b.publishDate)) ? b.publishDate : '0000-00-00';
+    if (pa !== pb) return pa.localeCompare(pb);
+    return 0;
+  });
+  const explicitLatest = sortedForLatest.filter(s => s.isLatest);
+  // 最新の publishDate を持つ話が explicitLatest より新しければ予約公開側を優先
+  const newestByDate = sortedForLatest.length ? sortedForLatest[sortedForLatest.length - 1] : null;
+  let latestRaw = newestByDate;
+  if (explicitLatest.length && newestByDate) {
+    const expLast = explicitLatest[explicitLatest.length - 1];
+    if (!newestByDate.publishDate || (expLast.publishDate && expLast.publishDate >= newestByDate.publishDate)) {
+      latestRaw = expLast;
+    }
+  }
+
+  const formatStory = s => {
+    const meta = (s.asset && MT_MONAMESHI_CARD_META[s.asset]) || {};
+    return {
+      id: s.id,
+      ep: s.ep || '最新話',
+      title: s.title || '',
+      company: s.company || '',
+      asset: s.asset || '',
+      cardName: meta.cardName || s.asset || '',
       image: meta.image || '',
       cardUrl: meta.cardUrl || '',
-      excerpt: latestRaw.excerpt || '',
-      body: latestRaw.body || '',
-      nextPreview: latestRaw.nextPreview || '',
+      excerpt: s.excerpt || '',
+      body: s.body || '',
+      nextPreview: s.nextPreview || '',
+      publishDate: s.publishDate || '',
+      archiveUrl: s.archiveUrl || '',
       loreUrl: MT_MONAMESHI_LORE_URL
     };
-    teaser = {
-      id: latest.id,
-      ep: latest.ep,
-      title: latest.title,
-      company: latest.company,
-      asset: latest.asset,
-      excerpt: latest.excerpt
-    };
-  }
+  };
 
-  // 過去回アーカイブ（シートの archiveUrl ＋ もなとーくの「もなめし年代記」記事を自動統合）
+  const publishedStories = sortedForLatest.map(formatStory);
+  const latest = latestRaw ? formatStory(latestRaw) : null;
+  const teaser = latest
+    ? {
+        id: latest.id,
+        ep: latest.ep,
+        title: latest.title,
+        company: latest.company,
+        asset: latest.asset,
+        excerpt: latest.excerpt,
+        publishDate: latest.publishDate,
+        publishedCount: publishedStories.length,
+        nextSchedule
+      }
+    : null;
+
+  // 過去回アーカイブ（公開済みシートの archiveUrl ＋ もなとーくの「もなめし年代記」記事を自動統合）
   const archiveList = [];
   const seenUrl = {};
-  for (const s of merged) {
+  for (const s of publishedRaw) {
     if (!s.archiveUrl || seenUrl[s.archiveUrl]) continue;
     seenUrl[s.archiveUrl] = true;
     archiveList.push({
@@ -1260,7 +1461,7 @@ function mtBuildMonameshiStoryBundle(monatalkArticles) {
     }
   }
 
-  return { latest, teaser, archiveList: archiveList.slice(0, 10) };
+  return { latest, publishedStories, teaser, nextSchedule, archiveList: archiveList.slice(0, 12) };
 }
 
 function mtFindMonameshiMonatalkFeature(monatalkArticles) {
@@ -1366,7 +1567,7 @@ function mtPickMonameshiCornerForDate(jstDate, ctx) {
 
   const meta = (picked.asset && MT_MONAMESHI_CARD_META[picked.asset]) || {};
   const storyFeature = mtFindMonameshiMonatalkFeature(ctx && ctx.monatalk);
-  const storyBundle = mtBuildMonameshiStoryBundle(ctx && ctx.monatalk);
+  const storyBundle = mtBuildMonameshiStoryBundle(ctx && ctx.monatalk, jstDate);
   return {
     id: picked.id || '',
     no: picked.no || 0,
