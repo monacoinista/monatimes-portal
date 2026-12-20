@@ -2950,7 +2950,7 @@
                <div class="monameshi-novel-title">『${escapeHtml(teaser.title || '')}』${teaser.company ? `（${escapeHtml(teaser.company)}）` : ''}</div>
                ${teaser.excerpt ? `<p class="monameshi-novel-excerpt">${escapeHtml(teaser.excerpt)}</p>` : ''}
                ${loggedInAddr
-                 ? `<button type="button" class="monameshi-novel-btn is-unlocked" onclick="openMonameshiLatestStory(false)">📖 最新話を読む${teaser.publishedCount > 1 ? `（全${teaser.publishedCount}話公開中）` : '（全編）'}</button>`
+                 ? `<button type="button" class="monameshi-novel-btn is-unlocked" onclick="openMonameshiLatestStory(false)">📖 最新話を読む${teaser.publishedCount > 1 ? `（${teaser.publishedCount}話公開中）` : ''}</button>`
                  : `<button type="button" class="monameshi-novel-btn" onclick="openMonameshiLatestStory(true)">🔐 ウォレット接続で最新話を読む</button>`
                }
                ${nextSchedHtml}

@@ -6,7 +6,8 @@ const MT_SHEETS = {
   backnumbers: 'backnumbers',
   reader_stats: 'reader_stats',
   monameshi_lore: 'monameshi_lore',
-  monameshi_stories: 'monameshi_stories'
+  monameshi_stories: 'monameshi_stories',
+  admin_summary: 'admin_summary'
 };
 
 const MT_PRIORITY_KEYWORDS = ['モナ茶屋', 'もなとーく', 'モナトーク', 'monachaya', 'monatalk'];
@@ -113,6 +114,7 @@ function doGet(e) {
       });
     }
     const anonId = mtRecordReaderVisit(address);
+    mtIncrementDailyMetric('storyViews');
     return mtJsonResponse({
       ok: true,
       loginRequired: false,
@@ -125,6 +127,7 @@ function doGet(e) {
   }
 
   // 3. 公開紙面フィード（事前保存済みの総合面スナップショット＆日替わり朝刊コーナーを同梱・閲覧時は外部通信ゼロ）
+  mtIncrementDailyMetric('feedPv');
   const items = mtReadItemsSheet();
   const frontExtras = mtGetSnapshotOrRefresh('front_extras') || {};
   const dailyEdition = mtReadSnapshotFromSheet('daily_edition') || frontExtras.dailyEdition || null;
@@ -2291,6 +2294,12 @@ function refreshPortalSnapshot() {
   } catch (err) {
     mtAppendLog('backnumber_error', String(err.message || err));
   }
+  // 管理者向け集計シート（admin_summary）を最新化（非公開・スプレッドシート内のみ）
+  try {
+    mtUpdateAdminSummarySheet();
+  } catch (err) {
+    mtAppendLog('admin_summary_error', String(err.message || err));
+  }
   mtAppendLog('refreshPortalSnapshot', `onchain=${onchainItems.length}, duels=${monadomDuels.length}, cards=${recentMonacards.length}`);
   return payloads;
 }
@@ -2304,6 +2313,140 @@ function mtFormatSheetDateKey(val) {
   const d = new Date(s);
   if (!isNaN(d.getTime())) return Utilities.formatDate(d, 'Asia/Tokyo', 'yyyy-MM-dd');
   return s;
+}
+
+function mtIncrementDailyMetric(field) {
+  try {
+    const jstDate = mtGetJstDateString(new Date());
+    const props = PropertiesService.getScriptProperties();
+    const raw = props.getProperty('MT_DAILY_METRICS') || '{}';
+    let map = {};
+    try {
+      map = JSON.parse(raw) || {};
+    } catch (_) {
+      map = {};
+    }
+    if (!map[jstDate] || typeof map[jstDate] !== 'object') {
+      map[jstDate] = { feedPv: 0, storyViews: 0 };
+    }
+    map[jstDate][field] = Number(map[jstDate][field] || 0) + 1;
+    // 直近90日分のみ保持してプロパティ肥大化を防ぐ
+    const keys = Object.keys(map).sort();
+    if (keys.length > 90) {
+      for (const oldKey of keys.slice(0, keys.length - 90)) {
+        delete map[oldKey];
+      }
+    }
+    props.setProperty('MT_DAILY_METRICS', JSON.stringify(map));
+  } catch (_) {}
+}
+
+function mtReadDailyMetrics() {
+  try {
+    const raw = PropertiesService.getScriptProperties().getProperty('MT_DAILY_METRICS') || '{}';
+    const parsed = JSON.parse(raw);
+    return (parsed && typeof parsed === 'object') ? parsed : {};
+  } catch (_) {
+    return {};
+  }
+}
+
+function mtUpdateAdminSummarySheet() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  if (!ss) return;
+  let sheet = ss.getSheetByName(MT_SHEETS.admin_summary);
+  if (!sheet) {
+    try {
+      sheet = ss.insertSheet(MT_SHEETS.admin_summary);
+    } catch (_) {
+      sheet = ss.getSheetByName(MT_SHEETS.admin_summary);
+    }
+  }
+  if (!sheet) return;
+
+  const readerSheet = ss.getSheetByName(MT_SHEETS.reader_stats);
+  const dailyMetrics = mtReadDailyMetrics();
+  const todayStr = mtGetJstDateString(new Date());
+  const nowStr = Utilities.formatDate(new Date(), 'Asia/Tokyo', 'yyyy-MM-dd HH:mm:ss') + ' JST';
+
+  const byDate = {};
+  const byReader = {};
+  if (readerSheet) {
+    const rows = readerSheet.getDataRange().getValues();
+    for (let r = 1; r < rows.length; r++) {
+      const d = mtFormatSheetDateKey(rows[r][0]);
+      const aid = String(rows[r][1] || '').trim();
+      const hits = Math.max(1, Number(rows[r][2] || 1));
+      const lastSeen = String(rows[r][3] || '').trim();
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(d) || !aid) continue;
+
+      if (!byDate[d]) byDate[d] = { uu: 0, hits: 0, readers: [] };
+      byDate[d].uu += 1;
+      byDate[d].hits += hits;
+      byDate[d].readers.push(aid);
+
+      if (!byReader[aid]) byReader[aid] = { days: {}, hits: 0, lastSeen: '' };
+      byReader[aid].days[d] = true;
+      byReader[aid].hits += hits;
+      if (lastSeen > byReader[aid].lastSeen) byReader[aid].lastSeen = lastSeen;
+    }
+  }
+
+  const readerIds = Object.keys(byReader);
+  const totalUniqueReaders = readerIds.length;
+  const repeatReaders = readerIds.filter(id => Object.keys(byReader[id].days).length >= 2).length;
+  const todayReaderStat = byDate[todayStr] || { uu: 0, hits: 0 };
+  const todayMetric = dailyMetrics[todayStr] || { feedPv: 0, storyViews: 0 };
+
+  const allDatesSet = {};
+  Object.keys(byDate).forEach(d => { allDatesSet[d] = true; });
+  Object.keys(dailyMetrics).forEach(d => { allDatesSet[d] = true; });
+  allDatesSet[todayStr] = true;
+  const sortedDates = Object.keys(allDatesSet).sort((a, b) => b.localeCompare(a)).slice(0, 30);
+
+  const output = [];
+  output.push(['The Mona Times 管理者サマリー（非公開シート）', '最終更新: ' + nowStr, '', '', '', '']);
+  output.push(['指標', '数値', 'メモ', '', '', '']);
+  output.push(['累計ログイン読者数（匿名UU）', totalUniqueReaders, '生アドレスは非保存・匿名ハッシュで一意集計', '', '', '']);
+  output.push(['リピーター読者数（2日以上訪問）', repeatReaders, '複数日にまたがってログイン訪問した読者', '', '', '']);
+  output.push(['本日のログイン読者数（UU）', todayReaderStat.uu, todayStr, '', '', '']);
+  output.push(['本日のログイン訪問回数', todayReaderStat.hits, '60秒以内の連打は除外', '', '', '']);
+  output.push(['本日の紙面アクセス数（未ログイン含む）', Number(todayMetric.feedPv || 0), 'action=feed 呼び出し回数', '', '', '']);
+  output.push(['本日の連載小説閲覧数', Number(todayMetric.storyViews || 0), 'action=monameshi_story 認証通過回数', '', '', '']);
+  output.push(['', '', '', '', '', '']);
+  output.push(['■ 日別推移（直近30日）', '', '', '', '', '']);
+  output.push(['日付', '紙面アクセス(未ログイン含む)', 'ログインUU(人)', 'ログイン訪問回数', '小説閲覧数', 'うちリピーター(人)']);
+
+  for (const d of sortedDates) {
+    const rStat = byDate[d] || { uu: 0, hits: 0, readers: [] };
+    const mStat = dailyMetrics[d] || { feedPv: 0, storyViews: 0 };
+    const repCount = (rStat.readers || []).filter(id => Object.keys(byReader[id].days).length >= 2).length;
+    output.push([d, Number(mStat.feedPv || 0), rStat.uu, rStat.hits, Number(mStat.storyViews || 0), repCount]);
+  }
+
+  output.push(['', '', '', '', '', '']);
+  output.push(['■ 読者別リピート状況（匿名ID・上位20名）', '', '', '', '', '']);
+  output.push(['匿名読者ID', '訪問日数', '累計訪問回数', '読者ランク', '最終訪問日時', '']);
+
+  const readerRows = readerIds
+    .map(id => {
+      const daysCount = Object.keys(byReader[id].days).length;
+      const rank = daysCount >= 20 ? '固定ハンドル級' : (daysCount >= 7 ? '常連' : (daysCount >= 3 ? '住民' : '新参'));
+      return { id, daysCount, hits: byReader[id].hits, rank, lastSeen: byReader[id].lastSeen };
+    })
+    .sort((a, b) => (b.daysCount - a.daysCount) || (b.hits - a.hits))
+    .slice(0, 20);
+
+  for (const rr of readerRows) {
+    output.push([rr.id, rr.daysCount, rr.hits, rr.rank, rr.lastSeen, '']);
+  }
+
+  sheet.clearContents();
+  sheet.getRange(1, 1, output.length, 6).setValues(output);
+  // 日付列がDate変換されないようテキスト指定
+  if (sortedDates.length > 0) {
+    sheet.getRange(12, 1, sortedDates.length, 1).setNumberFormat('@');
+  }
 }
 
 function mtGetOrCreateReaderSalt() {
