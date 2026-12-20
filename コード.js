@@ -536,6 +536,17 @@ function refreshPortalSnapshot() {
   return payloads;
 }
 
+function mtFormatSheetDateKey(val) {
+  if (val instanceof Date && !isNaN(val.getTime())) {
+    return Utilities.formatDate(val, 'Asia/Tokyo', 'yyyy-MM-dd');
+  }
+  const s = String(val || '').trim();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+  const d = new Date(s);
+  if (!isNaN(d.getTime())) return Utilities.formatDate(d, 'Asia/Tokyo', 'yyyy-MM-dd');
+  return s;
+}
+
 function mtSaveBacknumber(dailyEdition) {
   if (!dailyEdition || !dailyEdition.date) return;
   const ss = SpreadsheetApp.getActiveSpreadsheet();
@@ -544,7 +555,7 @@ function mtSaveBacknumber(dailyEdition) {
     sheet = ss.insertSheet(MT_SHEETS.backnumbers);
     sheet.getRange(1, 1, 1, 5).setValues([['date', 'weather', 'sasuga_title', 'updatedAt', 'json']]);
   }
-  const dateStr = String(dailyEdition.date);
+  const dateStr = mtFormatSheetDateKey(dailyEdition.date);
   const weatherLabel = dailyEdition.weather ? `${dailyEdition.weather.icon || ''} ${dailyEdition.weather.label || ''}`.trim() : '';
   const sasugaTitle = (dailyEdition.sasuga && dailyEdition.sasuga.title) || '';
   const nowIso = new Date().toISOString();
@@ -553,12 +564,16 @@ function mtSaveBacknumber(dailyEdition) {
 
   const rows = sheet.getDataRange().getValues();
   for (let r = 1; r < rows.length; r++) {
-    if (String(rows[r][0] || '') === dateStr) {
-      sheet.getRange(r + 1, 1, 1, 5).setValues([[mtSanitizeCell(dateStr), mtSanitizeCell(weatherLabel), mtSanitizeCell(sasugaTitle), nowIso, jsonStr]]);
+    if (mtFormatSheetDateKey(rows[r][0]) === dateStr) {
+      const range = sheet.getRange(r + 1, 1, 1, 5);
+      range.getCell(1, 1).setNumberFormat('@');
+      range.setValues([[dateStr, mtSanitizeCell(weatherLabel), mtSanitizeCell(sasugaTitle), nowIso, jsonStr]]);
       return;
     }
   }
-  sheet.appendRow([mtSanitizeCell(dateStr), mtSanitizeCell(weatherLabel), mtSanitizeCell(sasugaTitle), nowIso, jsonStr]);
+  const nextRow = sheet.getLastRow() + 1;
+  sheet.getRange(nextRow, 1).setNumberFormat('@');
+  sheet.getRange(nextRow, 1, 1, 5).setValues([[dateStr, mtSanitizeCell(weatherLabel), mtSanitizeCell(sasugaTitle), nowIso, jsonStr]]);
 }
 
 function mtListBacknumberSummaries(limit) {
@@ -570,7 +585,7 @@ function mtListBacknumberSummaries(limit) {
   return rows.slice(1)
     .filter(r => r[0])
     .map(r => ({
-      date: String(r[0]),
+      date: mtFormatSheetDateKey(r[0]),
       weather: String(r[1] || ''),
       sasugaTitle: String(r[2] || '')
     }))
@@ -1039,9 +1054,13 @@ function mtFetchChronicleNews(daysWindow) {
   try {
     const res = UrlFetchApp.fetch('https://chronicle.coin-yomoyama.site/_news.php', {
       muteHttpExceptions: true,
-      headers: { 'User-Agent': 'MonaTimesBot/1.0 (+https://portal.n-ista.org/)' }
+      followRedirects: true,
+      headers: { 'User-Agent': 'Mozilla/5.0 (compatible; MonaTimesBot/1.0; +https://portal.n-ista.org/)' }
     });
-    if (res.getResponseCode() !== 200) return [];
+    if (res.getResponseCode() !== 200) {
+      mtAppendLog('chronicle_http', `status=${res.getResponseCode()}`);
+      return [];
+    }
     const html = res.getContentText() || '';
     const liRegex = /<li>\s*<a[^>]+href=["']([^"']+)["'][^>]*>\s*<time[^>]+datetime=["'](\d{4}-\d{2}-\d{2})["'][^>]*>[^<]*<\/time>\s*[：:]?\s*([\s\S]*?)<\/a>\s*<\/li>/gi;
     let m;
