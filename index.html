@@ -4,6 +4,9 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>The Mona Times | モナタイムズ</title>
+  <script src="https://monakeys.org/shim/0.2.0/pseudo-mpurse.js"
+          integrity="sha384-JWwJOXY4HsigrM7SejfCTcuSE8fh6VBSt3mNSU86oGXUkaLzBSB7gGBTYY+88+oG"
+          crossorigin="anonymous"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=UnifrakturMaguntia&family=Playfair+Display:wght@700&display=swap" rel="stylesheet" />
@@ -536,6 +539,68 @@
       font-size: 0.75rem;
       margin-left: 8px;
     }
+    .footer-directory {
+      text-align: left;
+      border-bottom: 1px solid var(--rule-light);
+      padding-bottom: 14px;
+      margin-bottom: 12px;
+    }
+    .footer-directory-title {
+      text-align: center;
+      font-size: 0.78rem;
+      font-weight: 700;
+      letter-spacing: 0.14em;
+      color: var(--ink);
+      margin: 0 0 12px;
+    }
+    .footer-directory-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 12px 18px;
+    }
+    @media (max-width: 720px) {
+      .footer-directory-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+    @media (max-width: 480px) {
+      .footer-directory-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+    .footer-dir-group h4 {
+      margin: 0 0 4px;
+      font-size: 0.72rem;
+      color: var(--accent);
+      letter-spacing: 0.06em;
+      border-bottom: 1px solid var(--rule-light);
+      padding-bottom: 2px;
+    }
+    .footer-dir-links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 3px 10px;
+      font-size: 0.74rem;
+      line-height: 1.55;
+    }
+    .footer-dir-links a {
+      color: var(--ink);
+      text-decoration: none;
+    }
+    .footer-dir-links a:hover {
+      color: var(--accent);
+      text-decoration: underline;
+    }
+    .footer-dir-credit {
+      margin-top: 10px;
+      text-align: right;
+      font-size: 0.7rem;
+      color: var(--muted);
+    }
+    .footer-dir-credit a {
+      color: var(--muted);
+      text-decoration: underline;
+    }
   </style>
 </head>
 <body>
@@ -567,12 +632,12 @@
     <section id="wallet-panel" class="wallet-panel">
       <div class="wallet-controls">
         <button id="connect-mpurse" class="wallet-btn-primary" type="button">ウォレット連携</button>
-        <input id="wallet-address" class="wallet-input" type="text" placeholder="M...（または連携で自動入力）" autocomplete="off" />
+        <input id="wallet-address" class="wallet-input" type="text" placeholder="M... / mona1...（Mpurse / Monakeys で自動入力）" autocomplete="off" />
         <button id="lookup-wallet" class="wallet-btn-sub" type="button">照会</button>
         <button id="clear-wallet" class="wallet-btn-clear" type="button">解除</button>
       </div>
       <div id="wallet-status" class="wallet-status">
-        アドレスはこの端末のみに保存し、シートには保存しません（照会時のみ GAS プロキシ経由でブロックチェーン API に問い合わせ、最大120秒一時キャッシュします）。
+        Mpurse 拡張機能・Monakeys（ブラウザウォレット）の両方に対応。アドレスはこの端末のみに保存し、シートには保存しません（照会時のみ GAS プロキシ経由でブロックチェーン API に問い合わせ、最大120秒一時キャッシュします）。
       </div>
     </section>
 
@@ -592,6 +657,71 @@
     </main>
 
     <footer>
+      <section class="footer-directory" aria-label="モナコイン関連リンク集">
+        <div class="footer-directory-title">MONACOIN DIRECTORY — モナコイン関連リンク集</div>
+        <div class="footer-directory-grid">
+          <div class="footer-dir-group">
+            <h4>公式・ウォレット</h4>
+            <div class="footer-dir-links">
+              <a href="https://monacoin.org/" target="_blank" rel="noopener noreferrer">Monacoin公式</a>
+              <a href="https://github.com/monacoinproject" target="_blank" rel="noopener noreferrer">GitHub</a>
+              <a href="https://monakeys.org/" target="_blank" rel="noopener noreferrer">Monakeys</a>
+              <a href="https://electrum-mona.org/" target="_blank" rel="noopener noreferrer">Electrum-MONA</a>
+              <a href="https://chromewebstore.google.com/detail/mpurse/ljkohnccmlcpleonoiabgfggnhpkihaa?hl=ja" target="_blank" rel="noopener noreferrer">Mpurse</a>
+              <a href="https://monashell.monatoka.com/" target="_blank" rel="noopener noreferrer">monashell</a>
+            </div>
+          </div>
+          <div class="footer-dir-group">
+            <h4>エクスプローラー</h4>
+            <div class="footer-dir-links">
+              <a href="https://mpchain.info/" target="_blank" rel="noopener noreferrer">mpchain</a>
+              <a href="https://blockbook.electrum-mona.org/" target="_blank" rel="noopener noreferrer">Blockbook(1)</a>
+              <a href="https://blockbook-monacoin.web4u.jp/" target="_blank" rel="noopener noreferrer">Blockbook(2)</a>
+              <a href="https://esplora.electrum-mona.org/" target="_blank" rel="noopener noreferrer">Esplora</a>
+              <a href="https://mb.monachaya.party/ui/" target="_blank" rel="noopener noreferrer">Monapablock</a>
+            </div>
+          </div>
+          <div class="footer-dir-group">
+            <h4>コミュニティ・記事</h4>
+            <div class="footer-dir-links">
+              <a href="https://monatalk.com/" target="_blank" rel="noopener noreferrer">もなとーく</a>
+              <a href="https://monachaya.party/" target="_blank" rel="noopener noreferrer">モナ茶屋</a>
+              <a href="https://monaledge.com/" target="_blank" rel="noopener noreferrer">monaledge</a>
+            </div>
+          </div>
+          <div class="footer-dir-group">
+            <h4>モナパ・カード</h4>
+            <div class="footer-dir-links">
+              <a href="https://monapalette.komikikaku.com/" target="_blank" rel="noopener noreferrer">モナパレット</a>
+              <a href="https://card.mona.jp/" target="_blank" rel="noopener noreferrer">MONACARD</a>
+              <a href="https://mona-tools.com/" target="_blank" rel="noopener noreferrer">Mona tools</a>
+              <a href="https://monacotto.monatoka.com/" target="_blank" rel="noopener noreferrer">もなこっと</a>
+              <a href="https://monabless.monatrust.com/" target="_blank" rel="noopener noreferrer">モナブレス</a>
+            </div>
+          </div>
+          <div class="footer-dir-group">
+            <h4>ゲーム・バトル</h4>
+            <div class="footer-dir-links">
+              <a href="https://knightsofmonadom.monatoka.com/" target="_blank" rel="noopener noreferrer">モナダム</a>
+              <a href="https://card.n-ista.org/" target="_blank" rel="noopener noreferrer">もなこいにむ</a>
+              <a href="https://monamonbattle.mona.jp/" target="_blank" rel="noopener noreferrer">モナーアイランド</a>
+              <a href="https://chronicle.coin-yomoyama.site/" target="_blank" rel="noopener noreferrer">Monacard chronicle</a>
+            </div>
+          </div>
+          <div class="footer-dir-group">
+            <h4>ツール・お遊び</h4>
+            <div class="footer-dir-links">
+              <a href="https://monalist.komikikaku.com/" target="_blank" rel="noopener noreferrer">ほしいMONAリスト</a>
+              <a href="https://summerm.net/monaquiz/" target="_blank" rel="noopener noreferrer">モナクイズ</a>
+              <a href="https://monanosu.kotaroo.work/" target="_blank" rel="noopener noreferrer">モナの巣</a>
+              <a href="https://spacemona.komikikaku.com/" target="_blank" rel="noopener noreferrer">宇宙Wallet</a>
+            </div>
+          </div>
+        </div>
+        <div class="footer-dir-credit">
+          参考: <a href="https://gist.github.com/namuyan/b06b67294bc71eaa0c4b2da7a2620e84" target="_blank" rel="noopener noreferrer">Monacoin関連リンク集 (namuyan)</a>
+        </div>
+      </section>
       The Mona Times（モナタイムズ）— 自動巡回＋AIひと言解説による非公式モナコイン情報紙
       <button id="toggle-admin" class="footer-link" type="button">AIソース操作</button>
     </footer>
@@ -600,6 +730,7 @@
   <script>
     const GAS_API_URL = 'https://script.google.com/macros/s/AKfycbz3mA7vy5xVjY6789870DnpZhR0-IfaOujjy19RN7fzN3JYSYLB_65zSuY9Gy68P-iHOg/exec';
     const WALLET_STORAGE_KEY = 'monatimes_wallet_address';
+    const MIN_PUBLISHED_MS = new Date('2026-01-01T00:00:00+09:00').getTime();
     const LABELS = { site: 'Webサイト', monacard: 'モナカード', monadom: 'モナダム', onchain: 'オンチェーン' };
     let allItems = [];
     let onchainDigest = null;
@@ -624,8 +755,15 @@
       return isNaN(t) ? 0 : t;
     }
 
+    function isFrom2026(item) {
+      const raw = getItemDate(item);
+      if (!raw) return true;
+      const t = new Date(raw).getTime();
+      return isNaN(t) ? true : t >= MIN_PUBLISHED_MS;
+    }
+
     function sortByNewest(list) {
-      return (list || []).slice().sort((a, b) => getItemTimestamp(b) - getItemTimestamp(a));
+      return (list || []).filter(isFrom2026).sort((a, b) => getItemTimestamp(b) - getItemTimestamp(a));
     }
 
     function getItemImage(item) {
@@ -1059,9 +1197,9 @@
     }
 
     async function requestMpurseAddress() {
-      const provider = window.mpurse;
+      const provider = window.mpurse || window.pseudoMpurse;
       if (!provider) {
-        throw new Error('Mpurse拡張機能が見つかりません。アドレスを手動入力してください。');
+        throw new Error('Mpurse / Monakeys が読み込まれていません。アドレスを手動入力してください。');
       }
       if (typeof provider.getAddress === 'function') {
         return await provider.getAddress();
@@ -1305,10 +1443,17 @@
         fetchWalletHistory(addr);
       });
 
-      document.getElementById('clear-wallet').addEventListener('click', () => {
+      document.getElementById('clear-wallet').addEventListener('click', async () => {
         localStorage.removeItem(WALLET_STORAGE_KEY);
         input.value = '';
-        setWalletStatus('保存されたアドレスを解除しました。');
+        try {
+          if (window.mpurse && typeof window.mpurse.pseudoDisconnect === 'function') {
+            await window.mpurse.pseudoDisconnect();
+          } else if (window.pseudoMpurse && typeof window.pseudoMpurse.pseudoDisconnect === 'function') {
+            await window.pseudoMpurse.pseudoDisconnect();
+          }
+        } catch (_) {}
+        setWalletStatus('保存されたアドレスと連携状態を解除しました。');
         document.getElementById('content').innerHTML = '<p style="text-align:center; color:#5c564f;">ウォレット連携を解除しました。</p>';
       });
     }

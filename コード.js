@@ -7,10 +7,18 @@ const MT_SHEETS = {
 
 const MT_PRIORITY_KEYWORDS = ['モナ茶屋', 'もなとーく', 'モナトーク', 'monachaya', 'monatalk'];
 const MT_EXCLUDED_KEYWORDS = ['モナレッジ', 'monaledge'];
+const MT_MIN_PUBLISHED_MS = new Date('2026-01-01T00:00:00+09:00').getTime();
 
 function mtIsExcludedSource(obj) {
   const hay = `${(obj && obj.source) || ''} ${(obj && obj.name) || ''} ${(obj && obj.url) || ''}`.toLowerCase();
   return MT_EXCLUDED_KEYWORDS.some(k => hay.includes(k.toLowerCase()));
+}
+
+function mtIsFrom2026(isoOrDate) {
+  if (!isoOrDate) return true;
+  const t = new Date(isoOrDate).getTime();
+  if (isNaN(t)) return true;
+  return t >= MT_MIN_PUBLISHED_MS;
 }
 
 function doGet(e) {
@@ -139,6 +147,7 @@ function runCrawlAndSummarize() {
       const limit = mtPriorityScore(src) > 0 ? 8 : 5;
       for (const cand of candidates.slice(0, limit)) {
         if (!cand.url || existingUrls.has(cand.url)) continue;
+        if (!mtIsFrom2026(cand.publishedAt)) continue;
         existingUrls.add(cand.url);
         const summary = mtSummarizeWithGemini(cand.title, cand.url, name);
         newEntries.push({
@@ -466,7 +475,7 @@ function mtFetchRssCandidates(feedUrl, sourceName, type) {
     ? (channel.getChildren('item', ns).length ? channel.getChildren('item', ns) : channel.getChildren('item'))
     : (root.getChildren('entry', ns).length ? root.getChildren('entry', ns) : root.getChildren('entry'));
 
-  return items.slice(0, 20).map(item => {
+  return items.map(item => {
     const itemNs = item.getNamespace();
     const title = mtChildText(item, 'title', itemNs) || '無題';
     const linkEl = item.getChild('link', itemNs) || item.getChild('link');
@@ -474,14 +483,24 @@ function mtFetchRssCandidates(feedUrl, sourceName, type) {
     const pub = mtChildText(item, 'pubDate', itemNs) || mtChildText(item, 'updated', itemNs) || mtChildText(item, 'published', itemNs);
     const parsedDate = pub ? new Date(pub) : new Date();
     const publishedAt = isNaN(parsedDate.getTime()) ? new Date().toISOString() : parsedDate.toISOString();
+    let image = '';
+    const enc = item.getChild('enclosure');
+    if (enc && enc.getAttribute('url')) {
+      const u = enc.getAttribute('url').getValue();
+      if (mtIsSafeHttpUrl(u)) image = u;
+    }
     return {
       type,
       source: sourceName,
       title: mtStripTags(title).trim(),
       url: mtResolveUrl(feedUrl, url.trim()),
+      image,
       publishedAt
     };
-  });
+  })
+    .filter(entry => mtIsFrom2026(entry.publishedAt))
+    .sort((a, b) => new Date(b.publishedAt).getTime() - new Date(a.publishedAt).getTime())
+    .slice(0, 20);
 }
 
 function mtFetchRecentMonacards(limit) {
@@ -1645,7 +1664,7 @@ function mtReadItemsSheet() {
     const obj = {};
     headers.forEach((h, i) => obj[h] = r[i]);
     return obj;
-  }).filter(item => !mtIsExcludedSource(item)).reverse();
+  }).filter(item => !mtIsExcludedSource(item) && mtIsFrom2026(item.publishedAt || item.published_at)).reverse();
 }
 
 function mtAppendLog(kind, detail) {
