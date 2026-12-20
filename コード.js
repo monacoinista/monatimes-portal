@@ -305,28 +305,28 @@ function mtBuildFallbackDailyEdition(jstDate, ctx) {
     {
       title: '「ふーん、今日もチェーンは回るの巻」',
       panels: [
-        { moodA: 'happy', moodB: 'happy', speakerA: `ふーん、ブロック ${blockH} まで止まらず積まれてるんだ。`, speakerB: 'モナ茶屋の「' + topChaya.slice(0, 16) + '」もレス増えてるぞ兄者。' },
-        { moodA: 'smug', moodB: 'surprised', speakerA: 'OK、新着モナカード「' + topCard.slice(0, 14) + '」ゲット…する予定。', speakerB: 'まだ買ってないのかよ。もなこっとで完売する前に見とけよ。' },
-        { moodA: 'happy', moodB: 'sweat', speakerA: 'でも毎朝モナタイムズ開くだけで界隈ぜんぶ把握してるし。', speakerB: 'お前、記事タイトルだけ見て通ぶってるだけだろ…。' },
-        { moodA: 'smug', moodB: 'smug', speakerA: 'ふーん、情報強者だな俺。', speakerB: '流石だよな俺ら。' }
+        { first: 'b', moodA: 'happy', moodB: 'happy', speakerB: '兄者、モナ茶屋の「' + topChaya.slice(0, 16) + '」がレス増えてるぞ。', speakerA: `ふーん、ブロック ${blockH} も止まらず積まれてるし活気あるな。` },
+        { first: 'a', moodA: 'smug', moodB: 'surprised', speakerA: 'OK、新着モナカード「' + topCard.slice(0, 14) + '」ゲット…する予定。', speakerB: 'まだ買ってないのかよ。もなこっとで完売する前に見とけよ。' },
+        { first: 'a', moodA: 'happy', moodB: 'sweat', speakerA: 'でも毎朝モナタイムズ開くだけで界隈ぜんぶ把握してるし。', speakerB: 'お前、記事タイトルだけ見て通ぶってるだけだろ…。' },
+        { first: 'a', moodA: 'smug', moodB: 'smug', speakerA: 'ふーん、情報強者だな俺。', speakerB: '流石だよな俺ら。' }
       ]
     },
     {
       title: '「OK、Monakeys連携ゲットの巻」',
       panels: [
-        { moodA: 'happy', moodB: 'happy', speakerA: 'ふーん、最近は拡張機能なしでも Monakeys で繋がるのか。', speakerB: 'スマホでもそのままアドレス照会できるぞ兄者。' },
-        { moodA: 'smug', moodB: 'sweat', speakerA: 'OK、ウォレット連携ゲット。一括で届いたカードも 1 本にまとまってる。', speakerB: 'お前さっきまで怪しいリンク踏みそうになってたじゃねえか。' },
-        { moodA: 'surprised', moodB: 'happy', speakerA: 'いや秘密鍵とパスフレーズはちゃんと守ってるし！', speakerB: '基本ができてればとりあえず合格だな。' },
-        { moodA: 'smug', moodB: 'smug', speakerA: 'セキュリティ意識も完璧だな。', speakerB: '流石だよな俺ら。' }
+        { first: 'b', moodA: 'happy', moodB: 'happy', speakerB: '兄者、最近は拡張機能なしでも Monakeys でスマホ連携できるぞ。', speakerA: 'ふーん、そのままアドレス照会までできるのか。便利だな。' },
+        { first: 'a', moodA: 'smug', moodB: 'sweat', speakerA: 'OK、ウォレット連携ゲット。一括で届いたカードも 1 本にまとまってる。', speakerB: 'お前さっきまで怪しいリンク踏みそうになってたじゃねえか。' },
+        { first: 'a', moodA: 'surprised', moodB: 'happy', speakerA: 'いや秘密鍵とパスフレーズはちゃんと守ってるし！', speakerB: '基本ができてればとりあえず合格だな。' },
+        { first: 'a', moodA: 'smug', moodB: 'smug', speakerA: 'セキュリティ意識も完璧だな。', speakerB: '流石だよな俺ら。' }
       ]
     },
     {
       title: '「モナダム観戦ふーんの巻」',
       panels: [
-        { moodA: 'happy', moodB: 'happy', speakerA: 'ふーん、モナダムで ' + duelTitle.slice(0, 22) + ' があったのか。', speakerB: 'AI実況が毎回カオスで面白いんだよな兄者。' },
-        { moodA: 'smug', moodB: 'surprised', speakerA: 'OK、最強デッキ考察ゲット。新着カード「' + topCard.slice(0, 14) + '」を軸にする。', speakerB: 'それ観戦記読んだだけでまだ1回も対戦してないだろ。' },
-        { moodA: 'sweat', moodB: 'happy', speakerA: 'まあまずはもなとーくの「' + topTalk.slice(0, 15) + '」でも読んで勉強するわ。', speakerB: '形から入るのもモナ界隈の楽しみ方だよな。' },
-        { moodA: 'smug', moodB: 'smug', speakerA: '準備だけは完璧だな俺。', speakerB: '流石だよな俺ら。' }
+        { first: 'b', moodA: 'happy', moodB: 'happy', speakerB: '兄者、モナダムで ' + duelTitle.slice(0, 20) + ' が盛り上がってたぞ。', speakerA: 'ふーん、AI実況が毎回カオスで面白いんだよな。' },
+        { first: 'a', moodA: 'smug', moodB: 'surprised', speakerA: 'OK、最強デッキ考察ゲット。新着カード「' + topCard.slice(0, 14) + '」を軸にする。', speakerB: 'それ観戦記読んだだけでまだ1回も対戦してないだろ。' },
+        { first: 'a', moodA: 'sweat', moodB: 'happy', speakerA: 'まあまずはもなとーくの「' + topTalk.slice(0, 15) + '」でも読んで勉強するわ。', speakerB: '形から入るのもモナ界隈の楽しみ方だよな。' },
+        { first: 'a', moodA: 'smug', moodB: 'smug', speakerA: '準備だけは完璧だな俺。', speakerB: '流石だよな俺ら。' }
       ]
     }
   ];
@@ -373,8 +373,8 @@ function mtGenerateDailyEdition(jstDate, ctx) {
       `本日(${jstDate})の実データをもとに、以下の3つの日替わり新聞コーナーをJSONのみで生成してください。`,
       '1) weather: 界隈の活気を表す天気予報（iconは ☀️/⛅/🌤️/🌧️ のいずれか、labelは10字以内、commentは55字以内）',
       '2) column: 朝日新聞「天声人語」風の「天声モナ語」（220〜280字、段落区切りに「▼」を2回使用、季節感＋本日の話題＋余韻のある結び）',
-      '3) sasuga: 2ch発祥のAAキャラ「流石兄弟（左の兄者（ ´_ゝ`）はゆるいボケ・知ったかぶり役で「ふーん」「OK、〇〇ゲット」口調、右の弟者（´<_｀ ）は冷静ツッコミ兼相槌役）」の4コマ掛け合い（起承転結の4コマ、各コマに moodA/moodB を happy|surprised|smug|excited|sweat から選択、speakerA/speakerB のセリフ各38字以内。4コマ目は必ず「流石だよな俺ら。」でゆるく締めるオチにする）',
-      '形式: {"weather":{"icon":"☀️","label":"","comment":""},"column":{"title":"天声モナ語","body":""},"sasuga":{"title":"「〜の巻」","panels":[{"moodA":"happy","moodB":"happy","speakerA":"","speakerB":""},{"moodA":"smug","moodB":"surprised","speakerA":"","speakerB":""},{"moodA":"excited","moodB":"sweat","speakerA":"","speakerB":""},{"moodA":"smug","moodB":"excited","speakerA":"","speakerB":""}]}}',
+      '3) sasuga: 2ch発祥のAAキャラ「流石兄弟（左の兄者（ ´_ゝ`）はFMVパソコンを操作するゆるいボケ・知ったかぶり役で「ふーん」「OK、〇〇ゲット」口調、右の弟者（´<_｀ ）は隣から覗き込む冷静ツッコミ兼相槌役）」の4コマ掛け合い（起承転結の4コマ、各コマに first("a"か"b"、先に話し始める側。弟から話題を振るコマは"b"にするなど変化をつける)・moodA/moodB(happy|surprised|smug|excited|sweat)・speakerA/speakerB(各38字以内)を設定。4コマ目は first:"a" で兄のボケに弟が「流石だよな俺ら。」とゆるく締めるオチにする）',
+      '形式: {"weather":{"icon":"☀️","label":"","comment":""},"column":{"title":"天声モナ語","body":""},"sasuga":{"title":"「〜の巻」","panels":[{"first":"b","moodA":"happy","moodB":"happy","speakerA":"","speakerB":""},{"first":"a","moodA":"smug","moodB":"surprised","speakerA":"","speakerB":""},{"first":"a","moodA":"excited","moodB":"sweat","speakerA":"","speakerB":""},{"first":"a","moodA":"smug","moodB":"smug","speakerA":"","speakerB":""}]}}',
       `--- 本日の実データ (${jstDate}) ---`,
       `最新ブロック: #${blockH}`,
       `もなとーく新着: ${talkTitles || 'なし'}`,
@@ -419,6 +419,7 @@ function mtGenerateDailyEdition(jstDate, ctx) {
       sasuga: {
         title: String(parsed.sasuga.title || fallback.sasuga.title),
         panels: parsed.sasuga.panels.slice(0, 4).map(p => ({
+          first: p.first === 'b' ? 'b' : 'a',
           moodA: String(p.moodA || 'happy'),
           moodB: String(p.moodB || 'happy'),
           speakerA: String(p.speakerA || ''),
