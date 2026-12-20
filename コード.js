@@ -2,7 +2,8 @@ const MT_SHEETS = {
   sources: 'sources',
   items: 'items',
   logs: 'logs',
-  snapshot: 'snapshot'
+  snapshot: 'snapshot',
+  backnumbers: 'backnumbers'
 };
 
 const MT_PRIORITY_KEYWORDS = ['モナ茶屋', 'もなとーく', 'モナトーク', 'monachaya', 'monatalk'];
@@ -52,20 +53,32 @@ function doGet(e) {
     return mtJsonResponse(mtGetSnapshotOrRefresh('monacard_feed'));
   }
 
+  // 2d. 朝刊バックナンバー一覧（backnumbers シートから直近30日分を返却）
+  if (action === 'backnumbers') {
+    return mtJsonResponse({
+      ok: true,
+      items: mtReadBacknumbers(30)
+    });
+  }
+
   // 3. 公開紙面フィード（事前保存済みの総合面スナップショット＆日替わり朝刊コーナーを同梱・閲覧時は外部通信ゼロ）
   const items = mtReadItemsSheet();
   const frontExtras = mtGetSnapshotOrRefresh('front_extras') || {};
   const dailyEdition = mtReadSnapshotFromSheet('daily_edition') || frontExtras.dailyEdition || null;
+  const backnumberDates = mtListBacknumberSummaries(30);
   return mtJsonResponse({
     updatedAt: frontExtras.updatedAt || new Date().toISOString(),
     count: items.length,
     onchainDigest: frontExtras.onchainDigest || null,
     monadomSpotlight: frontExtras.monadomSpotlight || null,
     featuredMonacards: frontExtras.featuredMonacards || [],
+    featuredMonacotto: frontExtras.featuredMonacotto || [],
     featuredOnchain: frontExtras.featuredOnchain || [],
     featuredMonachaya: frontExtras.featuredMonachaya || [],
     featuredMonatalk: frontExtras.featuredMonatalk || [],
+    featuredChronicle: frontExtras.featuredChronicle || [],
     dailyEdition,
+    backnumberDates,
     items
   });
 }
@@ -155,6 +168,18 @@ function runCrawlAndSummarize() {
     mtAppendLog('monatalk_error', String(err.message || err));
   }
 
+  // 1d. Monacard chronicle の直近お知らせ（30日以内）を取得して追記
+  try {
+    const chronicleNews = mtFetchChronicleNews(30);
+    for (const n of chronicleNews) {
+      if (!n.url || existingUrls.has(n.url)) continue;
+      existingUrls.add(n.url);
+      newEntries.push(n);
+    }
+  } catch (err) {
+    mtAppendLog('chronicle_error', String(err.message || err));
+  }
+
   // 2. 新着モナカードを追加（モナダムタグ付きは自動で monadom 分類）
   try {
     const cards = mtFetchRecentMonacards(10);
@@ -237,7 +262,7 @@ function runCrawlAndSummarize() {
   }
 }
 
-const MT_SNAPSHOT_VERSION = 5;
+const MT_SNAPSHOT_VERSION = 7;
 
 function mtGetJstDateString(dateObj) {
   const d = dateObj || new Date();
@@ -270,30 +295,30 @@ function mtBuildFallbackDailyEdition(jstDate, ctx) {
   const dayNum = Number(jstDate.replace(/-/g, '')) || 1;
   const comicVariants = [
     {
-      title: '「今日もチェーンは回るの巻」',
+      title: '「ふーん、今日もチェーンは回るの巻」',
       panels: [
-        { moodA: 'happy', moodB: 'happy', speakerA: `弟者よ、今日もブロック ${blockH} まで順調に積まれておるぞ。`, speakerB: 'おお兄者！モナ茶屋でも「' + topChaya.slice(0, 18) + '」が賑わっておるな。' },
-        { moodA: 'smug', moodB: 'surprised', speakerA: 'しかも新着モナカード「' + topCard.slice(0, 16) + '」まで登場したらしい。', speakerB: 'なっ…！もなとーくの新記事もチェックせねばならぬではないか！' },
-        { moodA: 'excited', moodB: 'sweat', speakerA: '安心せい、モナタイムズを朝刊で開けば全部ひと目で分かるぞ！', speakerB: 'すでにブックマークして毎朝読んでおるのか…！' },
-        { moodA: 'smug', moodB: 'excited', speakerA: 'いや、お前もな弟者！', speakerB: '流石だ兄者！' }
+        { moodA: 'happy', moodB: 'happy', speakerA: `ふーん、ブロック ${blockH} まで止まらず積まれてるんだ。`, speakerB: 'モナ茶屋の「' + topChaya.slice(0, 16) + '」もレス増えてるぞ兄者。' },
+        { moodA: 'smug', moodB: 'surprised', speakerA: 'OK、新着モナカード「' + topCard.slice(0, 14) + '」ゲット…する予定。', speakerB: 'まだ買ってないのかよ。もなこっとで完売する前に見とけよ。' },
+        { moodA: 'happy', moodB: 'sweat', speakerA: 'でも毎朝モナタイムズ開くだけで界隈ぜんぶ把握してるし。', speakerB: 'お前、記事タイトルだけ見て通ぶってるだけだろ…。' },
+        { moodA: 'smug', moodB: 'smug', speakerA: 'ふーん、情報強者だな俺。', speakerB: '流石だよな俺ら。' }
       ]
     },
     {
-      title: '「ウォレット連携の極意の巻」',
+      title: '「OK、Monakeys連携ゲットの巻」',
       panels: [
-        { moodA: 'surprised', moodB: 'happy', speakerA: '弟者、最近は拡張機能なしでも Monakeys でウォレット連携できるのか！？', speakerB: '左様！スマホでもブラウザからすぐアドレス照会できる時代だぞ兄者。' },
-        { moodA: 'happy', moodB: 'smug', speakerA: 'しかもモナタイムズなら、お気に入りのモナカード入手履歴もまとまるとな。', speakerB: '一括送付されたカードも 1 本に整理されて見やすいのだ。' },
-        { moodA: 'sweat', moodB: 'happy', speakerA: 'うむ、ただ秘密鍵だけは絶対に誰にも見せてはならぬぞ！', speakerB: '当然よ！基本を守ってこそ真のモナコイナーよな。' },
-        { moodA: 'smug', moodB: 'excited', speakerA: 'いや、お前もな弟者！', speakerB: '流石だ兄者！' }
+        { moodA: 'happy', moodB: 'happy', speakerA: 'ふーん、最近は拡張機能なしでも Monakeys で繋がるのか。', speakerB: 'スマホでもそのままアドレス照会できるぞ兄者。' },
+        { moodA: 'smug', moodB: 'sweat', speakerA: 'OK、ウォレット連携ゲット。一括で届いたカードも 1 本にまとまってる。', speakerB: 'お前さっきまで怪しいリンク踏みそうになってたじゃねえか。' },
+        { moodA: 'surprised', moodB: 'happy', speakerA: 'いや秘密鍵とパスフレーズはちゃんと守ってるし！', speakerB: '基本ができてればとりあえず合格だな。' },
+        { moodA: 'smug', moodB: 'smug', speakerA: 'セキュリティ意識も完璧だな。', speakerB: '流石だよな俺ら。' }
       ]
     },
     {
-      title: '「モナダム観戦記の巻」',
+      title: '「モナダム観戦ふーんの巻」',
       panels: [
-        { moodA: 'excited', moodB: 'surprised', speakerA: '弟者！モナダムで熱い試合があったぞ！' + duelTitle.slice(0, 26), speakerB: 'ほう、AI実況つきでカード同士がぶつかり合うとは胸が躍るな！' },
-        { moodA: 'happy', moodB: 'happy', speakerA: '自分だけのモナカードでデッキを組めるのも奥深いところよ。', speakerB: '新着カード「' + topCard.slice(0, 16) + '」も眺めているだけで楽しいな。' },
-        { moodA: 'smug', moodB: 'sweat', speakerA: 'よっしゃ、わしも記事「' + topTalk.slice(0, 16) + '」を読んで勉強するぞ！', speakerB: '兄者、まずは投げ銭用の小銭を用意してからにせよ…！' },
-        { moodA: 'smug', moodB: 'excited', speakerA: 'いや、お前もな弟者！', speakerB: '流石だ兄者！' }
+        { moodA: 'happy', moodB: 'happy', speakerA: 'ふーん、モナダムで ' + duelTitle.slice(0, 22) + ' があったのか。', speakerB: 'AI実況が毎回カオスで面白いんだよな兄者。' },
+        { moodA: 'smug', moodB: 'surprised', speakerA: 'OK、最強デッキ考察ゲット。新着カード「' + topCard.slice(0, 14) + '」を軸にする。', speakerB: 'それ観戦記読んだだけでまだ1回も対戦してないだろ。' },
+        { moodA: 'sweat', moodB: 'happy', speakerA: 'まあまずはもなとーくの「' + topTalk.slice(0, 15) + '」でも読んで勉強するわ。', speakerB: '形から入るのもモナ界隈の楽しみ方だよな。' },
+        { moodA: 'smug', moodB: 'smug', speakerA: '準備だけは完璧だな俺。', speakerB: '流石だよな俺ら。' }
       ]
     }
   ];
@@ -340,7 +365,7 @@ function mtGenerateDailyEdition(jstDate, ctx) {
       `本日(${jstDate})の実データをもとに、以下の3つの日替わり新聞コーナーをJSONのみで生成してください。`,
       '1) weather: 界隈の活気を表す天気予報（iconは ☀️/⛅/🌤️/🌧️ のいずれか、labelは10字以内、commentは55字以内）',
       '2) column: 朝日新聞「天声人語」風の「天声モナ語」（220〜280字、段落区切りに「▼」を2回使用、季節感＋本日の話題＋余韻のある結び）',
-      '3) sasuga: 2ch/モナー文化の定番「流石兄弟（兄者・弟者）」の4コマ掛け合い（起承転結の4コマ、各コマに moodA/moodB を happy|surprised|smug|excited|sweat から選択、speakerA/speakerB のセリフ各38字以内。4コマ目は必ず「流石だ兄者！」「いや、お前もな弟者！」系のオチにする）',
+      '3) sasuga: 2ch発祥のAAキャラ「流石兄弟（左の兄者（ ´_ゝ`）はゆるいボケ・知ったかぶり役で「ふーん」「OK、〇〇ゲット」口調、右の弟者（´<_｀ ）は冷静ツッコミ兼相槌役）」の4コマ掛け合い（起承転結の4コマ、各コマに moodA/moodB を happy|surprised|smug|excited|sweat から選択、speakerA/speakerB のセリフ各38字以内。4コマ目は必ず「流石だよな俺ら。」でゆるく締めるオチにする）',
       '形式: {"weather":{"icon":"☀️","label":"","comment":""},"column":{"title":"天声モナ語","body":""},"sasuga":{"title":"「〜の巻」","panels":[{"moodA":"happy","moodB":"happy","speakerA":"","speakerB":""},{"moodA":"smug","moodB":"surprised","speakerA":"","speakerB":""},{"moodA":"excited","moodB":"sweat","speakerA":"","speakerB":""},{"moodA":"smug","moodB":"excited","speakerA":"","speakerB":""}]}}',
       `--- 本日の実データ (${jstDate}) ---`,
       `最新ブロック: #${blockH}`,
@@ -418,12 +443,32 @@ function refreshPortalSnapshot() {
 
   const monadomDuels = mtFetchMonadomDuels(10);
   const monadomCards = mtFetchMonadomOfficialCards(10);
-  const monadomSpotlight = monadomDuels.length ? mtWriteSportsArticleForDuel(monadomDuels[0]) : null;
-  const recentMonacards = mtFetchRecentMonacards(12);
   const prevFront = mtReadSnapshotFromSheet('front_extras');
+  const prevSpot = prevFront && prevFront.monadomSpotlight;
+  const latestDuel = monadomDuels.length ? monadomDuels[0] : null;
+  // 前回と同じ試合ならGeminiを再実行せず再利用してAIリソースを節約
+  const monadomSpotlight = latestDuel
+    ? (prevSpot && prevSpot.url === latestDuel.url && prevSpot.sportsHeadline ? prevSpot : mtWriteSportsArticleForDuel(latestDuel))
+    : null;
+  const recentMonacards = mtFetchRecentMonacards(12);
+  const monacottoListings = mtFetchMonacottoNewListings(12);
+  const chronicleNews = mtFetchChronicleNews(30);
   const prevPosMap = (prevFront && prevFront.monachayaPosMap) || {};
   const chayaData = mtFetchMonachayaActiveThreads(6, prevPosMap);
   const monatalkArticles = mtFetchMonatalkArticles(6);
+
+  // 総合面向けもなこっとピックアップ（販売中1件＋最新もう1件/完売ニュース優先で最大2件）
+  const onSaleFirst = monacottoListings.filter(x => !x.soldOut).slice(0, 1);
+  const soldOutFirst = monacottoListings.filter(x => x.soldOut).slice(0, 1);
+  const featuredMonacotto = [];
+  const seenCotto = new Set();
+  for (const cand of onSaleFirst.concat(soldOutFirst, monacottoListings)) {
+    const key = String(cand.url || '') + '#' + String(cand.title || '');
+    if (seenCotto.has(key)) continue;
+    seenCotto.add(key);
+    featuredMonacotto.push(cand);
+    if (featuredMonacotto.length >= 2) break;
+  }
 
   // 日替わり朝刊コーナー（JST日付が変わった1回目だけ生成し、同日内は既存を再利用）
   const prevDaily = mtReadSnapshotFromSheet('daily_edition');
@@ -446,9 +491,11 @@ function refreshPortalSnapshot() {
       onchainDigest,
       monadomSpotlight,
       featuredMonacards: recentMonacards.filter(c => c.type === 'monacard').slice(0, 3),
+      featuredMonacotto,
       featuredOnchain: onchainItems.slice(0, 3),
       featuredMonachaya: chayaData.items,
       featuredMonatalk: monatalkArticles,
+      featuredChronicle: chronicleNews.slice(0, 3),
       monachayaPosMap: chayaData.posMap
     },
     daily_edition: dailyEdition,
@@ -473,13 +520,78 @@ function refreshPortalSnapshot() {
       version: MT_SNAPSHOT_VERSION,
       updatedAt: nowIso,
       count: recentMonacards.length,
-      items: recentMonacards
+      items: recentMonacards,
+      monacotto: monacottoListings
     }
   };
 
   mtWriteSnapshotsToSheet(payloads, nowIso);
+  // バックナンバーシートへ当日の朝刊（天気予報・流石兄弟・天声モナ語）を保存
+  try {
+    mtSaveBacknumber(dailyEdition);
+  } catch (err) {
+    mtAppendLog('backnumber_error', String(err.message || err));
+  }
   mtAppendLog('refreshPortalSnapshot', `onchain=${onchainItems.length}, duels=${monadomDuels.length}, cards=${recentMonacards.length}`);
   return payloads;
+}
+
+function mtSaveBacknumber(dailyEdition) {
+  if (!dailyEdition || !dailyEdition.date) return;
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  let sheet = ss.getSheetByName(MT_SHEETS.backnumbers);
+  if (!sheet) {
+    sheet = ss.insertSheet(MT_SHEETS.backnumbers);
+    sheet.getRange(1, 1, 1, 5).setValues([['date', 'weather', 'sasuga_title', 'updatedAt', 'json']]);
+  }
+  const dateStr = String(dailyEdition.date);
+  const weatherLabel = dailyEdition.weather ? `${dailyEdition.weather.icon || ''} ${dailyEdition.weather.label || ''}`.trim() : '';
+  const sasugaTitle = (dailyEdition.sasuga && dailyEdition.sasuga.title) || '';
+  const nowIso = new Date().toISOString();
+  const jsonStr = JSON.stringify(dailyEdition);
+  if (jsonStr.length >= 48000) return;
+
+  const rows = sheet.getDataRange().getValues();
+  for (let r = 1; r < rows.length; r++) {
+    if (String(rows[r][0] || '') === dateStr) {
+      sheet.getRange(r + 1, 1, 1, 5).setValues([[mtSanitizeCell(dateStr), mtSanitizeCell(weatherLabel), mtSanitizeCell(sasugaTitle), nowIso, jsonStr]]);
+      return;
+    }
+  }
+  sheet.appendRow([mtSanitizeCell(dateStr), mtSanitizeCell(weatherLabel), mtSanitizeCell(sasugaTitle), nowIso, jsonStr]);
+}
+
+function mtListBacknumberSummaries(limit) {
+  const maxItems = limit || 30;
+  const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(MT_SHEETS.backnumbers);
+  if (!sheet) return [];
+  const rows = sheet.getDataRange().getValues();
+  if (rows.length <= 1) return [];
+  return rows.slice(1)
+    .filter(r => r[0])
+    .map(r => ({
+      date: String(r[0]),
+      weather: String(r[1] || ''),
+      sasugaTitle: String(r[2] || '')
+    }))
+    .sort((a, b) => b.date.localeCompare(a.date))
+    .slice(0, maxItems);
+}
+
+function mtReadBacknumbers(limit) {
+  const maxItems = limit || 30;
+  const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(MT_SHEETS.backnumbers);
+  if (!sheet) return [];
+  const rows = sheet.getDataRange().getValues();
+  if (rows.length <= 1) return [];
+  const results = [];
+  for (let r = rows.length - 1; r >= 1 && results.length < maxItems; r--) {
+    if (!rows[r][4]) continue;
+    try {
+      results.push(JSON.parse(String(rows[r][4])));
+    } catch (_) {}
+  }
+  return results.sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
 }
 
 function mtWriteSnapshotsToSheet(payloads, nowIso) {
@@ -851,6 +963,109 @@ function mtFetchMonatalkArticles(limit) {
   } catch (_) {}
 
   return results;
+}
+
+function mtFetchMonacottoNewListings(limit) {
+  const maxItems = limit || 12;
+  try {
+    const res = UrlFetchApp.fetch('https://api.monacotto.monatoka.com/get_item', {
+      method: 'post',
+      contentType: 'application/json',
+      payload: JSON.stringify({ body: { searchType: 'new' } }),
+      muteHttpExceptions: true
+    });
+    if (res.getResponseCode() !== 200) return [];
+    const json = JSON.parse(res.getContentText() || '{}');
+    const rawList = (json.body && Array.isArray(json.body.item)) ? json.body.item.slice(0, maxItems) : [];
+    if (!rawList.length) return [];
+
+    // asset と asset_longname の両方で card.mona.jp に照合してカード名・画像を補完
+    const queryNames = [];
+    for (const x of rawList) {
+      if (x.asset) queryNames.push(String(x.asset).trim());
+      if (x.asset_longname) queryNames.push(String(x.asset_longname).trim());
+    }
+    const cardMap = mtFetchMonacardDetailsByAssets(queryNames);
+    const nowIso = new Date().toISOString();
+
+    return rawList.map(x => {
+      const asset = String(x.asset || '').trim();
+      const longname = String(x.asset_longname || '').trim();
+      const card = (longname && cardMap[longname]) || (asset && cardMap[asset]) || null;
+      const cardName = String((card && card.card_name) || longname || asset || '出品カード').trim();
+      const amountToSell = Number(x.amountToSell || 0);
+      const amountFree = Number(x.amountFree || 0);
+      const soldOut = amountFree <= 0 || String(x.status || '') !== 'onSale';
+      const priceStr = x.priceMona !== undefined ? `${x.priceMona} MONA` : '';
+      const owner = String(x.ownerName || '').trim();
+      let imgUrl = (card && card.imgur_url && mtIsSafeHttpUrl(card.imgur_url)) ? String(card.imgur_url).trim() : '';
+      if (!imgUrl && /^MONADOM/i.test(longname || asset) && asset) {
+        imgUrl = mtMonadomCardThumbUrl(asset, 0);
+      }
+      const shopUrl = x.addressMain
+        ? 'https://monacotto.monatoka.com/redirect?mainaddress=' + encodeURIComponent(String(x.addressMain).trim())
+        : 'https://monacotto.monatoka.com/';
+
+      const summaryParts = [];
+      if (priceStr) summaryParts.push(`価格: ${priceStr}`);
+      if (soldOut) {
+        summaryParts.push(amountToSell > 0 ? `全${amountToSell}枚完売` : '完売');
+      } else {
+        summaryParts.push(`在庫 ${amountFree}/${amountToSell}`);
+      }
+      if (owner) summaryParts.push(`出品者: ${owner}`);
+
+      return {
+        type: 'monacard',
+        kind: 'monacotto',
+        soldOut,
+        source: soldOut ? 'もなこっと【完売】' : 'もなこっと新着出品',
+        title: soldOut ? `【完売】${cardName}` : cardName,
+        url: shopUrl,
+        image: imgUrl,
+        summary: summaryParts.join(' ／ '),
+        publishedAt: (card && card.update_time) ? new Date(Number(card.update_time) * 1000).toISOString() : nowIso
+      };
+    });
+  } catch (_) {
+    return [];
+  }
+}
+
+function mtFetchChronicleNews(daysWindow) {
+  const maxAgeDays = daysWindow || 30;
+  const cutoffMs = Math.max(MT_MIN_PUBLISHED_MS, Date.now() - maxAgeDays * 86400 * 1000);
+  const results = [];
+  try {
+    const res = UrlFetchApp.fetch('https://chronicle.coin-yomoyama.site/_news.php', {
+      muteHttpExceptions: true,
+      headers: { 'User-Agent': 'MonaTimesBot/1.0 (+https://portal.n-ista.org/)' }
+    });
+    if (res.getResponseCode() !== 200) return [];
+    const html = res.getContentText() || '';
+    const liRegex = /<li>\s*<a[^>]+href=["']([^"']+)["'][^>]*>\s*<time[^>]+datetime=["'](\d{4}-\d{2}-\d{2})["'][^>]*>[^<]*<\/time>\s*[：:]?\s*([\s\S]*?)<\/a>\s*<\/li>/gi;
+    let m;
+    while ((m = liRegex.exec(html)) !== null) {
+      const href = String(m[1] || '').trim();
+      const dateStr = String(m[2] || '').trim();
+      const title = mtStripTags(m[3] || '').replace(/\s+/g, ' ').trim();
+      if (!href || !title) continue;
+      const pubMs = new Date(dateStr + 'T12:00:00+09:00').getTime();
+      if (isNaN(pubMs) || pubMs < cutoffMs) continue;
+      const absUrl = mtResolveUrl('https://chronicle.coin-yomoyama.site/_news.php', href);
+      if (!mtIsSafeHttpUrl(absUrl)) continue;
+      results.push({
+        type: 'site',
+        source: 'Monacard chronicle',
+        title,
+        url: absUrl,
+        image: '',
+        summary: `Monacard chronicle 公式お知らせ（${dateStr.replace(/-/g, '/')} 更新）`,
+        publishedAt: new Date(pubMs).toISOString()
+      });
+    }
+  } catch (_) {}
+  return results.sort((a, b) => new Date(b.publishedAt).getTime() - new Date(a.publishedAt).getTime());
 }
 
 function mtMonadomCardThumbUrl(asset, imageNo) {

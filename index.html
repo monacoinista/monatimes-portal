@@ -626,11 +626,25 @@
       padding-top: 18px;
       border-top: 3px double var(--rule);
     }
+    .daily-corners-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
+      gap: 20px;
+      align-items: stretch;
+    }
+    @media (max-width: 860px) {
+      .daily-corners-grid {
+        grid-template-columns: 1fr;
+        gap: 16px;
+      }
+    }
     .sasuga-section {
       border: 2px solid var(--rule);
       background: #fbf9f5;
       padding: 14px 16px;
-      margin-bottom: 20px;
+      margin: 0;
+      display: flex;
+      flex-direction: column;
     }
     .sasuga-header {
       display: flex;
@@ -711,13 +725,32 @@
     }
     .sasuga-aa {
       margin: 0;
-      font-family: "MS PGothic", "Mona", "IPAモナーPゴシック", "Noto Sans Mono CJK JP", monospace;
+      font-family: "MS PGothic", "Mona", "IPAモナーPゴシック", "Saitamaar", monospace;
       font-size: 0.78rem;
       line-height: 1.15;
       color: var(--ink);
       white-space: pre;
       display: inline-block;
       text-align: left;
+    }
+    .backnumber-bar {
+      display: flex;
+      justify-content: flex-end;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 10px;
+      font-family: system-ui, -apple-system, sans-serif;
+      font-size: 0.76rem;
+      color: var(--muted);
+    }
+    .backnumber-select {
+      font-family: system-ui, -apple-system, sans-serif;
+      font-size: 0.76rem;
+      padding: 3px 8px;
+      border: 1px solid var(--rule);
+      background: #fff;
+      color: var(--ink);
     }
     .sasuga-name {
       font-size: 0.68rem;
@@ -731,6 +764,8 @@
       border-left: 4px solid var(--ink);
       background: #fbf9f5;
       padding: 14px 18px;
+      display: flex;
+      flex-direction: column;
     }
     .tensei-header {
       display: flex;
@@ -884,13 +919,18 @@
     let onchainDigest = null;
     let monadomSpotlight = null;
     let featuredMonacards = [];
+    let featuredMonacotto = [];
     let featuredOnchain = [];
     let featuredMonachaya = [];
     let featuredMonatalk = [];
+    let featuredChronicle = [];
     let dailyEdition = null;
+    let selectedDailyDate = '';
+    let backnumberDates = [];
+    let backnumberCache = null;
     let liveOnchainData = null;
     let liveMonadomData = null;
-    let liveMonacardItems = null;
+    let liveMonacardData = null;
     let currentType = 'all';
 
     function getItemDate(item) {
@@ -1035,7 +1075,7 @@
 
       const merged = [];
       const seenBaseUrl = new Set();
-      const all = sortByNewest([...featuredMonatalk, ...featuredMonachaya, ...baseSiteItems]);
+      const all = sortByNewest([...featuredMonatalk, ...featuredMonachaya, ...featuredChronicle, ...baseSiteItems]);
       for (const item of all) {
         const rawUrl = String(item.url || '').trim();
         const rawSrc = String(item.source || '').trim();
@@ -1106,28 +1146,71 @@
       talkPool.slice(0, 3).forEach(pushUnique);
       chayaPool.slice(0, 2).forEach(pushUnique);
       otherSitePool.slice(0, 2).forEach(pushUnique);
-      cardsPool.slice(0, 3).forEach(pushUnique);
+      cardsPool.slice(0, 2).forEach(pushUnique);
+      sortByNewest(featuredMonacotto).slice(0, 2).forEach(pushUnique);
       onchainPool.slice(0, 1).forEach(pushUnique);
 
       // 最終的に全体を日時の新しい順で並べて、最新の動きが1面トップに来るようにする
       return sortByNewest(picked).slice(0, 10);
     }
 
+    // 本物の流石兄弟（フーン兄弟）AA: 兄者（ ´_ゝ`）と弟者（´<_｀ ）
     const SASUGA_FACES = {
-      happy: { a: '（　´∀｀）', b: '（´∀｀　）' },
-      surprised: { a: '（　ﾟдﾟ）', b: '（ﾟдﾟ　）' },
-      smug: { a: '（　´ー｀）', b: '（´ー｀　）' },
-      excited: { a: '（　ﾟ∀ﾟ）', b: '（ﾟ∀ﾟ　）' },
-      sweat: { a: '（　´д｀;）', b: '（;´д｀　）' }
+      happy: { a: '（ ´_ゝ`）', b: '（´<_｀ ）' },
+      surprised: { a: '（ ﾟ_ゝﾟ）', b: '（ﾟ<_ﾟ ）' },
+      smug: { a: '（ ´_ゝ`）ﾌｰﾝ', b: '（´<_｀ ）ﾌｰﾝ' },
+      excited: { a: '（ ´_ゝ`）b', b: '（´<_｀ ）b' },
+      sweat: { a: '（ ´_ゝ`;）', b: '（;´<_｀ ）' }
     };
 
     function buildSasugaCharAa(side, mood) {
       const pair = SASUGA_FACES[mood] || SASUGA_FACES.happy;
       const face = side === 'a' ? pair.a : pair.b;
       if (side === 'a') {
-        return `　∧＿∧\n${face}\n（　　　）`;
+        return ` ∧＿∧\n${face}\n / ⌒i\n|   |\n（u ⊃`;
       }
-      return `　∧＿∧\n${face}\n（　　　）`;
+      return `  ∧＿∧\n${face}\n／    ＼\n|  FMV |\n￣￣￣￣`;
+    }
+
+    async function selectBacknumberDate(dateStr) {
+      selectedDailyDate = dateStr || '';
+      if (!selectedDailyDate || (dailyEdition && dailyEdition.date === selectedDailyDate)) {
+        renderWeatherStrip(dailyEdition);
+        render();
+        return;
+      }
+      if (!Array.isArray(backnumberCache)) {
+        try {
+          const res = await fetch(`${GAS_API_URL}?action=backnumbers`);
+          if (res.ok) {
+            const data = await res.json();
+            backnumberCache = Array.isArray(data.items) ? data.items : [];
+          }
+        } catch (_) {
+          backnumberCache = [];
+        }
+      }
+      const found = (backnumberCache || []).find(item => item.date === selectedDailyDate);
+      if (found) {
+        renderWeatherStrip(found);
+        const container = document.getElementById('content');
+        const oldDaily = container.querySelector('.daily-corners');
+        if (oldDaily) {
+          oldDaily.outerHTML = buildDailyCornersHtml(found);
+        } else {
+          render();
+        }
+      }
+    }
+
+    function jumpToDailyCorners() {
+      if (currentType !== 'all') {
+        switchToTab('all');
+      }
+      setTimeout(() => {
+        const target = document.getElementById('daily-corners');
+        if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }, 60);
     }
 
     function renderWeatherStrip(daily) {
@@ -1141,13 +1224,31 @@
       el.style.display = 'flex';
       el.innerHTML = `
         <span class="weather-strip-main">モナコイン天気予報（${escapeHtml(daily.date || '')}）：${escapeHtml(w.icon || '☀️')} ${escapeHtml(w.label || '')}</span>
-        <span class="weather-strip-comment">${escapeHtml(w.comment || '')}</span>
+        <span class="weather-strip-comment">${escapeHtml(w.comment || '')}<button type="button" class="footer-link" onclick="jumpToDailyCorners()">↓ 4コマ・天声モナ語</button></span>
       `;
     }
 
     function buildDailyCornersHtml(daily) {
       if (!daily) return '';
-      let html = '';
+      let headerBar = '';
+      let sasugaHtml = '';
+      let tenseiHtml = '';
+
+      if (Array.isArray(backnumberDates) && backnumberDates.length > 0) {
+        const curDate = daily.date || '';
+        const optionsHtml = backnumberDates.map(bn => {
+          const label = `${bn.date}${bn.weather ? ' ' + bn.weather : ''}${bn.sasugaTitle ? ' ' + bn.sasugaTitle : ''}`;
+          return `<option value="${escapeAttr(bn.date)}"${bn.date === curDate ? ' selected' : ''}>${escapeHtml(label)}</option>`;
+        }).join('');
+        headerBar = `
+          <div class="backnumber-bar">
+            <label for="backnumber-select">朝刊バックナンバー:</label>
+            <select id="backnumber-select" class="backnumber-select" onchange="selectBacknumberDate(this.value)">
+              ${optionsHtml}
+            </select>
+          </div>
+        `;
+      }
 
       if (daily.sasuga && Array.isArray(daily.sasuga.panels) && daily.sasuga.panels.length) {
         const nums = ['①', '②', '③', '④'];
@@ -1173,7 +1274,7 @@
           </div>
         `).join('');
 
-        html += `
+        sasugaHtml = `
           <section class="sasuga-section" aria-label="今日の流石兄弟">
             <div class="sasuga-header">
               <span class="sasuga-title">◆ 今日の流石兄弟（日替わり4コマ）</span>
@@ -1185,7 +1286,7 @@
       }
 
       if (daily.column && daily.column.body) {
-        html += `
+        tenseiHtml = `
           <section class="tensei-section" aria-label="天声モナ語">
             <div class="tensei-header">
               <span class="tensei-badge">${escapeHtml(daily.column.title || '天声モナ語')}</span>
@@ -1196,7 +1297,16 @@
         `;
       }
 
-      return html ? `<div class="daily-corners">${html}</div>` : '';
+      if (!sasugaHtml && !tenseiHtml) return '';
+      return `
+        <div id="daily-corners" class="daily-corners">
+          ${headerBar}
+          <div class="daily-corners-grid">
+            ${sasugaHtml}
+            ${tenseiHtml}
+          </div>
+        </div>
+      `;
     }
 
     function renderArticleList(container, list, headerHtml = '', afterLeadHtml = '', footerHtml = '') {
@@ -1302,30 +1412,46 @@
       }
     }
 
+    function renderMonacardSection(container, data) {
+      const cards = sortByNewest(Array.isArray(data.items) ? data.items : []);
+      const cotto = Array.isArray(data.monacotto) ? data.monacotto : [];
+
+      const cottoHtml = cotto.length
+        ? `
+          <h2 class="section-heading">もなこっと新着出品（販売中・完売ニュース） <small>${cotto.length}件</small></h2>
+          <div class="grid">${cotto.map(buildArticleCardHtml).join('')}</div>
+        `
+        : '';
+
+      const cardsHtml = cards.length
+        ? `
+          <h2 class="section-heading">新着Monacard <small>${cards.length}枚</small></h2>
+          <div class="grid">${cards.map(buildArticleCardHtml).join('')}</div>
+        `
+        : '';
+
+      container.innerHTML = (cottoHtml + cardsHtml) || '<p style="text-align:center; color:#5c564f;">取得できるモナカード情報がありませんでした。</p>';
+    }
+
     async function fetchMonacardLive(container) {
-      if (Array.isArray(liveMonacardItems)) {
-        if (liveMonacardItems.length) {
-          renderArticleList(container, liveMonacardItems);
-        } else {
-          container.innerHTML = '<p style="text-align:center; color:#5c564f;">取得できるモナカードがありませんでした。</p>';
-        }
+      if (liveMonacardData) {
+        renderMonacardSection(container, liveMonacardData);
         return;
       }
-      container.innerHTML = '<p style="text-align:center; color:#5c564f;">新着モナカードを読み込み中...</p>';
+      container.innerHTML = '<p style="text-align:center; color:#5c564f;">新着モナカード・もなこっと出品を読み込み中...</p>';
       try {
         const res = await fetch(`${GAS_API_URL}?action=monacard`);
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const data = await res.json();
-        liveMonacardItems = Array.isArray(data.items) ? data.items : [];
+        liveMonacardData = {
+          items: Array.isArray(data.items) ? data.items : [],
+          monacotto: Array.isArray(data.monacotto) ? data.monacotto : []
+        };
         if (currentType !== 'monacard') return;
-        if (!liveMonacardItems.length) {
-          container.innerHTML = '<p style="text-align:center; color:#5c564f;">取得できるモナカードがありませんでした。</p>';
-          return;
-        }
-        renderArticleList(container, liveMonacardItems);
+        renderMonacardSection(container, liveMonacardData);
       } catch (err) {
         if (currentType === 'monacard') {
-          container.innerHTML = `<p style="text-align:center; color:#8b2635;">モナカードの取得に失敗しました（${escapeHtml(err.message)}）。</p>`;
+          container.innerHTML = `<p style="text-align:center; color:#8b2635;">モナカード情報の取得に失敗しました（${escapeHtml(err.message)}）。</p>`;
         }
       }
     }
@@ -1396,6 +1522,10 @@
       walletPanel.style.display = 'none';
       if (currentType === 'monadom') {
         fetchMonadomLive(container);
+        return;
+      }
+      if (currentType === 'monacard') {
+        fetchMonacardLive(container);
         return;
       }
 
@@ -1706,10 +1836,20 @@
         onchainDigest = data.onchainDigest || null;
         monadomSpotlight = data.monadomSpotlight || null;
         featuredMonacards = Array.isArray(data.featuredMonacards) ? data.featuredMonacards : [];
+        featuredMonacotto = Array.isArray(data.featuredMonacotto) ? data.featuredMonacotto : [];
         featuredOnchain = Array.isArray(data.featuredOnchain) ? data.featuredOnchain : [];
         featuredMonachaya = Array.isArray(data.featuredMonachaya) ? data.featuredMonachaya : [];
         featuredMonatalk = Array.isArray(data.featuredMonatalk) ? data.featuredMonatalk : [];
+        featuredChronicle = Array.isArray(data.featuredChronicle) ? data.featuredChronicle : [];
         dailyEdition = data.dailyEdition || null;
+        backnumberDates = Array.isArray(data.backnumberDates) ? data.backnumberDates : [];
+        if (dailyEdition && dailyEdition.date && !backnumberDates.some(b => b.date === dailyEdition.date)) {
+          backnumberDates.unshift({
+            date: dailyEdition.date,
+            weather: dailyEdition.weather ? `${dailyEdition.weather.icon || ''} ${dailyEdition.weather.label || ''}`.trim() : '',
+            sasugaTitle: (dailyEdition.sasuga && dailyEdition.sasuga.title) || ''
+          });
+        }
         renderWeatherStrip(dailyEdition);
         document.getElementById('edition-date').textContent = `最終更新: ${formatDate(data.updatedAt)}`;
         document.getElementById('edition-count').textContent = `掲載件数: ${allItems.length}件`;
