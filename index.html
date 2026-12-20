@@ -1008,9 +1008,11 @@
     }
     .sasuga-aa {
       margin: 0;
-      font-family: "MS PGothic", "Mona", "IPAモナーPゴシック", "Saitamaar", monospace;
+      font-family: "BIZ UDGothic", "BIZ UDゴシック", "MS Gothic", "Osaka-Mono", "Noto Sans Mono CJK JP", ui-monospace, SFMono-Regular, Consolas, monospace;
       font-size: 0.78rem;
-      line-height: 1.15;
+      line-height: 1.2;
+      letter-spacing: 0;
+      font-variant-ligatures: none;
       color: var(--ink);
       white-space: pre;
       display: inline-block;
@@ -1082,7 +1084,7 @@
       letter-spacing: 0.04em;
     }
     .ikioi-aa-line {
-      font-family: "MS PGothic", "Mona", "IPAモナーPゴシック", monospace;
+      font-family: "BIZ UDGothic", "BIZ UDゴシック", "MS Gothic", "Osaka-Mono", "Noto Sans Mono CJK JP", ui-monospace, Consolas, monospace;
       font-size: 0.76rem;
       color: var(--ink);
       background: var(--paper);
@@ -1226,7 +1228,7 @@
       margin: 0 auto 14px;
       display: inline-block;
       text-align: left;
-      font-family: "MS PGothic", "Mona", "IPAモナーPゴシック", "Saitamaar", monospace;
+      font-family: "BIZ UDGothic", "BIZ UDゴシック", "MS Gothic", "Osaka-Mono", "Noto Sans Mono CJK JP", ui-monospace, Consolas, monospace;
       font-size: 0.92rem;
       line-height: 1.25;
       color: var(--ink);
@@ -1946,26 +1948,25 @@
       return sorted;
     }
 
-    // 本物の流石兄弟（フーン兄弟）一体AA: 左＝FMVを持つ兄者（ ´_ゝ`）、右＝隣から覗き込む弟者（´<_｀ ）
+    // 本物の流石兄弟（フーン兄弟）一体AA（厳密等幅 1:2 揃え）: 左＝FMVを持つ兄者（ ´_ゝ`）、右＝隣から覗き込む弟者（´<_｀ ）
     const SASUGA_FACES = {
-      happy: { a: '（ ´_ゝ`）', b: '（´<_｀ ）' },
-      surprised: { a: '（ ﾟ_ゝﾟ）', b: '（ﾟ<_ﾟ ）' },
-      smug: { a: '（ ´_ゝ`）', b: '（´<_｀ ）ﾌｰﾝ' },
-      excited: { a: '（ ﾟ_ゝﾟ）', b: '（´<_｀ ）b' },
-      sweat: { a: '（ ´_ゝ`;）', b: '（;´<_｀ ）' }
+      happy: { a: '（ ´_ゝ`）', b: '（´<_｀ ）', gap: '    ' },
+      surprised: { a: '（ ﾟ_ゝﾟ ）', b: '（ ﾟ<_ﾟ ）', gap: '    ' },
+      smug: { a: '（ ´_ゝ`）', b: '（´<_｀ ）ﾌｰﾝ', gap: '    ' },
+      excited: { a: '（ ﾟ_ゝﾟ ）', b: '（´<_｀ ）b', gap: '    ' },
+      sweat: { a: '（ ´_ゝ`;）', b: '（;´<_｀ ）', gap: '   ' }
     };
 
     function buildSasugaTogetherAa(moodA, moodB) {
-      const fA = (SASUGA_FACES[moodA] || SASUGA_FACES.happy).a;
-      const fB = (SASUGA_FACES[moodB] || SASUGA_FACES.happy).b;
-      const faceGap = moodA === 'sweat' ? '　' : '　 ';
+      const mA = SASUGA_FACES[moodA] || SASUGA_FACES.happy;
+      const mB = SASUGA_FACES[moodB] || SASUGA_FACES.happy;
       return [
-        '　 ∧＿∧　　　　∧＿∧',
-        `　${fA}${faceGap}${fB}`,
-        '　／　　 ＼　　 /　⌒i',
-        ' / /￣￣￣￣/ |  |　 |',
-        '_(__ﾆつ/ FMV / | |　 |',
-        '　 ＼/＿＿＿＿/  (u ⊃'
+        '  ∧＿∧         ∧＿∧',
+        `${mA.a}${mA.gap}${mB.b}`,
+        ' ／    ＼       /  ⌒i',
+        '/ /￣￣￣￣/ |  |   |',
+        '_(__ﾆつ/ FMV /| |   |',
+        '  ＼/＿＿＿＿/  (u ⊃'
       ].join('\n');
     }
 
