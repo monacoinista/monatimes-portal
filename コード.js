@@ -224,9 +224,10 @@ function runCrawlAndSummarize() {
     mtAppendLog('monadom_error', String(err.message || err));
   }
 
-  // 4. オンチェーン新着イベント（Monaparty 新規アセット発行・ディスペンサー）を追加
+  // 4. オンチェーン新着イベント（Monapablock 優先：新規発行・ディスペンサー・購入・配当・告知）を追加
   try {
-    const onchainItems = mtFetchOnchainEvents(6);
+    const mbItems = mtFetchMonapablockOnchainEvents(6);
+    const onchainItems = mbItems.length ? mbItems : mtFetchOnchainEvents(6);
     for (const ev of onchainItems) {
       if (!ev.url || existingUrls.has(ev.url)) continue;
       existingUrls.add(ev.url);
@@ -275,7 +276,7 @@ function runCrawlAndSummarize() {
   }
 }
 
-const MT_SNAPSHOT_VERSION = 8;
+const MT_SNAPSHOT_VERSION = 9;
 
 function mtGetJstDateString(dateObj) {
   const d = dateObj || new Date();
@@ -444,24 +445,29 @@ function refreshPortalSnapshot() {
   const jstDate = mtGetJstDateString(new Date());
   const network = mtFetchMpchainNetwork();
   const prevOnchain = mtReadSnapshotFromSheet('onchain_feed');
-  const prevLastTx = Number((prevOnchain && prevOnchain.lastTxIndex) || 0);
-  const scanCount = (prevLastTx > 0 && network && network.txIndex > prevLastTx)
-    ? Math.min(40, network.txIndex - prevLastTx)
-    : 30;
-  const freshOnchain = scanCount > 0 ? mtFetchOnchainEvents(12, network, scanCount) : [];
-  const onchainCutoff = Date.now() - 7 * 86400 * 1000;
-  const mergedOnchainMap = {};
-  const mergedOnchain = [];
-  for (const ev of freshOnchain.concat((prevOnchain && Array.isArray(prevOnchain.items)) ? prevOnchain.items : [])) {
-    if (!ev || !ev.url) continue;
-    const t = ev.publishedAt ? new Date(ev.publishedAt).getTime() : Date.now();
-    if (!isNaN(t) && t < onchainCutoff) continue;
-    if (mergedOnchainMap[ev.url]) continue;
-    mergedOnchainMap[ev.url] = true;
-    mergedOnchain.push(ev);
+  const mbEvents = mtFetchMonapablockOnchainEvents(24);
+  let onchainItems = mbEvents;
+  if (!onchainItems.length) {
+    // Monapablock 取得失敗時のみ mpchain 差分スキャンへフォールバック
+    const prevLastTx = Number((prevOnchain && prevOnchain.lastTxIndex) || 0);
+    const scanCount = (prevLastTx > 0 && network && network.txIndex > prevLastTx)
+      ? Math.min(30, network.txIndex - prevLastTx)
+      : 25;
+    const freshOnchain = scanCount > 0 ? mtFetchOnchainEvents(12, network, scanCount) : [];
+    const onchainCutoff = Date.now() - 7 * 86400 * 1000;
+    const mergedMap = {};
+    const merged = [];
+    for (const ev of freshOnchain.concat((prevOnchain && Array.isArray(prevOnchain.items)) ? prevOnchain.items : [])) {
+      if (!ev || !ev.url) continue;
+      const t = ev.publishedAt ? new Date(ev.publishedAt).getTime() : Date.now();
+      if (!isNaN(t) && t < onchainCutoff) continue;
+      if (mergedMap[ev.url]) continue;
+      mergedMap[ev.url] = true;
+      merged.push(ev);
+    }
+    merged.sort((a, b) => new Date(b.publishedAt || 0).getTime() - new Date(a.publishedAt || 0).getTime());
+    onchainItems = merged.slice(0, 20);
   }
-  mergedOnchain.sort((a, b) => new Date(b.publishedAt || 0).getTime() - new Date(a.publishedAt || 0).getTime());
-  const onchainItems = mergedOnchain.slice(0, 20);
   const aiSummary = mtSummarizeOnchainWithGemini(network, onchainItems);
   const onchainDigest = {
     updatedAt: nowIso,
@@ -548,7 +554,7 @@ function refreshPortalSnapshot() {
       ok: true,
       version: MT_SNAPSHOT_VERSION,
       updatedAt: nowIso,
-      lastTxIndex: (network && network.txIndex) || prevLastTx || 0,
+      lastTxIndex: (network && network.txIndex) || Number((prevOnchain && prevOnchain.lastTxIndex) || 0),
       network,
       aiSummary,
       count: onchainItems.length,
@@ -1797,6 +1803,184 @@ function mtFormatMpchainTxAsEntry(tx) {
     summary: parts.join(' ／ ') || `Monaparty オンチェーンイベント (${txType})`,
     publishedAt
   };
+}
+
+function mtTrimNumStr(v) {
+  const s = String(v === undefined || v === null ? '' : v).trim();
+  if (!s) return '';
+  return s.indexOf('.') >= 0 ? s.replace(/\.?0+$/, '') : s;
+}
+
+function mtResolveMonapablockAssetLabel(asset, longname, desc) {
+  const inline = mtParseInlineMonacardMeta(desc);
+  const base = String(longname || asset || '').trim() || '不明アセット';
+  if (inline && inline.name) {
+    return `${String(inline.name).trim()}（${base}）`;
+  }
+  return base;
+}
+
+function mtFetchMonapablockOnchainEvents(limitCount) {
+  const maxItems = limitCount || 24;
+  const reqs = [
+    { url: 'https://mb.monachaya.party/v2/issuances?limit=8&verbose=true', muteHttpExceptions: true },
+    { url: 'https://mb.monachaya.party/v2/dispensers?status=0&limit=6&verbose=true', muteHttpExceptions: true },
+    { url: 'https://mb.monachaya.party/v2/dispenses?limit=6&verbose=true', muteHttpExceptions: true },
+    { url: 'https://mb.monachaya.party/v2/dividends?limit=6&verbose=true', muteHttpExceptions: true },
+    { url: 'https://mb.monachaya.party/v2/broadcasts?limit=5&verbose=true', muteHttpExceptions: true }
+  ];
+
+  let responses = [];
+  try {
+    responses = UrlFetchApp.fetchAll(reqs);
+  } catch (_) {
+    return [];
+  }
+
+  const parseList = (idx) => {
+    try {
+      const r = responses[idx];
+      if (!r || r.getResponseCode() !== 200) return [];
+      const j = JSON.parse(r.getContentText() || '{}');
+      return Array.isArray(j.result) ? j.result : [];
+    } catch (_) {
+      return [];
+    }
+  };
+
+  const results = [];
+  const seenUrl = {};
+  const pushEntry = (entry) => {
+    if (!entry || !entry.url || seenUrl[entry.url]) return;
+    if (!mtIsFrom2026(entry.publishedAt)) return;
+    seenUrl[entry.url] = true;
+    results.push(entry);
+  };
+
+  // 1. 新規アセット発行・ロック（issuances）
+  for (const x of parseList(0)) {
+    if (x.status && x.status !== 'valid') continue;
+    const label = mtResolveMonapablockAssetLabel(x.asset, x.asset_longname, x.description);
+    if (/(?:^|\b)TEST(?:\b|$)|サーバー移行テスト/i.test(label)) continue;
+    const txHash = String(x.tx_hash || '').trim();
+    const url = txHash ? 'https://mpchain.info/tx/' + encodeURIComponent(txHash) : 'https://mb.monachaya.party/ui/';
+    const qty = mtTrimNumStr(x.quantity_normalized !== undefined ? x.quantity_normalized : x.quantity);
+    const evKind = x.locked ? 'ロック' : (String(x.asset_events || '').indexOf('creation') >= 0 ? '新規発行' : '追加発行・更新');
+    const parts = [];
+    if (qty && qty !== '0') parts.push(`数量: ${qty}`);
+    if (x.locked) parts.push('供給量ロック');
+    if (x.description && !String(x.description).trim().startsWith('{')) {
+      parts.push(String(x.description).replace(/\s+/g, ' ').trim().slice(0, 60));
+    }
+    if (x.block_index) parts.push(`ブロック #${x.block_index}`);
+    const publishedAt = x.block_time ? new Date(Number(x.block_time) * 1000).toISOString() : new Date().toISOString();
+    pushEntry({
+      type: 'onchain',
+      source: 'Monaparty 新規発行',
+      title: `${evKind}: ${label}`,
+      url,
+      summary: parts.join(' ／ ') || 'Monaparty のアセット発行イベントです。',
+      publishedAt
+    });
+  }
+
+  // 2. ディスペンサー新規設置（dispensers）
+  for (const x of parseList(1)) {
+    const info = x.asset_info || {};
+    const label = mtResolveMonapablockAssetLabel(x.asset, info.asset_longname, info.description);
+    if (/(?:^|\b)TEST(?:\b|$)|サーバー移行テスト/i.test(label)) continue;
+    const txHash = String(x.tx_hash || '').trim();
+    const url = txHash ? 'https://mpchain.info/tx/' + encodeURIComponent(txHash) : 'https://mb.monachaya.party/ui/';
+    const price = mtTrimNumStr(x.satoshirate_normalized);
+    const giveQty = mtTrimNumStr(x.give_quantity_normalized);
+    const rem = mtTrimNumStr(x.give_remaining_normalized);
+    const parts = [];
+    if (price) parts.push(`価格: ${price} MONA`);
+    if (giveQty) parts.push(`1回: ${giveQty}`);
+    if (rem) parts.push(`残数: ${rem}`);
+    if (x.block_index) parts.push(`ブロック #${x.block_index}`);
+    const publishedAt = x.block_time ? new Date(Number(x.block_time) * 1000).toISOString() : new Date().toISOString();
+    pushEntry({
+      type: 'onchain',
+      source: 'Monaparty ディスペンサー',
+      title: `ディスペンサー設置: ${label}`,
+      url,
+      summary: parts.join(' ／ ') || 'Monaparty ディスペンサーが設置されました。',
+      publishedAt
+    });
+  }
+
+  // 3. ディスペンサー購入成立（dispenses）
+  for (const x of parseList(2)) {
+    const info = x.asset_info || {};
+    const label = mtResolveMonapablockAssetLabel(x.asset, info.asset_longname, info.description);
+    const txHash = String(x.tx_hash || '').trim();
+    const url = txHash ? 'https://mpchain.info/tx/' + encodeURIComponent(txHash) : 'https://mb.monachaya.party/ui/';
+    const qty = mtTrimNumStr(x.dispense_quantity_normalized);
+    const paid = mtTrimNumStr(x.btc_amount_normalized);
+    const parts = [];
+    if (qty) parts.push(`取得数量: ${qty}`);
+    if (paid) parts.push(`支払: ${paid} MONA`);
+    if (x.block_index) parts.push(`ブロック #${x.block_index}`);
+    const publishedAt = x.block_time ? new Date(Number(x.block_time) * 1000).toISOString() : new Date().toISOString();
+    pushEntry({
+      type: 'onchain',
+      source: 'Monaparty ディスペンサー購入',
+      title: `購入成立: ${label}`,
+      url,
+      summary: parts.join(' ／ ') || 'ディスペンサーで購入が成立しました。',
+      publishedAt
+    });
+  }
+
+  // 4. トークン配当（dividends）
+  for (const x of parseList(3)) {
+    if (x.status && x.status !== 'valid') continue;
+    const info = x.asset_info || {};
+    const targetLabel = mtResolveMonapablockAssetLabel(x.asset, info.asset_longname, info.description);
+    const divInfo = x.dividend_asset_info || {};
+    const divLabel = String(divInfo.asset_longname || x.dividend_asset || '').trim();
+    const txHash = String(x.tx_hash || '').trim();
+    const url = txHash ? 'https://mpchain.info/tx/' + encodeURIComponent(txHash) : 'https://mb.monachaya.party/ui/';
+    const perUnit = mtTrimNumStr(x.quantity_per_unit_normalized);
+    const parts = [];
+    if (divLabel) parts.push(`配当トークン: ${divLabel}`);
+    if (perUnit) parts.push(`1単位あたり: ${perUnit}`);
+    if (x.block_index) parts.push(`ブロック #${x.block_index}`);
+    const publishedAt = x.block_time ? new Date(Number(x.block_time) * 1000).toISOString() : new Date().toISOString();
+    pushEntry({
+      type: 'onchain',
+      source: 'Monaparty 配当',
+      title: `配当配布: ${targetLabel} → ${divLabel}`,
+      url,
+      summary: parts.join(' ／ ') || '保有者向けトークン配当が配布されました。',
+      publishedAt
+    });
+  }
+
+  // 5. オンチェーン告知（broadcasts：機械的オラクル電文 @b.m 等は除外）
+  for (const x of parseList(4)) {
+    if (x.status && x.status !== 'valid') continue;
+    const text = String(x.text || '').replace(/\s+/g, ' ').trim();
+    if (!text || /^@b\.m\b/i.test(text)) continue;
+    const txHash = String(x.tx_hash || '').trim();
+    const url = txHash ? 'https://mpchain.info/tx/' + encodeURIComponent(txHash) : 'https://mb.monachaya.party/ui/';
+    const parts = [text.slice(0, 80)];
+    if (x.block_index) parts.push(`ブロック #${x.block_index}`);
+    const publishedAt = x.block_time ? new Date(Number(x.block_time) * 1000).toISOString() : new Date().toISOString();
+    pushEntry({
+      type: 'onchain',
+      source: 'Monaparty 告知',
+      title: `オンチェーン告知: ${text.slice(0, 42)}`,
+      url,
+      summary: parts.join(' ／ '),
+      publishedAt
+    });
+  }
+
+  return results
+    .sort((a, b) => new Date(b.publishedAt || 0).getTime() - new Date(a.publishedAt || 0).getTime())
+    .slice(0, maxItems);
 }
 
 function mtFetchOnchainEvents(limitCount, networkInfo, scanOverride) {

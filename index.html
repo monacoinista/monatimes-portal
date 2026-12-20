@@ -1579,11 +1579,15 @@
       // 3. その他Webサイト（秘密結社にすた等・最大2件。上部アプデ速報バナー項目は重複回避）
       const otherSitePool = sortByNewest(allSite.filter(i => !isMonatalkArticle(i) && !isMonachayaThread(i) && i.kind !== 'update'));
 
-      // 4. 新着Monacard（最大3件）・オンチェーン注目イベント（ある場合のみ最大1件）
+      // 4. 新着Monacard（最大2件）・オンチェーン大イベント（新規発行・ディスペンサー・告知・配当のみ最大1件、個人送金は除外）
       const cardItems = allItems.filter(i => i.type === 'monacard');
       const onchainItems = allItems.filter(i => i.type === 'onchain');
       const cardsPool = sortByNewest(cardItems.length ? cardItems : featuredMonacards);
-      const onchainPool = sortByNewest(onchainItems.length ? onchainItems : featuredOnchain);
+      const isMajorOnchainEvent = (item) => {
+        const hay = `${(item && item.source) || ''} ${(item && item.title) || ''}`;
+        return /新規発行|ディスペンサー|告知|配当|Issuance|Dispenser|Broadcast|Dividend/i.test(hay);
+      };
+      const onchainPool = sortByNewest((onchainItems.length ? onchainItems : featuredOnchain).filter(isMajorOnchainEvent));
 
       const picked = [];
       const seenUrl = new Set();
@@ -1603,8 +1607,15 @@
       sortByNewest(featuredMonacharat).slice(0, 1).forEach(pushUnique);
       onchainPool.slice(0, 1).forEach(pushUnique);
 
-      // 最終的に全体を日時の新しい順で並べて、最新の動きが1面トップに来るようにする
-      return sortByNewest(picked).slice(0, 10);
+      // 日時の新しい順で並べたうえで、1面トップ記事は必ずニュース性のある記事（Web記事優先・単発TX除外）から選出
+      const sorted = sortByNewest(picked).slice(0, 10);
+      const leadIdx = sorted.findIndex(i => i.type === 'site' && !isMonachayaThread(i));
+      const fallbackLeadIdx = leadIdx >= 0 ? leadIdx : sorted.findIndex(i => i.type !== 'onchain');
+      if (fallbackLeadIdx > 0) {
+        const [leadItem] = sorted.splice(fallbackLeadIdx, 1);
+        sorted.unshift(leadItem);
+      }
+      return sorted;
     }
 
     // 本物の流石兄弟（フーン兄弟）一体AA: 左＝FMVを持つ兄者（ ´_ゝ`）、右＝隣から覗き込む弟者（´<_｀ ）

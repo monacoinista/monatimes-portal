@@ -34,7 +34,8 @@
 
 | 名称 | URL | 取得内容・用途 | 掲載面 |
 | --- | --- | --- | --- |
-| **mpchain** | https://mpchain.info/ | 最新ブロック高・TX 番号・未確認 TX 数、DEX 注文（`Order`/`Cancel`）を除いた注目イベントの差分蓄積（最大 7 日間・20 件）およびウォレット入手モナパトークン照会 | 総合面（AI 概況） / オンチェーン面 / ウォレット連携 |
+| **Monapablock（Monaparty v11 API）** | https://mb.monachaya.party/ui/ | 新規アセット発行・ディスペンサー設置・ディスペンサー購入成立・トークン配当・オンチェーン告知（`Order`・個人送金ノイズを除外し全期間から最新注目イベントを直接取得） | 総合面（AI 概況・大イベント枠） / オンチェーン面 |
+| **mpchain** | https://mpchain.info/ | 最新ブロック高・TX 番号・未確認 TX 数およびウォレット入手モナパトークン照会（Monapablock 障害時のフォールバック兼用） | 総合面（AI 概況） / オンチェーン面 / ウォレット連携 |
 | **Blockbook（Electrum-MONA）** | https://blockbook.electrum-mona.org/ | ウォレット連携時のネイティブ MONA 入出金履歴（`+/- X MONA`・相手先）照会 | ウォレット連携（閲覧端末のみ利用・非保存） |
 
 ---
