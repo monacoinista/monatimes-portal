@@ -303,7 +303,115 @@ function runCrawlAndSummarize() {
   }
 }
 
-const MT_SNAPSHOT_VERSION = 10;
+const MT_SNAPSHOT_VERSION = 11;
+
+function mtResolveGeminiModel(apiKey, forceRefresh) {
+  const cache = CacheService.getScriptCache();
+  const cacheKey = 'gemini_active_model_v1';
+  if (!forceRefresh) {
+    const cached = cache.get(cacheKey);
+    if (cached) return cached;
+  }
+
+  let chosen = 'gemini-2.5-flash';
+  try {
+    const res = UrlFetchApp.fetch(
+      'https://generativelanguage.googleapis.com/v1beta/models?key=' + encodeURIComponent(apiKey),
+      { muteHttpExceptions: true }
+    );
+    if (res.getResponseCode() === 200) {
+      const json = JSON.parse(res.getContentText() || '{}');
+      const models = Array.isArray(json.models) ? json.models : [];
+      const usable = models
+        .filter(m => {
+          const methods = Array.isArray(m.supportedGenerationMethods) ? m.supportedGenerationMethods : [];
+          if (methods.indexOf('generateContent') < 0) return false;
+          const n = String(m.name || '').replace(/^models\//, '');
+          if (!/^gemini-/i.test(n)) return false;
+          if (/embedding|imagen|veo|tts|audio|live|robotics|computer-use|image-generation/i.test(n)) return false;
+          return true;
+        })
+        .map(m => String(m.name || '').replace(/^models\//, ''));
+
+      const preferred = [
+        'gemini-2.5-flash',
+        'gemini-3-flash-preview',
+        'gemini-3.0-flash',
+        'gemini-3-flash',
+        'gemini-2.5-flash-lite',
+        'gemini-2.0-flash',
+        'gemini-flash-latest',
+        'gemini-2.5-pro',
+        'gemini-pro-latest'
+      ];
+      let hit = '';
+      for (const p of preferred) {
+        if (usable.indexOf(p) >= 0) {
+          hit = p;
+          break;
+        }
+      }
+      if (!hit) {
+        hit = usable.find(n => /flash/i.test(n)) || usable[0] || '';
+      }
+      if (hit) {
+        chosen = hit;
+        mtAppendLog('gemini_model_resolved', `model=${chosen} (candidates=${usable.length})`);
+      }
+    } else {
+      mtAppendLog('gemini_models_list_error', `status=${res.getResponseCode()}`);
+    }
+  } catch (err) {
+    mtAppendLog('gemini_models_list_error', String(err.message || err).slice(0, 120));
+  }
+
+  try {
+    cache.put(cacheKey, chosen, 21600);
+  } catch (_) {}
+  return chosen;
+}
+
+function mtCallGeminiText(prompt, options) {
+  const opts = options || {};
+  const apiKey = PropertiesService.getScriptProperties().getProperty('GEMINI_API_KEY');
+  if (!apiKey) return null;
+
+  const bodyObj = {
+    contents: [{ parts: [{ text: String(prompt || '') }] }]
+  };
+  if (opts.jsonMode) {
+    bodyObj.generationConfig = { responseMimeType: 'application/json' };
+  }
+  const payload = JSON.stringify(bodyObj);
+
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const model = mtResolveGeminiModel(apiKey, attempt > 0);
+    const endpoint = 'https://generativelanguage.googleapis.com/v1beta/models/'
+      + encodeURIComponent(model)
+      + ':generateContent?key=' + encodeURIComponent(apiKey);
+    const res = UrlFetchApp.fetch(endpoint, {
+      method: 'post',
+      contentType: 'application/json',
+      payload,
+      muteHttpExceptions: true
+    });
+    const code = res.getResponseCode();
+    if (code === 200) {
+      const json = JSON.parse(res.getContentText() || '{}');
+      const text = json.candidates && json.candidates[0] && json.candidates[0].content && json.candidates[0].content.parts && json.candidates[0].content.parts[0].text;
+      return text ? String(text).trim() : null;
+    }
+    if (code === 404 && attempt === 0) {
+      continue;
+    }
+    if (opts.logTag) {
+      const detail = String(res.getContentText() || '').replace(/\s+/g, ' ').slice(0, 140);
+      mtAppendLog(opts.logTag, `status=${code} model=${model} ${detail}`);
+    }
+    return null;
+  }
+  return null;
+}
 
 function mtGetJstDateString(dateObj) {
   const d = dateObj || new Date();
@@ -495,11 +603,7 @@ function mtClusterRelatedArticles(rawCandidates, prevFront) {
   }
 
   const ruleClusters = mtBuildRuleTopicClusters(topList);
-  const apiKey = PropertiesService.getScriptProperties().getProperty('GEMINI_API_KEY');
-  if (!apiKey) return { clusters: ruleClusters, sig };
-
   try {
-    const endpoint = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=' + encodeURIComponent(apiKey);
     const compact = topList.map((it, idx) => ({
       idx,
       source: it.source,
@@ -518,18 +622,8 @@ function mtClusterRelatedArticles(rawCandidates, prevFront) {
       JSON.stringify(compact)
     ].join('\n');
 
-    const res = UrlFetchApp.fetch(endpoint, {
-      method: 'post',
-      contentType: 'application/json',
-      payload: JSON.stringify({
-        contents: [{ parts: [{ text: prompt }] }],
-        generationConfig: { responseMimeType: 'application/json' }
-      }),
-      muteHttpExceptions: true
-    });
-    if (res.getResponseCode() !== 200) return { clusters: ruleClusters, sig };
-    const json = JSON.parse(res.getContentText() || '{}');
-    const text = json.candidates && json.candidates[0] && json.candidates[0].content && json.candidates[0].content.parts && json.candidates[0].content.parts[0].text;
+    const text = mtCallGeminiText(prompt, { jsonMode: true, logTag: 'gemini_cluster_error' });
+    if (!text) return { clusters: ruleClusters, sig };
     const parsed = JSON.parse(text || '{}');
     const rawGroups = Array.isArray(parsed.groups) ? parsed.groups : [];
     const assigned = {};
@@ -558,11 +652,7 @@ function mtClusterRelatedArticles(rawCandidates, prevFront) {
 
 function mtGenerateDailyEdition(jstDate, ctx) {
   const fallback = mtBuildFallbackDailyEdition(jstDate, ctx);
-  const apiKey = PropertiesService.getScriptProperties().getProperty('GEMINI_API_KEY');
-  if (!apiKey) return fallback;
-
   try {
-    const endpoint = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=' + encodeURIComponent(apiKey);
     const talkTitles = (ctx.monatalk || []).slice(0, 3).map(x => x.title).join(' / ');
     const chayaTitles = (ctx.monachaya || []).slice(0, 3).map(x => x.title).join(' / ');
     const cardTitles = (ctx.monacards || []).slice(0, 3).map(x => x.title).join(' / ');
@@ -584,22 +674,8 @@ function mtGenerateDailyEdition(jstDate, ctx) {
       `モナダム注目戦: ${duelTitle}`
     ].join('\n');
 
-    const res = UrlFetchApp.fetch(endpoint, {
-      method: 'post',
-      contentType: 'application/json',
-      payload: JSON.stringify({
-        contents: [{ parts: [{ text: prompt }] }],
-        generationConfig: { responseMimeType: 'application/json' }
-      }),
-      muteHttpExceptions: true
-    });
-    const code = res.getResponseCode();
-    if (code !== 200) {
-      mtAppendLog('gemini_daily_error', `status=${code}`);
-      return fallback;
-    }
-    const json = JSON.parse(res.getContentText() || '{}');
-    const text = json.candidates && json.candidates[0] && json.candidates[0].content && json.candidates[0].content.parts && json.candidates[0].content.parts[0].text;
+    const text = mtCallGeminiText(prompt, { jsonMode: true, logTag: 'gemini_daily_error' });
+    if (!text) return fallback;
     const parsed = JSON.parse(text || '{}');
     if (!parsed.weather || !parsed.column || !parsed.sasuga || !Array.isArray(parsed.sasuga.panels) || parsed.sasuga.panels.length < 4) {
       return fallback;
@@ -679,9 +755,9 @@ function refreshPortalSnapshot() {
   const prevFront = mtReadSnapshotFromSheet('front_extras');
   const prevSpot = prevFront && prevFront.monadomSpotlight;
   const latestDuel = monadomDuels.length ? monadomDuels[0] : null;
-  // 前回と同じ試合ならGeminiを再実行せず再利用してAIリソースを節約
+  // 前回と同じ試合かつAI執筆済みならGeminiを再実行せず再利用してAIリソースを節約
   const monadomSpotlight = latestDuel
-    ? (prevSpot && prevSpot.url === latestDuel.url && prevSpot.sportsHeadline ? prevSpot : mtWriteSportsArticleForDuel(latestDuel))
+    ? (prevSpot && prevSpot.url === latestDuel.url && prevSpot.sportsHeadline && prevSpot.usedAI ? prevSpot : mtWriteSportsArticleForDuel(latestDuel))
     : null;
   const recentMonacards = mtFetchRecentMonacards(12);
   const monacottoListings = mtFetchMonacottoNewListings(12);
@@ -717,9 +793,9 @@ function refreshPortalSnapshot() {
     .concat(chayaData.items, monaledgeArticles, noteJungjungArticles, monadomWikiUpdates, sheetSiteRecent, featuredMonacotto, monacharatRecent.slice(0, 2));
   const clusterResult = mtClusterRelatedArticles(clusterCandidates, prevFront);
 
-  // 日替わり朝刊コーナー（JST日付が変わった1回目だけ生成し、同日内は既存を再利用）
+  // 日替わり朝刊コーナー（JST日付が変わった1回目だけ生成。同日内でAI執筆済みなら既存を再利用）
   const prevDaily = mtReadSnapshotFromSheet('daily_edition');
-  const dailyEdition = (prevDaily && prevDaily.date === jstDate && prevDaily.sasuga && Array.isArray(prevDaily.sasuga.panels))
+  const dailyEdition = (prevDaily && prevDaily.date === jstDate && prevDaily.usedAI && prevDaily.sasuga && Array.isArray(prevDaily.sasuga.panels))
     ? prevDaily
     : mtGenerateDailyEdition(jstDate, {
         network,
@@ -959,9 +1035,14 @@ function mtSaveBacknumber(dailyEdition) {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   let sheet = ss.getSheetByName(MT_SHEETS.backnumbers);
   if (!sheet) {
-    sheet = ss.insertSheet(MT_SHEETS.backnumbers);
-    sheet.getRange(1, 1, 1, 5).setValues([['date', 'weather', 'sasuga_title', 'updatedAt', 'json']]);
+    try {
+      sheet = ss.insertSheet(MT_SHEETS.backnumbers);
+      sheet.getRange(1, 1, 1, 5).setValues([['date', 'weather', 'sasuga_title', 'updatedAt', 'json']]);
+    } catch (_) {
+      sheet = ss.getSheetByName(MT_SHEETS.backnumbers);
+    }
   }
+  if (!sheet) return;
   const dateStr = mtFormatSheetDateKey(dailyEdition.date);
   const weatherLabel = dailyEdition.weather ? `${dailyEdition.weather.icon || ''} ${dailyEdition.weather.label || ''}`.trim() : '';
   const sasugaTitle = (dailyEdition.sasuga && dailyEdition.sasuga.title) || '';
@@ -2402,11 +2483,7 @@ function mtSummarizeOnchainWithGemini(network, txs) {
   const unconfText = network ? `未確認TXはMONA ${network.unconfirmedMona || 0}件・XMP ${network.unconfirmedXmp || 0}件` : '';
   const fallbackSummary = `${blockText}。${unconfText ? unconfText + '。' : ''}${breakdown ? 'DEX注文を除いた直近の注目イベントは' + breakdown + 'です。' : '直近では新規発行・ディスペンサー等の目立った動きは落ち着いています。'}`;
 
-  const apiKey = PropertiesService.getScriptProperties().getProperty('GEMINI_API_KEY');
-  if (!apiKey) return fallbackSummary;
-
   try {
-    const endpoint = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=' + encodeURIComponent(apiKey);
     const prompt = [
       'あなたはモナコイン情報紙「モナタイムズ」の編集者です。',
       '次のブロックチェーン実データをもとに、読者向けの「本日のオンチェーン概況」を日本語で2〜3文（130文字以内、見出し・記号装飾なし）で簡潔に要約してください。',
@@ -2415,17 +2492,7 @@ function mtSummarizeOnchainWithGemini(network, txs) {
       `主なイベント:\n${highlights.join('\n') || 'なし'}`
     ].join('\n');
 
-    const res = UrlFetchApp.fetch(endpoint, {
-      method: 'post',
-      contentType: 'application/json',
-      payload: JSON.stringify({
-        contents: [{ parts: [{ text: prompt }] }]
-      }),
-      muteHttpExceptions: true
-    });
-    if (res.getResponseCode() !== 200) return fallbackSummary;
-    const json = JSON.parse(res.getContentText() || '{}');
-    const text = json.candidates && json.candidates[0] && json.candidates[0].content && json.candidates[0].content.parts && json.candidates[0].content.parts[0].text;
+    const text = mtCallGeminiText(prompt, { logTag: 'gemini_onchain_error' });
     return (text || fallbackSummary).trim();
   } catch (_) {
     return fallbackSummary;
@@ -2438,16 +2505,7 @@ function mtWriteSportsArticleForDuel(duel) {
   const fallbackHeadline = `${winnerName}が制す！ ${duel.playerA} (${duel.scoreA}-${duel.scoreB}) ${duel.playerB}`;
   const fallbackBody = duel.summary || `モナダム Duel #${duel.duelNo} は ${duel.scoreA}-${duel.scoreB} で ${winnerName} が勝利を収めました。`;
 
-  const apiKey = PropertiesService.getScriptProperties().getProperty('GEMINI_API_KEY');
-  if (!apiKey) {
-    return Object.assign({}, duel, {
-      sportsHeadline: fallbackHeadline,
-      sportsBody: fallbackBody
-    });
-  }
-
   try {
-    const endpoint = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=' + encodeURIComponent(apiKey);
     const prompt = [
       'あなたはモナコイン新聞「モナタイムズ」のスポーツ面記者です。',
       '次のモナダム対戦結果をもとに、スポーツ新聞の観戦記風に JSON のみで出力してください。',
@@ -2456,20 +2514,11 @@ function mtWriteSportsArticleForDuel(duel) {
       `詳細: ${duel.summary}`
     ].join('\n');
 
-    const res = UrlFetchApp.fetch(endpoint, {
-      method: 'post',
-      contentType: 'application/json',
-      payload: JSON.stringify({
-        contents: [{ parts: [{ text: prompt }] }],
-        generationConfig: { responseMimeType: 'application/json' }
-      }),
-      muteHttpExceptions: true
-    });
-    if (res.getResponseCode() === 200) {
-      const json = JSON.parse(res.getContentText() || '{}');
-      const text = json.candidates && json.candidates[0] && json.candidates[0].content && json.candidates[0].content.parts && json.candidates[0].content.parts[0].text;
+    const text = mtCallGeminiText(prompt, { jsonMode: true, logTag: 'gemini_duel_error' });
+    if (text) {
       const parsed = JSON.parse(text || '{}');
       return Object.assign({}, duel, {
+        usedAI: true,
         sportsHeadline: String(parsed.headline || fallbackHeadline).trim(),
         sportsBody: String(parsed.body || fallbackBody).trim()
       });
@@ -2477,6 +2526,7 @@ function mtWriteSportsArticleForDuel(duel) {
   } catch (_) {}
 
   return Object.assign({}, duel, {
+    usedAI: false,
     sportsHeadline: fallbackHeadline,
     sportsBody: fallbackBody
   });
@@ -2822,52 +2872,20 @@ function mtFetchWalletTransactionsCached(address) {
 }
 
 function mtSummarizeWithGemini(title, url, sourceName) {
-  const apiKey = PropertiesService.getScriptProperties().getProperty('GEMINI_API_KEY');
-  if (!apiKey) return `${sourceName}の新着項目です。`;
-
-  const endpoint = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=' + encodeURIComponent(apiKey);
   const prompt = `モナコイン系ニュース紙「モナタイムズ」向けに、次の項目を日本語で1〜2文（80文字以内）で簡潔に要約してください。\n掲載元: ${sourceName}\n見出し: ${title}\nURL: ${url}`;
-
-  const res = UrlFetchApp.fetch(endpoint, {
-    method: 'post',
-    contentType: 'application/json',
-    payload: JSON.stringify({
-      contents: [{ parts: [{ text: prompt }] }]
-    }),
-    muteHttpExceptions: true
-  });
-
-  if (res.getResponseCode() !== 200) return `${sourceName}の新着項目です。`;
-  const json = JSON.parse(res.getContentText() || '{}');
-  const text = json.candidates && json.candidates[0] && json.candidates[0].content && json.candidates[0].content.parts && json.candidates[0].content.parts[0].text;
+  const text = mtCallGeminiText(prompt, { logTag: 'gemini_item_error' });
   return (text || `${sourceName}の新着項目です。`).trim();
 }
 
 function mtPlanSourceChangeWithAI(instruction, currentSources) {
-  const apiKey = PropertiesService.getScriptProperties().getProperty('GEMINI_API_KEY');
-  if (!apiKey) return mtBuildFallbackPlan(instruction);
-
-  const endpoint = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=' + encodeURIComponent(apiKey);
   const prompt = [
     'あなたはモナタイムズの監視ソース管理アシスタントです。JSONのみを返してください。',
     '形式: {"op":"add|enable|disable","name":"","url":"","type":"site|monacard|monadom","mode":"rss|html","priority":"high|normal","enabled":true}',
     '既存sources: ' + JSON.stringify(currentSources.slice(0, 30)),
     '指示: ' + instruction
   ].join('\n');
-
-  const res = UrlFetchApp.fetch(endpoint, {
-    method: 'post',
-    contentType: 'application/json',
-    payload: JSON.stringify({
-      contents: [{ parts: [{ text: prompt }] }],
-      generationConfig: { responseMimeType: 'application/json' }
-    }),
-    muteHttpExceptions: true
-  });
-
-  if (res.getResponseCode() !== 200) return mtBuildFallbackPlan(instruction);
-  const json = JSON.parse(res.getContentText() || '{}');
-  const text = json.candidates && json.candidates[0] && json.candidates[0].content && json.candidates[0].content.parts && json.candidates[0].content.parts[0].text;
+  const text = mtCallGeminiText(prompt, { jsonMode: true, logTag: 'gemini_plan_error' });
+  if (!text) return mtBuildFallbackPlan(instruction);
   try {
     return JSON.parse(text);
   } catch (_) {
