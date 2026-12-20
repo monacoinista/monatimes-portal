@@ -42,15 +42,14 @@
       text-align: center;
       border-top: 4px solid var(--rule);
       border-bottom: 4px double var(--rule);
-      padding: 8px 8px 10px;
+      padding: 8px 0 10px;
       margin-bottom: 12px;
     }
     .masthead-top {
-      display: flex;
-      justify-content: space-between;
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
       align-items: center;
-      flex-wrap: wrap;
-      gap: 6px;
+      gap: 8px;
       font-size: 0.68rem;
       letter-spacing: 0.18em;
       color: var(--muted);
@@ -60,12 +59,25 @@
       padding-bottom: 4px;
       margin-bottom: 6px;
     }
+    .masthead-top > span:first-child { text-align: left; }
+    .masthead-top > span:nth-child(2) { text-align: center; padding-left: 0.18em; }
+    .masthead-top > span:last-child { text-align: right; }
+    @media (max-width: 640px) {
+      .masthead-top {
+        display: flex;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 4px 8px;
+      }
+      .masthead-top > span:nth-child(2) { padding-left: 0; }
+    }
     .masthead h1 {
       margin: 2px 0 4px;
       font-family: "UnifrakturMaguntia", "Playfair Display", Georgia, "Times New Roman", serif;
       font-weight: 400;
       font-size: clamp(2rem, 5.5vw, 3.1rem);
       letter-spacing: 0.03em;
+      padding-left: 0.03em;
       line-height: 1.05;
     }
     .masthead h1 a {
@@ -75,6 +87,7 @@
     .masthead-sub {
       font-size: 0.74rem;
       letter-spacing: 0.16em;
+      padding-left: 0.16em;
       color: var(--muted);
       font-family: system-ui, -apple-system, sans-serif;
     }
@@ -221,14 +234,27 @@
       <section class="block">
         <h2>2. 大切にしているコンセプト</h2>
         <ul>
-          <li><strong>「新聞を開く楽しさ」を残す：</strong>最新ニュースだけでなく、モナダムの対戦をスポーツ面のように紹介したり、日替わりの「モナコイン天気予報」「天声モナ語」「今日の流石兄弟 4 コマ」を添えたりすることで、静かな日でもちょっと寄りたくなる紙面を目指しています。</li>
+          <li><strong>「新聞を開く楽しさ」を残す：</strong>最新ニュースだけでなく、モナダムの対戦をスポーツ面のように紹介したり、日替わりの「モナコイン天気予報」「天声モナ語」「今日の流石兄弟」「もなめし新聞【架空世界】」を添えたりすることで、静かな日でもちょっと寄りたくなる紙面を目指しています。</li>
           <li><strong>無理なく続けられる自動運用：</strong>人力のまとめサイトは更新が止まりやすいため、自動巡回と AI による補助要約を組み合わせ、長く動き続けられる仕組みを重視しています。</li>
-          <li><strong>プライバシーと透明性：</strong>公開紙面には個人のウォレットアドレスを掲載しません。ウォレット連携機能で入力したアドレスも閲覧者の端末内にのみ保存し、運営側シートには記録しません。また、巡回対象や除外ルールは GitHub 上で公開しています。</li>
+          <li><strong>プライバシーと透明性：</strong>公開紙面には個人のウォレットアドレスを掲載しません。ウォレット連携機能で入力したアドレスも閲覧者の端末内にのみ保存し、勢い集計も復元できない匿名ハッシュのみを扱います。また、巡回対象や除外ルールは GitHub 上で公開しています。</li>
         </ul>
       </section>
 
       <section class="block">
-        <h2>3. 非公式・免責について</h2>
+        <h2>3. ウォレット連携（ログイン）の特典</h2>
+        <p>
+          紙面の閲覧はログイン不要ですが、ヘッダーの「⚙ ウォレット連携」から Mpurse または Monakeys で接続すると、以下の機能・特典が解放されます。
+        </p>
+        <ul>
+          <li><strong>過去ログ倉庫の解放：</strong>過去の朝刊（天声モナ語・今日の流石兄弟・天気予報）をさかのぼって読めます。</li>
+          <li><strong>勢いヒートマップ＆読者スタンプ：</strong>紙面の盛り上がり（勢い）と、自分の訪問スタンプ・読者ランク（新参→固定ハンドル級）を楽しめます。</li>
+          <li><strong>連載小説『もなめし年代記』最新話：</strong>もなめし架空企業シリーズの世界観を描く書き下ろしショート小説の最新話を全編お読みいただけます（過去回は順次もなとーくへアーカイブ）。</li>
+          <li><strong>マイ履歴照会：</strong>ご自身の MONA 送受信や新規受取モナカード履歴を一覧で確認できます。</li>
+        </ul>
+      </section>
+
+      <section class="block">
+        <h2>4. 非公式・免責について</h2>
         <p>
           モナタイムズは有志による非公式の情報紙であり、モナコイン公式プロジェクトや各掲載サービスの公式見解を代表するものではありません。記事の要約・AI 生成コラム・オンチェーン概況には誤りや遅延が含まれる場合がありますので、正確な情報や取引判断は必ず各リンク先の一次情報をご確認ください。
         </p>

@@ -138,15 +138,14 @@
       text-align: center;
       border-top: 4px solid var(--rule);
       border-bottom: 4px double var(--rule);
-      padding: 6px 8px 8px;
+      padding: 6px 0 8px;
       margin-bottom: 8px;
     }
     .masthead-top {
-      display: flex;
-      justify-content: space-between;
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
       align-items: center;
-      flex-wrap: wrap;
-      gap: 6px;
+      gap: 8px;
       font-size: 0.68rem;
       letter-spacing: 0.18em;
       color: var(--muted);
@@ -156,12 +155,25 @@
       padding-bottom: 4px;
       margin-bottom: 4px;
     }
+    .masthead-top > span:first-child { text-align: left; }
+    .masthead-top > span:nth-child(2) { text-align: center; padding-left: 0.18em; }
+    .masthead-top > span:last-child { text-align: right; }
+    @media (max-width: 640px) {
+      .masthead-top {
+        display: flex;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 4px 8px;
+      }
+      .masthead-top > span:nth-child(2) { padding-left: 0; }
+    }
     .masthead h1 {
       margin: 2px 0 4px;
       font-family: "UnifrakturMaguntia", "Playfair Display", Georgia, "Times New Roman", serif;
       font-weight: 400;
       font-size: clamp(2rem, 5.5vw, 3.3rem);
       letter-spacing: 0.03em;
+      padding-left: 0.03em;
       line-height: 1.05;
       color: var(--ink);
     }
@@ -177,20 +189,53 @@
     .masthead-sub {
       font-size: 0.72rem;
       letter-spacing: 0.16em;
+      padding-left: 0.16em;
       color: var(--muted);
       font-family: system-ui, -apple-system, sans-serif;
     }
     .meta-bar {
       display: flex;
       justify-content: space-between;
+      align-items: center;
       flex-wrap: wrap;
-      gap: 8px;
+      gap: 6px 8px;
       font-size: 0.75rem;
       color: var(--muted);
       border-bottom: 1px solid var(--rule);
       padding-bottom: 5px;
       margin-bottom: 8px;
       font-family: system-ui, -apple-system, sans-serif;
+    }
+    .meta-bar-right {
+      display: inline-flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px 10px;
+    }
+    .header-wallet-btn {
+      border: 1px solid var(--rule);
+      background: #fbf9f5;
+      color: var(--ink);
+      font-family: system-ui, -apple-system, sans-serif;
+      font-size: 0.72rem;
+      font-weight: 700;
+      padding: 2px 8px;
+      cursor: pointer;
+      line-height: 1.45;
+    }
+    .header-wallet-btn:hover,
+    .header-wallet-btn.is-active {
+      background: var(--ink);
+      color: #fbf8f1;
+    }
+    .header-wallet-btn.is-connected {
+      border-color: #2f5d3a;
+      color: #1f4b2c;
+      background: #eef6ef;
+    }
+    .header-wallet-btn.is-connected.is-active {
+      background: #2f5d3a;
+      color: #fff;
     }
     .tabs {
       display: flex;
@@ -201,6 +246,16 @@
       padding-bottom: 8px;
       margin-bottom: 0;
       font-family: system-ui, -apple-system, sans-serif;
+    }
+    @media (max-width: 640px) {
+      .tabs {
+        gap: 10px;
+      }
+      .tab {
+        font-size: 0.8rem;
+        padding: 4px 1px;
+        letter-spacing: 0.02em;
+      }
     }
     .tab {
       background: none;
@@ -224,6 +279,43 @@
       margin-bottom: 20px;
       background: #fbf9f5;
       font-family: system-ui, -apple-system, sans-serif;
+    }
+    .wallet-panel-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      border-bottom: 1px solid var(--rule-light);
+      padding-bottom: 8px;
+      margin-bottom: 10px;
+    }
+    .wallet-panel-title {
+      font-size: 0.92rem;
+      font-weight: 700;
+      color: var(--ink);
+    }
+    .wallet-perks-box {
+      border: 1px solid #d7cbb8;
+      border-left: 3px solid var(--accent);
+      background: #fffdf8;
+      padding: 10px 12px;
+      margin-bottom: 12px;
+      font-size: 0.78rem;
+      line-height: 1.6;
+      color: #2f2a24;
+    }
+    .wallet-perks-title {
+      font-weight: 700;
+      color: var(--accent);
+      margin-bottom: 4px;
+      font-size: 0.8rem;
+    }
+    .wallet-perks-box ul {
+      margin: 0;
+      padding-left: 1.25em;
+    }
+    .wallet-perks-box li {
+      margin-bottom: 2px;
     }
     .wallet-controls {
       display: flex;
@@ -1708,7 +1800,11 @@
 
       <div class="meta-bar">
         <span id="edition-date">発行日: 読み込み中...</span>
-        <span><span id="edition-count">配信中</span><a href="./about.html" class="footer-link">モナタイムズについて</a></span>
+        <span class="meta-bar-right">
+          <span id="edition-count">配信中</span>
+          <a href="./about.html" class="footer-link" style="margin-left:0;">モナタイムズについて</a>
+          <button type="button" id="header-wallet-btn" class="header-wallet-btn" onclick="openWalletSettings()">⚙ ウォレット連携（特典あり）</button>
+        </span>
       </div>
 
       <div id="weather-strip" class="weather-strip" aria-label="モナコイン天気予報"></div>
@@ -1719,13 +1815,25 @@
         <button class="tab" data-type="monacard">モナカード</button>
         <button class="tab" data-type="monadom">モナダム</button>
         <button class="tab" data-type="onchain">オンチェーン</button>
-        <button class="tab" data-type="wallet">ウォレット連携</button>
       </nav>
     </div>
 
     <div class="content-layout">
       <div class="main-column">
         <section id="wallet-panel" class="wallet-panel">
+          <div class="wallet-panel-head">
+            <span class="wallet-panel-title">⚙ ウォレット連携・マイ設定</span>
+            <button type="button" class="footer-link" onclick="switchToTab('all')">← 紙面へ戻る</button>
+          </div>
+          <div class="wallet-perks-box">
+            <div class="wallet-perks-title">★ ウォレット連携（ログイン）の特典</div>
+            <ul>
+              <li><strong>過去ログ倉庫の解放：</strong>過去の朝刊（天声モナ語・流石兄弟・天気予報）をさかのぼって閲覧できます</li>
+              <li><strong>勢いヒートマップ＆読者スタンプ：</strong>自分の訪問記録と読者ランク（新参→固定ハンドル級）を可視化できます</li>
+              <li><strong>連載小説『もなめし年代記』最新話：</strong>ログイン特典の書き下ろしショート小説を全編お読みいただけます</li>
+              <li><strong>マイ履歴照会：</strong>ご自身の MONA 入出金・新規受取モナカード履歴を一覧で確認できます</li>
+            </ul>
+          </div>
           <div class="wallet-controls">
             <button id="connect-mpurse" class="wallet-btn-primary" type="button">ウォレット連携</button>
             <input id="wallet-address" class="wallet-input" type="text" placeholder="M... / mona1...（Mpurse / Monakeys で自動入力）" autocomplete="off" />
@@ -1804,6 +1912,7 @@
       </section>
       The Mona Times（モナタイムズ）— 自動巡回＋AIひと言解説による非公式モナコイン情報紙
       <a class="footer-link" href="./about.html">モナタイムズについて</a>
+      <button type="button" class="footer-link" onclick="openWalletSettings()">ウォレット連携・特典</button>
       <a class="footer-link" href="https://github.com/monacoinista/monatimes-portal/blob/main/SOURCES.md" target="_blank" rel="noopener noreferrer">巡回ソース一覧（GitHub）</a>
       <a class="footer-link" href="https://github.com/monacoinista/monatimes-portal/blob/main/LORE_MONAMESHI.md" target="_blank" rel="noopener noreferrer">もなめし正史年表（GitHub）</a>
       <a class="footer-link" href="https://x.com/MONACOINISTA" target="_blank" rel="noopener noreferrer">掲載依頼・情報提供（XのDM）</a>
@@ -2023,11 +2132,30 @@
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
 
+    function updateHeaderWalletButton() {
+      const btn = document.getElementById('header-wallet-btn');
+      if (!btn) return;
+      const connected = Boolean(getSavedWalletAddress());
+      btn.classList.toggle('is-connected', connected);
+      btn.classList.toggle('is-active', currentType === 'wallet');
+      btn.textContent = connected ? '● ウォレット連携済' : '⚙ ウォレット連携（特典あり）';
+    }
+
+    function openWalletSettings() {
+      if (currentType === 'wallet') {
+        switchToTab('all');
+        return;
+      }
+      switchToTab('wallet');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
     function switchToTab(type) {
       document.querySelectorAll('.tab').forEach(b => {
         b.classList.toggle('active', b.dataset.type === type);
       });
       currentType = type;
+      updateHeaderWalletButton();
       render();
       updateMobileDailyFab();
     }
@@ -2416,6 +2544,7 @@
     }
 
     function rerenderDailyWidgets() {
+      updateHeaderWalletButton();
       const cur = getActiveDailyEdition();
       if (!cur) return;
       renderWeatherStrip(cur);
@@ -3293,6 +3422,7 @@
       const input = document.getElementById('wallet-address');
       const saved = (localStorage.getItem(WALLET_STORAGE_KEY) || '').trim();
       if (saved) input.value = saved;
+      updateHeaderWalletButton();
 
       document.getElementById('connect-mpurse').addEventListener('click', async () => {
         try {
@@ -3301,6 +3431,7 @@
           input.value = addr;
           localStorage.setItem(WALLET_STORAGE_KEY, addr);
           setWalletStatus(`連携済み: ${addr}`);
+          updateHeaderWalletButton();
           performReaderCheckin(addr);
           fetchWalletHistory(addr);
         } catch (err) {
