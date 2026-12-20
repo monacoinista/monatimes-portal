@@ -2745,7 +2745,8 @@
         const thumbHtml = imgSrc !== '#'
           ? `<a class="monameshi-thumb" href="${escapeAttr(cardHref !== '#' ? cardHref : loreHref)}" target="_blank" rel="noopener noreferrer"><img src="${escapeAttr(imgSrc)}" alt="${escapeAttr(m.cardName || m.company || 'もなめし')}" referrerpolicy="no-referrer" onerror="this.closest('.monameshi-thumb').style.display='none'" /></a>`
           : '';
-        const metaParts = [m.category, m.era].filter(Boolean).join(' ｜ ');
+        const noTag = m.noLabel || (m.no ? ('No.' + String(m.no).padStart(3, '0')) : '');
+        const metaParts = [noTag, m.category, m.era].filter(Boolean).join(' ｜ ');
         const storyHtml = (m.storyFeature && m.storyFeature.url && safeUrl(m.storyFeature.url) !== '#')
           ? `<div class="monameshi-story-box">📖 もなとーく連載：<a href="${escapeAttr(safeUrl(m.storyFeature.url))}" target="_blank" rel="noopener noreferrer">${escapeHtml(m.storyFeature.title || 'もなめし年代記を読む')} →</a></div>`
           : '';

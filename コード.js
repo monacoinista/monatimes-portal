@@ -330,7 +330,7 @@ function runCrawlAndSummarize() {
   }
 }
 
-const MT_SNAPSHOT_VERSION = 16;
+const MT_SNAPSHOT_VERSION = 17;
 
 function mtResolveGeminiCandidates(apiKey) {
   const cache = CacheService.getScriptCache();
@@ -1279,32 +1279,89 @@ function mtFindMonameshiMonatalkFeature(monatalkArticles) {
   return null;
 }
 
+function mtShuffleIndicesForCycle(n, cycle) {
+  const arr = [];
+  for (let i = 0; i < n; i++) arr.push(i);
+  if (n <= 1) return arr;
+  // サイクル番号ごとに異なるシード（Mulberry32）で決定論的 Fisher-Yates シャッフル
+  let seed = ((cycle + 1) * 2654435761) >>> 0;
+  seed = (seed ^ 0x9e3779b9) >>> 0;
+  const nextRand = () => {
+    seed = (seed + 0x6d2b79f5) >>> 0;
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+  for (let i = n - 1; i > 0; i--) {
+    const j = Math.floor(nextRand() * (i + 1));
+    const tmp = arr[i];
+    arr[i] = arr[j];
+    arr[j] = tmp;
+  }
+  return arr;
+}
+
+function mtComputeCycleIndex(n, dayOffset) {
+  const cycle = Math.floor(dayOffset / n);
+  const pos = ((dayOffset % n) + n) % n;
+  const shuffled = mtShuffleIndicesForCycle(n, cycle);
+  // 周回境界で直前周のラストと同じ記事が連続しないようガード
+  if (n >= 2 && cycle > 0) {
+    const prevShuffled = mtShuffleIndicesForCycle(n, cycle - 1);
+    const prevLast = prevShuffled[n - 1];
+    if (shuffled[0] === prevLast) {
+      const tmp = shuffled[0];
+      shuffled[0] = shuffled[1];
+      shuffled[1] = tmp;
+    }
+  }
+  return shuffled[pos];
+}
+
+function mtFormatMonameshiNo(no) {
+  const n = Number(no) || 0;
+  if (n <= 0) return '';
+  return 'No.' + String(n).padStart(3, '0');
+}
+
 function mtPickMonameshiCornerForDate(jstDate, ctx) {
   // 記念日がある日はモナコイン史を優先し、それ以外の日に「もなめし新聞【架空世界】」を表示
   if (mtPickMonacoinHistoryForDate(jstDate)) return null;
   const customRows = mtReadMonameshiLoreSheet();
-  const byId = {};
-  const pool = [];
+  const customById = {};
+  const extraCustom = [];
   for (const item of customRows) {
-    byId[item.id] = true;
-    pool.push(item);
+    customById[item.id] = item;
   }
-  for (const item of MT_MONAMESHI_DEFAULT_LORE) {
-    if (byId[item.id]) continue;
-    pool.push(item);
+
+  // デフォルト記事の番号（No.001〜）を安定維持しつつ、同IDはシート行で上書き・新規シート行は末尾に採番
+  const pool = [];
+  const usedIds = {};
+  for (let i = 0; i < MT_MONAMESHI_DEFAULT_LORE.length; i++) {
+    const def = MT_MONAMESHI_DEFAULT_LORE[i];
+    const override = customById[def.id];
+    usedIds[def.id] = true;
+    pool.push(Object.assign({}, override || def, { no: i + 1 }));
+  }
+  for (const item of customRows) {
+    if (usedIds[item.id]) continue;
+    extraCustom.push(item);
+  }
+  for (let j = 0; j < extraCustom.length; j++) {
+    pool.push(Object.assign({}, extraCustom[j], { no: MT_MONAMESHI_DEFAULT_LORE.length + j + 1 }));
   }
   if (!pool.length) return null;
 
   const md = String(jstDate || '').slice(5, 10);
   let picked = pool.find(x => x.date && (x.date === jstDate || x.date === md)) || null;
   if (!picked) {
-    // 日付ごとに決定的ローテーション（同じ日は固定、毎日別の1本へ）
-    let hash = 0;
-    const key = String(jstDate || '2026-01-01');
-    for (let i = 0; i < key.length; i++) {
-      hash = ((hash * 31) + key.charCodeAt(i)) % 1000003;
-    }
-    picked = pool[Math.abs(hash) % pool.length];
+    // 基準日（2026-12-20）からの経過日数を使い、ランダム順かつ被りなし一巡（次周は別のランダム順）
+    const parts = String(jstDate || '2026-12-20').split('-').map(Number);
+    const utcDay = Math.floor(Date.UTC(parts[0] || 2026, (parts[1] || 1) - 1, parts[2] || 1) / 86400000);
+    const baseUtcDay = Math.floor(Date.UTC(2026, 11, 20) / 86400000);
+    const dayOffset = utcDay - baseUtcDay;
+    const idx = mtComputeCycleIndex(pool.length, dayOffset);
+    picked = pool[idx];
   }
 
   const meta = (picked.asset && MT_MONAMESHI_CARD_META[picked.asset]) || {};
@@ -1312,6 +1369,8 @@ function mtPickMonameshiCornerForDate(jstDate, ctx) {
   const storyBundle = mtBuildMonameshiStoryBundle(ctx && ctx.monatalk);
   return {
     id: picked.id || '',
+    no: picked.no || 0,
+    noLabel: mtFormatMonameshiNo(picked.no),
     category: picked.category || '経済',
     era: picked.era || '戦後約30年',
     company: picked.company || '',
