@@ -27,10 +27,80 @@
       font-family: "Hiragino Mincho ProN", "Yu Mincho", "Noto Serif JP", Georgia, serif;
       line-height: 1.65;
     }
+    .layout-shell {
+      width: 100%;
+    }
+    .side-rail {
+      display: none;
+    }
     .page {
       max-width: 960px;
       margin: 0 auto;
       padding: 20px 16px 48px;
+    }
+    @media (min-width: 1280px) {
+      .layout-shell {
+        display: grid;
+        grid-template-columns: 270px minmax(0, 920px) 270px;
+        justify-content: center;
+        gap: 18px;
+        padding: 0 14px;
+        align-items: start;
+      }
+      .page {
+        width: 100%;
+        max-width: 920px;
+        margin: 0;
+        padding: 20px 8px 48px;
+      }
+      .side-rail {
+        display: block;
+        position: sticky;
+        top: 14px;
+        max-height: calc(100vh - 28px);
+        overflow-y: auto;
+        padding: 16px 0;
+        scrollbar-width: thin;
+      }
+      .side-rail .sasuga-section {
+        padding: 10px 10px;
+      }
+      .side-rail .sasuga-title {
+        font-size: 0.9rem;
+      }
+      .side-rail .sasuga-grid {
+        grid-template-columns: 1fr;
+        gap: 8px;
+      }
+      .side-rail .sasuga-panel {
+        padding: 7px 7px 5px;
+      }
+      .side-rail .sasuga-bubble {
+        font-size: 0.72rem;
+        padding: 4px 6px;
+        line-height: 1.38;
+      }
+      .side-rail .sasuga-aa {
+        font-size: 0.68rem;
+      }
+      .side-rail .tensei-section {
+        padding: 12px 14px;
+      }
+      .side-rail .tensei-body {
+        font-size: 0.86rem;
+        line-height: 1.78;
+      }
+      .side-rail .backnumber-bar {
+        justify-content: flex-start;
+      }
+      .side-rail .backnumber-select {
+        width: 100%;
+        max-width: 100%;
+      }
+      .daily-corners-mobile-only,
+      .mobile-daily-jump {
+        display: none !important;
+      }
     }
     .masthead {
       text-align: center;
@@ -855,7 +925,10 @@
   </style>
 </head>
 <body>
-  <div class="page">
+  <div class="layout-shell">
+    <aside id="side-left" class="side-rail side-left" aria-label="今日の流石兄弟（固定サイド）"></aside>
+
+    <div class="page">
     <header class="masthead">
       <div class="masthead-top">
         <span>EST. 2026</span>
@@ -967,6 +1040,9 @@
       The Mona Times（モナタイムズ）— 自動巡回＋AIひと言解説による非公式モナコイン情報紙
       <a class="footer-link" href="https://x.com/MONACOINISTA" target="_blank" rel="noopener noreferrer">掲載依頼・情報提供（XのDM）</a>
     </footer>
+    </div>
+
+    <aside id="side-right" class="side-rail side-right" aria-label="天声モナ語（固定サイド）"></aside>
   </div>
 
   <script>
@@ -1229,15 +1305,30 @@
       const pair = SASUGA_FACES[mood] || SASUGA_FACES.happy;
       const face = side === 'a' ? pair.a : pair.b;
       if (side === 'a') {
-        return ` ∧＿∧\n${face}\n / ⌒i\n|   |\n（u ⊃`;
+        return ` ∧＿∧\n${face}\n / ⌒i\n|   |\n(u ⊃`;
       }
-      return `  ∧＿∧\n${face}\n／    ＼\n|  FMV |\n￣￣￣￣`;
+      return ` ∧＿∧\n${face}\n／  ＼\n|FMV |\n￣￣￣`;
+    }
+
+    function renderSideRails(daily) {
+      const leftEl = document.getElementById('side-left');
+      const rightEl = document.getElementById('side-right');
+      if (!leftEl || !rightEl) return;
+      if (!daily) {
+        leftEl.innerHTML = '';
+        rightEl.innerHTML = '';
+        return;
+      }
+      const parts = buildDailyCornerParts(daily, 'side');
+      leftEl.innerHTML = parts.sasugaHtml || '';
+      rightEl.innerHTML = (parts.headerBar || '') + (parts.tenseiHtml || '');
     }
 
     async function selectBacknumberDate(dateStr) {
       selectedDailyDate = dateStr || '';
       if (!selectedDailyDate || (dailyEdition && dailyEdition.date === selectedDailyDate)) {
         renderWeatherStrip(dailyEdition);
+        renderSideRails(dailyEdition);
         render();
         return;
       }
@@ -1255,6 +1346,7 @@
       const found = (backnumberCache || []).find(item => item.date === selectedDailyDate);
       if (found) {
         renderWeatherStrip(found);
+        renderSideRails(found);
         const container = document.getElementById('content');
         const oldDaily = container.querySelector('.daily-corners');
         if (oldDaily) {
@@ -1286,26 +1378,27 @@
       el.style.display = 'flex';
       el.innerHTML = `
         <span class="weather-strip-main">モナコイン天気予報（${escapeHtml(daily.date || '')}）：${escapeHtml(w.icon || '☀️')} ${escapeHtml(w.label || '')}</span>
-        <span class="weather-strip-comment">${escapeHtml(w.comment || '')}<button type="button" class="footer-link" onclick="jumpToDailyCorners()">↓ 4コマ・天声モナ語</button></span>
+        <span class="weather-strip-comment">${escapeHtml(w.comment || '')}<button type="button" class="footer-link mobile-daily-jump" onclick="jumpToDailyCorners()">↓ 4コマ・天声モナ語</button></span>
       `;
     }
 
-    function buildDailyCornersHtml(daily) {
-      if (!daily) return '';
+    function buildDailyCornerParts(daily, idPrefix = 'main') {
+      if (!daily) return { headerBar: '', sasugaHtml: '', tenseiHtml: '' };
       let headerBar = '';
       let sasugaHtml = '';
       let tenseiHtml = '';
 
       if (Array.isArray(backnumberDates) && backnumberDates.length > 0) {
         const curDate = daily.date || '';
+        const selectId = `backnumber-select-${idPrefix}`;
         const optionsHtml = backnumberDates.map(bn => {
           const label = `${bn.date}${bn.weather ? ' ' + bn.weather : ''}${bn.sasugaTitle ? ' ' + bn.sasugaTitle : ''}`;
           return `<option value="${escapeAttr(bn.date)}"${bn.date === curDate ? ' selected' : ''}>${escapeHtml(label)}</option>`;
         }).join('');
         headerBar = `
           <div class="backnumber-bar">
-            <label for="backnumber-select">朝刊バックナンバー:</label>
-            <select id="backnumber-select" class="backnumber-select" onchange="selectBacknumberDate(this.value)">
+            <label for="${selectId}">バックナンバー:</label>
+            <select id="${selectId}" class="backnumber-select" onchange="selectBacknumberDate(this.value)">
               ${optionsHtml}
             </select>
           </div>
@@ -1339,7 +1432,7 @@
         sasugaHtml = `
           <section class="sasuga-section" aria-label="今日の流石兄弟">
             <div class="sasuga-header">
-              <span class="sasuga-title">◆ 今日の流石兄弟（日替わり4コマ）</span>
+              <span class="sasuga-title">◆ 今日の流石兄弟</span>
               <span class="sasuga-subtitle">${escapeHtml(daily.sasuga.title || '')}</span>
             </div>
             <div class="sasuga-grid">${panelsHtml}</div>
@@ -1352,20 +1445,25 @@
           <section class="tensei-section" aria-label="天声モナ語">
             <div class="tensei-header">
               <span class="tensei-badge">${escapeHtml(daily.column.title || '天声モナ語')}</span>
-              <span class="tensei-date">${escapeHtml(daily.date || '')} 朝刊コラム</span>
+              <span class="tensei-date">${escapeHtml(daily.date || '')} 朝刊</span>
             </div>
             <p class="tensei-body">${escapeHtml(daily.column.body)}</p>
           </section>
         `;
       }
 
-      if (!sasugaHtml && !tenseiHtml) return '';
+      return { headerBar, sasugaHtml, tenseiHtml };
+    }
+
+    function buildDailyCornersHtml(daily) {
+      const parts = buildDailyCornerParts(daily, 'main');
+      if (!parts.sasugaHtml && !parts.tenseiHtml) return '';
       return `
-        <div id="daily-corners" class="daily-corners">
-          ${headerBar}
+        <div id="daily-corners" class="daily-corners daily-corners-mobile-only">
+          ${parts.headerBar}
           <div class="daily-corners-grid">
-            ${sasugaHtml}
-            ${tenseiHtml}
+            ${parts.sasugaHtml}
+            ${parts.tenseiHtml}
           </div>
         </div>
       `;
@@ -1893,6 +1991,7 @@
       const container = document.getElementById('content');
       const walletPanel = document.getElementById('wallet-panel');
       if (walletPanel) walletPanel.style.display = 'none';
+      renderSideRails(null);
       const msg = customMsg || MAINTENANCE_MESSAGE;
       const monaAa = [
         '　　 ∧＿∧',
@@ -1933,6 +2032,7 @@
         });
       }
       renderWeatherStrip(dailyEdition);
+      renderSideRails(dailyEdition);
       document.getElementById('edition-date').textContent = `最終更新: ${formatDate(data.updatedAt)}`;
       document.getElementById('edition-count').textContent = `掲載件数: ${allItems.length}件`;
       if (currentType !== 'wallet') render();
