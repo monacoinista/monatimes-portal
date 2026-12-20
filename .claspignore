@@ -11,5 +11,6 @@ gas/**
 node_modules/**
 README.md
 SOURCES.md
+LORE_MONAMESHI.md
 HANDOFF.md
 AGENTS.md

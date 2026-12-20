@@ -4,7 +4,9 @@ const MT_SHEETS = {
   logs: 'logs',
   snapshot: 'snapshot',
   backnumbers: 'backnumbers',
-  reader_stats: 'reader_stats'
+  reader_stats: 'reader_stats',
+  monameshi_lore: 'monameshi_lore',
+  monameshi_stories: 'monameshi_stories'
 };
 
 const MT_PRIORITY_KEYWORDS = ['モナ茶屋', 'もなとーく', 'モナトーク', 'monachaya', 'monatalk'];
@@ -89,6 +91,31 @@ function doGet(e) {
     return mtJsonResponse({
       ok: true,
       items: mtReadBacknumbers(30),
+      heatmap: mtBuildReaderHeatmap(84, anonId)
+    });
+  }
+
+  // 2f. もなめし年代記・最新話（ログイン特典：ウォレット連携必須）
+  if (action === 'monameshi_story') {
+    const address = String(params.address || '').trim();
+    const frontSnap = mtReadSnapshotFromSheet('front_extras') || {};
+    const monatalkList = Array.isArray(frontSnap.featuredMonatalk) ? frontSnap.featuredMonatalk : [];
+    const bundle = mtBuildMonameshiStoryBundle(monatalkList);
+    if (!address || !mtIsValidMonacoinAddress(address)) {
+      return mtJsonResponse({
+        ok: false,
+        loginRequired: true,
+        error: 'もなめし年代記（最新話）の閲覧にはウォレット連携（Mpurse / Monakeys）が必要です。',
+        teaser: bundle.teaser,
+        archiveList: bundle.archiveList
+      });
+    }
+    const anonId = mtRecordReaderVisit(address);
+    return mtJsonResponse({
+      ok: true,
+      loginRequired: false,
+      latest: bundle.latest,
+      archiveList: bundle.archiveList,
       heatmap: mtBuildReaderHeatmap(84, anonId)
     });
   }
@@ -303,7 +330,7 @@ function runCrawlAndSummarize() {
   }
 }
 
-const MT_SNAPSHOT_VERSION = 13;
+const MT_SNAPSHOT_VERSION = 14;
 
 function mtResolveGeminiCandidates(apiKey) {
   const cache = CacheService.getScriptCache();
@@ -527,6 +554,519 @@ function mtPickMonacoinHistoryForDate(jstDate) {
   return MT_MONACOIN_HISTORY.find(h => h.md === md) || null;
 }
 
+const MT_MONAMESHI_LORE_URL = 'https://github.com/monacoinista/monatimes-portal/blob/main/LORE_MONAMESHI.md';
+
+const MT_MONAMESHI_CARD_META = {
+  'MONAMESHI.COFFEE': {
+    cardName: 'もなめし（コーヒー）',
+    image: 'https://i.imgur.com/svwQ63i.png',
+    cardUrl: 'https://card.mona.jp/explorer/card_detail?asset=MONAMESHI.COFFEE'
+  },
+  'MONAMESHI.ZARUSOBA': {
+    cardName: 'もなめし（ざるそば）',
+    image: 'https://i.imgur.com/zaeHrZy.jpg',
+    cardUrl: 'https://card.mona.jp/explorer/card_detail?asset=MONAMESHI.ZARUSOBA'
+  },
+  'MONAMESHI.BEER': {
+    cardName: 'もなめし（ビール）',
+    image: 'https://mcspare.nachatdayo.com/image_server/img/bafkrmigbcwkmac6pnt2tdod3wkl7yerl4bbaaia3oq5ltpacabnoex3lc4',
+    cardUrl: 'https://card.mona.jp/explorer/card_detail?asset=MONAMESHI.BEER'
+  },
+  'MONAMESHI.COOKIE': {
+    cardName: 'もなめし（クッキー）',
+    image: 'https://i.imgur.com/GfoTJZW.png',
+    cardUrl: 'https://card.mona.jp/explorer/card_detail?asset=MONAMESHI.COOKIE'
+  },
+  'MONAMESHI.BURGER': {
+    cardName: 'もなめし（ハンバーガー）',
+    image: 'https://i.imgur.com/SpaQe8O.jpg',
+    cardUrl: 'https://card.mona.jp/explorer/card_detail?asset=MONAMESHI.BURGER'
+  },
+  'MONAMESHI.MONAKA': {
+    cardName: 'もなめし（アイスモナカ）',
+    image: 'https://mcspare.nachatdayo.com/image_server/img/bafybmiejnnqx2c6p2j6y3bq2tx7f5q43iezpkdefpy74vlbjeoqs7ao2h4',
+    cardUrl: 'https://card.mona.jp/explorer/card_detail?asset=MONAMESHI.MONAKA'
+  },
+  'MONAMESHI.UNAGI': {
+    cardName: 'もなめし（うな重）',
+    image: 'https://i.imgur.com/5ilfvpj.jpg',
+    cardUrl: 'https://card.mona.jp/explorer/card_detail?asset=MONAMESHI.UNAGI'
+  },
+  'MONAMESHI.PIE': {
+    cardName: 'もなめし（パイ）',
+    image: 'https://i.imgur.com/3wR69ft.jpg',
+    cardUrl: 'https://card.mona.jp/explorer/card_detail?asset=MONAMESHI.PIE'
+  },
+  'MONAMESHI.NAZONIKU': {
+    cardName: 'もなめし（謎肉）',
+    image: 'https://i.imgur.com/IAYclnR.jpg',
+    cardUrl: 'https://card.mona.jp/explorer/card_detail?asset=MONAMESHI.NAZONIKU'
+  },
+  'MONAMESHI.TUNACAN': {
+    cardName: 'もなめし（ツナ缶）',
+    image: 'https://i.imgur.com/I11WUUr.png',
+    cardUrl: 'https://card.mona.jp/explorer/card_detail?asset=MONAMESHI.TUNACAN'
+  }
+};
+
+const MT_MONAMESHI_DEFAULT_LORE = [
+  {
+    id: 'mn-01',
+    category: '街角',
+    era: '戦後約30年・常夏群島',
+    company: 'Mona Beer Brewing',
+    asset: 'MONAMESHI.BEER',
+    title: '工場帰りの列が絶えぬ「Mona Beer」併設ビアホール',
+    body: '「By モナー、For モナー、To モナー」の看板を掲げる新興クラフトビール工房が連日満員だ。自由モナーも強制労働モナーも肩を並べてジョッキを傾ける光景に、常連の一人は「染みこんできやがる…体に…」と呟いた。労働法の整備より先に、まず冷えた一杯がこの街を回している。'
+  },
+  {
+    id: 'mn-02',
+    category: '経済',
+    era: '戦後約30年・常夏群島',
+    company: 'モナコイニック・コーヒーカンパニー',
+    asset: 'MONAMESHI.COFFEE',
+    title: '新環境基準法が可決、中小焙煎所3社がモナコイニック傘下へ',
+    body: '群島議会は昨日、焙煎工場の排煙規制を強化する新環境条例を可決した。高額な浄化設備を導入できない地元中小3社は事業継続を断念し、モナコイニック・コーヒーカンパニーが吸収合併を発表。「常夏の自然を守るため」との声明に対し、旧サトウキビ農園時代からの政界人脈を指摘する声もある。'
+  },
+  {
+    id: 'mn-03',
+    category: '社会',
+    era: '戦後約30年・常夏群島',
+    company: 'モナコイニック・ヌードルファクトリー',
+    asset: 'MONAMESHI.ZARUSOBA',
+    title: '第42期「蕎麦マエストロ」認定式、終身職人寮に新鋭3名が入寮',
+    body: '群島の麺市場99%を握るモナコイニック・ヌードルファクトリーで、20年の厳格な修行を終えた3名が新たに麺打ちを許された。入寮後は離職も転居も禁じられるが、工場街の煤煙の下で働く日系強制労働モナーからは「あのコシだけは代替が利かない」と変わらぬ支持が寄せられている。'
+  },
+  {
+    id: 'mn-04',
+    category: '暮らし',
+    era: '戦後約30年・市民社会',
+    company: '八頭身製粉',
+    asset: 'MONAMESHI.COOKIE',
+    title: '戦後のおやつの王様——八頭身製粉のバタークッキー、変わらぬレシピ',
+    body: '長期大戦中の深刻なバター・小麦粉不足を二度と繰り返すまいと創業者が焼き上げたバタークッキーが、戦後30年を迎えても不動の定番となっている。「1枚で10km走れる」と噂されたこともあるが、同社広報は「さすがに誇張です。ただ100年先まで愛される味を目指しています」と笑う。'
+  },
+  {
+    id: 'mn-05',
+    category: '文化',
+    era: '戦後約30年・常夏群島',
+    company: "Mona's Burger",
+    asset: 'MONAMESHI.BURGER',
+    title: 'テリヤキバーガー誕生の記憶——日系強制労働モナーたちの誇り',
+    body: '先の大戦中、強制収容所から志願兵として戦場へ向かい、友軍救出任務で忠誠を示した日系強制労働モナーたちが戦後に開いた「Mona\'s Burger」。母国のバーガーと祖国の味を調和させたテリヤキバーガーは、今も団結と忍耐のソウルフードとして愛され続けている。'
+  },
+  {
+    id: 'mn-06',
+    category: '歴史',
+    era: '常夏群島・亡国から約150年',
+    company: 'ロイヤル食品',
+    asset: 'MONAMESHI.MONAKA',
+    title: 'モナカウア王の名を知る者は少なくなれど——常夏のアイスモナカ',
+    body: 'かつて大海の休息地として栄えた群島国家を統治したモナカウア王。外来疫病と異民族の侵略で王国は滅び、移民の子孫にとって王は歴史に埋もれた名となった。だが少数民族が伝統を守るため興したロイヤル食品のアイスモナカの中で、王の名は今も常夏の国に生き続けている。'
+  },
+  {
+    id: 'mn-07',
+    category: '企業',
+    era: '戦後約30年・国際',
+    company: 'にすた商會',
+    asset: 'MONAMESHI.UNAGI',
+    title: '絶版モナカードから手榴弾まで即日配送——老舗・にすた商會の矜持',
+    body: 'モナコイン決済を貫く老舗商社「にすた商會」は、戦前から変わらぬ「どんな地域へも即日お届け」を掲げる。配送成功率99.99%超を誇る同社だが、先の大戦の塹壕戦における「特上うな重 M.I.A 事件」だけは、今も社史の1ページ目に刻まれているという。'
+  },
+  {
+    id: 'mn-08',
+    category: '海外・旧欧州',
+    era: 'リンゴ革命から150年',
+    company: 'リンゴ革命記念社',
+    asset: 'MONAMESHI.PIE',
+    title: 'リンゴ革命から150年、真相究明と旧君主家の名誉回復',
+    body: '領主の吸血鬼疑惑と少女失踪の噂から集団ヒステリーが起き、君主制が倒れた「リンゴ革命」から150年。有力な証拠は今なお見つからず、歴史教科書では群衆心理の教訓として扱われるようになった。名誉を回復した旧君主の子孫は、市中で静かにアップルパイ店を営んでいる。'
+  },
+  {
+    id: 'mn-09',
+    category: '極秘メモ',
+    era: '戦後約30年・国際',
+    company: 'モナー事変追悼探究委員会（マルも）',
+    asset: 'MONAMESHI.NAZONIKU',
+    title: '「マルも（もなめし）」、本年度の情報収集予算をまたも非公開',
+    body: '先の大戦の引き金「モナー事変」を検証するはずのモナー事変追悼探究委員会（通称：マルも／もなめし）が、関係有無の判定を理由に全方位の情報収集を続けている。議会も軍部も頭が上がらぬ同委員会だが、なぜか投げ銭SNS「モナッピー」のログだけは手厚く保護しているとの噂がある。'
+  },
+  {
+    id: 'mn-10',
+    category: '広告',
+    era: '戦後約30年・常夏群島',
+    company: 'モナコイニック・コーヒーカンパニー',
+    asset: 'MONAMESHI.COFFEE',
+    title: '朝の一杯を、誇り高きクリーンな農園から——モナコイニック特選豆',
+    body: '選ばれし高地で収穫された香り高き高級豆。モナコイニック・コーヒーカンパニーは、時代の要請に応える近代的農園経営をお約束します。（※旧プランテーション時代の労務記録は法定保存期間満了につき閲覧を終了いたしました）'
+  },
+  {
+    id: 'mn-11',
+    category: '産業',
+    era: '戦後約30年・常夏群島',
+    company: 'モナコイニック・ヌードルファクトリー',
+    asset: 'MONAMESHI.ZARUSOBA',
+    title: '小麦輸送網の改修完了、素麺マエストロ新部門も稼働',
+    body: '群島内の小麦と物流を一手に掌握するモナコイニック・グループが港湾サイロを増設。傘下のヌードルファクトリーでは、中華麺・うどん・蕎麦に続き「素麺マエストロ」による夏期生産ラインが24時間体制で稼働に入った。'
+  },
+  {
+    id: 'mn-12',
+    category: '社告',
+    era: '戦後約30年・常夏群島',
+    company: 'Mona Beer Brewing',
+    asset: 'MONAMESHI.BEER',
+    title: '勤労で疲れた心と体に——Mona Beer 今月の醸造便り',
+    body: '工場のサイレンが鳴り終わったら、工房併設のビアホールへ。職人が仕込んだ出来たてのエールを1杯からご提供します。（※「ビール1本のために強盗だってやりかねない」との人気漫画の台詞はあくまでフィクションです。お支払いはモナコインまたは現金にて）'
+  },
+  {
+    id: 'mn-13',
+    category: '広告',
+    era: '戦後約30年・市民社会',
+    company: '八頭身製粉',
+    asset: 'MONAMESHI.COOKIE',
+    title: 'ポケットに1枚の安心を——八頭身製粉バタークッキー',
+    body: '2歳の頃から食べているという常連様も、不安な夜にそっと口に咥えるという方も。戦後のあの日から変わらぬたっぷりのバターと小麦粉で焼き上げた懐かしの味を、今日も全国の食卓とポケットにお届けします。'
+  },
+  {
+    id: 'mn-14',
+    category: '小話',
+    era: '戦後約30年・常夏群島',
+    company: "Mona's Burger",
+    asset: 'MONAMESHI.BURGER',
+    title: "Mona's Burger の看板少女、実は創業者の娘（日系三世）",
+    body: '街角の赤い看板でおなじみのロゴの少女は、戦後間もなく店を立ち上げた創業者（日系二世）の娘がモデルだ。激動の時代を越え、いまや群島の誰もが知る笑顔となったが、店舗の片隅には戦時中の収容所と戦友を悼む小さな額縁が静かに飾られている。'
+  },
+  {
+    id: 'mn-15',
+    category: '広告',
+    era: '戦後約30年・常夏群島',
+    company: 'ロイヤル食品',
+    asset: 'MONAMESHI.MONAKA',
+    title: '常夏の午後に、王の愛した涼味を——ロイヤル食品のアイスモナカ',
+    body: '遠い昔、大海を旅する者たちを癒やした伝統の味を現代へ。工場街の暑気払いにも、浜辺の夕涼みにも、変わらぬ香ばしい皮と冷たい甘さをお届けします。'
+  },
+  {
+    id: 'mn-16',
+    category: '回顧録',
+    era: '先の大戦前期・塹壕戦線',
+    company: 'にすた商會',
+    asset: 'MONAMESHI.UNAGI',
+    title: 'コードネーム「ブロックチェーンエクスプローラ」——消えた特上うな重',
+    body: '先の大戦前期、激しい塹壕戦の土用の丑の日に司令官が発注した特上うな重。電報から20分で特殊部隊モナベレー隊へ託されたが、「ホカホカのブロックチェーンエクスプローラが冷めつつあり非常に危険」の無線を最後に M.I.A（作戦行動中行方不明）となった。'
+  },
+  {
+    id: 'mn-17',
+    category: '海外・暮らし',
+    era: 'リンゴ革命150周年',
+    company: 'リンゴ革命記念社',
+    asset: 'MONAMESHI.PIE',
+    title: 'リンゴ革命記念社の記念パイ、今年も行列',
+    body: '革命150周年を機に発売されたリンゴ革命記念社のアップルパイが評判だ。かつて居城を取り囲んだ農民の子孫と、市中で店を構える旧君主の子孫が、いまでは同じ通りの向かい側で甘い焼きリンゴの香りを競い合っている。'
+  },
+  {
+    id: 'mn-18',
+    category: '外伝・コラボ',
+    era: '静岡県・コラボ特別枠',
+    company: 'ながいずみ製缶',
+    asset: 'MONAMESHI.TUNACAN',
+    title: '「ツナ缶とは宇宙である」——静岡県・ながいずみ製缶の哲学',
+    body: 'ツナ缶シェア99%超を誇る静岡の地で2013年に誕生した「ながいずみ製缶」。著書『ツナ缶の本 the Unlimited』(2017) によれば、マグロの種類・形状・液汁・熟成時間の組み合わせで区別されるツナ缶の奥深さは「さながらNFT」だという。（※コラボ特別枠）'
+  }
+];
+
+function mtReadMonameshiLoreSheet() {
+  const custom = [];
+  try {
+    const ss = SpreadsheetApp.getActiveSpreadsheet();
+    if (!ss) return custom;
+    let sheet = ss.getSheetByName(MT_SHEETS.monameshi_lore);
+    if (!sheet) {
+      try {
+        sheet = ss.insertSheet(MT_SHEETS.monameshi_lore);
+        sheet.appendRow(['id', 'category', 'era', 'company', 'asset', 'title', 'body', 'url', 'image', 'date', 'enabled']);
+      } catch (_) {
+        sheet = ss.getSheetByName(MT_SHEETS.monameshi_lore);
+      }
+      return custom;
+    }
+    const values = sheet.getDataRange().getValues();
+    if (!values || values.length < 2) return custom;
+    const headers = values[0].map(h => String(h || '').trim().toLowerCase());
+    const col = name => headers.indexOf(name);
+    const idxId = col('id');
+    const idxCat = col('category');
+    const idxEra = col('era');
+    const idxComp = col('company');
+    const idxAsset = col('asset');
+    const idxTitle = col('title');
+    const idxBody = col('body');
+    const idxUrl = col('url');
+    const idxImg = col('image');
+    const idxDate = col('date');
+    const idxEnabled = col('enabled');
+
+    for (let r = 1; r < values.length; r++) {
+      const row = values[r];
+      const enabledRaw = idxEnabled >= 0 ? String(row[idxEnabled] === undefined ? '' : row[idxEnabled]).trim().toLowerCase() : 'true';
+      if (enabledRaw === 'false' || enabledRaw === '0' || enabledRaw === 'off' || enabledRaw === 'no') continue;
+      const title = idxTitle >= 0 ? String(row[idxTitle] || '').trim() : '';
+      const body = idxBody >= 0 ? String(row[idxBody] || '').trim() : '';
+      if (!title || !body) continue;
+      const asset = idxAsset >= 0 ? String(row[idxAsset] || '').trim().toUpperCase() : '';
+      const rawDate = idxDate >= 0 ? row[idxDate] : '';
+      const dateStr = rawDate instanceof Date && !isNaN(rawDate.getTime())
+        ? Utilities.formatDate(rawDate, 'Asia/Tokyo', 'yyyy-MM-dd')
+        : String(rawDate || '').trim();
+      custom.push({
+        id: (idxId >= 0 ? String(row[idxId] || '').trim() : '') || `sheet-${r}`,
+        category: (idxCat >= 0 ? String(row[idxCat] || '').trim() : '') || '特集',
+        era: idxEra >= 0 ? String(row[idxEra] || '').trim() : '戦後約30年',
+        company: idxComp >= 0 ? String(row[idxComp] || '').trim() : 'もなめし架空企業',
+        asset,
+        title,
+        body,
+        url: idxUrl >= 0 ? String(row[idxUrl] || '').trim() : '',
+        image: idxImg >= 0 ? String(row[idxImg] || '').trim() : '',
+        date: dateStr
+      });
+    }
+  } catch (err) {
+    mtAppendLog('monameshi_sheet_error', String(err.message || err));
+  }
+  return custom;
+}
+
+const MT_MONAMESHI_DEFAULT_STORIES = [
+  {
+    id: 'ep01',
+    ep: '第1話',
+    title: '煤煙と、冷えた一杯',
+    company: 'Mona Beer Brewing',
+    asset: 'MONAMESHI.BEER',
+    excerpt: '午後七時のサイレンが鳴り終わるころ、港の西側から流れてくる灰色の煙が、通りの街灯をぼんやりと曇らせた。',
+    body: [
+      '午後七時のサイレンが鳴り終わるころ、港の西側から流れてくる灰色の煙が、通りの街灯をぼんやりと曇らせた。',
+      'モナコイニックの港湾サイロと化学工場が吐き出す煤煙は、常夏の島だというのに夕暮れの空をいつも鈍い鉛色に染める。先の大戦が終わってから、もう三十年近くになるらしい。街は急速に膨れ上がり、港には鉄骨と煙突が林立したが、俺のような強制労働モナーに、きれいな空気や労働時間の上限を語る権利はまだない。',
+      '「サトウキビ農園の時代よりゃマシだろ」と親方は笑う。確かに鞭で打たれることは減った。だが十二時間の交代勤務を終えたあと、指の節に染み込んだ機械油と煤は、安い石鹸でいくら擦っても落ちやしない。昼休みに工場の食堂で啜ったヌードルファクトリーの麺の味も、夕方になるころには煙の苦味に塗りつぶされていた。',
+      'それでも、工場街の路地裏にその小さな木扉が見えてくると、自然と足が早くなる。煤でくすんだ板看板には、白いペンキでこう書かれていた。',
+      '『Mona Beer Brewing ― By モナー、For モナー、To モナー』',
+      '扉を押し開けると、湿った麦芽の香りと、低く陽気な笑い声が頬を打った。醸造タンクのすぐ隣に設えられた細長いビアホールは、今夜も満員だった。カウンターの端では、パリッとした襟のシャツを着た自由モナーが新聞を広げ、そのすぐ隣で、俺と同じ油まみれの作業着の男がジョッキを傾けている。ここでは誰も身分証を訊かないし、どこの寮の出身かも気にしない。',
+      '空いていた丸椅子に腰を下ろし、親指でカウンターを軽く叩く。',
+      '「……一杯、頼む」',
+      'ポケットの奥で温まっていたわずかなモナコインを差し出すと、やがて霧のように水滴を纏った琥珀色のジョッキが目の前に置かれた。工房の奥で仕込まれたばかりの、新興ブルワリー自慢のクラフトエールだ。',
+      '両手で持ち上げ、一気に喉へ流し込む。冷たい苦味と柑橘のような香りが、一日中肺の奥に溜まっていた煙も、親方の怒鳴り声も、すべて泡と一緒に押し流していく。',
+      '「……染みこんできやがる、体に……」',
+      '思わず口をついた独り言に、隣の席の男がニヤリと笑った。新聞の端を畳みながら、カウンターに置いてあった古い漫画雑誌を指差す。',
+      '「あんたもか。この前の漫画で、『本当にやりかねない、ビール一本のために強盗だって』って台詞があったろう。あれ、大げさじゃねえよな」',
+      '「強盗は勘弁だがな。明日もサイレンで起きなきゃならん」',
+      'そう言って苦笑すると、男は「全くだ」とジョッキを掲げた。男の手首にも、俺と同じ機械油の跡が薄く残っていた。自由モナーか、強制労働モナーかなんて、泡の向こう側ではどうでもよくなる。',
+      '店の外では、相変わらず工場の排気音が低く唸っている。壁の隅に貼られた八頭身製粉の古いポスターが、振動でかすかに震えていた。この島の法律が俺たちの味方になるのを待っていたら、たぶん俺の人生のほうが先に終わる。',
+      'けれど、ジョッキの底に残った最後の一口を飲み干し、少しだけ軽くなった息を吐き出したとき、俺はポケットの中で残りの小銭を確かめた。',
+      '今夜、この一杯があるうちは。明日もまた、灰色の空の下へ歩いていけそうだった。'
+    ].join('\n\n'),
+    nextPreview: '次回予告：第2話「終身寮の二十年目（モナコイニック・ヌードルファクトリー）」',
+    archiveUrl: '',
+    isLatest: true
+  }
+];
+
+function mtReadMonameshiStoriesSheet() {
+  const custom = [];
+  try {
+    const ss = SpreadsheetApp.getActiveSpreadsheet();
+    if (!ss) return custom;
+    let sheet = ss.getSheetByName(MT_SHEETS.monameshi_stories);
+    if (!sheet) {
+      try {
+        sheet = ss.insertSheet(MT_SHEETS.monameshi_stories);
+        sheet.appendRow(['id', 'ep', 'title', 'company', 'asset', 'excerpt', 'body', 'nextPreview', 'archiveUrl', 'isLatest', 'enabled']);
+      } catch (_) {
+        sheet = ss.getSheetByName(MT_SHEETS.monameshi_stories);
+      }
+      return custom;
+    }
+    const values = sheet.getDataRange().getValues();
+    if (!values || values.length < 2) return custom;
+    const headers = values[0].map(h => String(h || '').trim().toLowerCase());
+    const col = name => headers.indexOf(name);
+    const idxId = col('id');
+    const idxEp = col('ep');
+    const idxTitle = col('title');
+    const idxComp = col('company');
+    const idxAsset = col('asset');
+    const idxExcerpt = col('excerpt');
+    const idxBody = col('body');
+    const idxNext = col('nextpreview');
+    const idxArchive = col('archiveurl');
+    const idxLatest = col('islatest');
+    const idxEnabled = col('enabled');
+
+    for (let r = 1; r < values.length; r++) {
+      const row = values[r];
+      const enabledRaw = idxEnabled >= 0 ? String(row[idxEnabled] === undefined ? '' : row[idxEnabled]).trim().toLowerCase() : 'true';
+      if (enabledRaw === 'false' || enabledRaw === '0' || enabledRaw === 'off' || enabledRaw === 'no') continue;
+      const title = idxTitle >= 0 ? String(row[idxTitle] || '').trim() : '';
+      const body = idxBody >= 0 ? String(row[idxBody] || '').trim() : '';
+      const archiveUrl = idxArchive >= 0 ? String(row[idxArchive] || '').trim() : '';
+      if (!title || (!body && !archiveUrl)) continue;
+      const latestRaw = idxLatest >= 0 ? String(row[idxLatest] || '').trim().toLowerCase() : '';
+      custom.push({
+        id: (idxId >= 0 ? String(row[idxId] || '').trim() : '') || `story-${r}`,
+        ep: (idxEp >= 0 ? String(row[idxEp] || '').trim() : '') || `第${r}話`,
+        title,
+        company: idxComp >= 0 ? String(row[idxComp] || '').trim() : '',
+        asset: idxAsset >= 0 ? String(row[idxAsset] || '').trim().toUpperCase() : '',
+        excerpt: (idxExcerpt >= 0 ? String(row[idxExcerpt] || '').trim() : '') || body.replace(/\s+/g, ' ').slice(0, 72),
+        body,
+        nextPreview: idxNext >= 0 ? String(row[idxNext] || '').trim() : '',
+        archiveUrl,
+        isLatest: latestRaw === 'true' || latestRaw === '1' || latestRaw === 'yes'
+      });
+    }
+  } catch (err) {
+    mtAppendLog('monameshi_stories_sheet_error', String(err.message || err));
+  }
+  return custom;
+}
+
+function mtBuildMonameshiStoryBundle(monatalkArticles) {
+  const sheetRows = mtReadMonameshiStoriesSheet();
+  const byId = {};
+  const merged = [];
+  for (const s of sheetRows) {
+    byId[s.id] = true;
+    merged.push(s);
+  }
+  for (const s of MT_MONAMESHI_DEFAULT_STORIES) {
+    if (byId[s.id]) continue;
+    merged.push(s);
+  }
+
+  // 最新話はシート上で isLatest=true の最新行（なければ本文を持つ先頭行）
+  const withBody = merged.filter(s => s.body);
+  const latestRaw = withBody.filter(s => s.isLatest).slice(-1)[0] || withBody[0] || null;
+  let latest = null;
+  let teaser = null;
+  if (latestRaw) {
+    const meta = (latestRaw.asset && MT_MONAMESHI_CARD_META[latestRaw.asset]) || {};
+    latest = {
+      id: latestRaw.id,
+      ep: latestRaw.ep || '最新話',
+      title: latestRaw.title || '',
+      company: latestRaw.company || '',
+      asset: latestRaw.asset || '',
+      cardName: meta.cardName || latestRaw.asset || '',
+      image: meta.image || '',
+      cardUrl: meta.cardUrl || '',
+      excerpt: latestRaw.excerpt || '',
+      body: latestRaw.body || '',
+      nextPreview: latestRaw.nextPreview || '',
+      loreUrl: MT_MONAMESHI_LORE_URL
+    };
+    teaser = {
+      id: latest.id,
+      ep: latest.ep,
+      title: latest.title,
+      company: latest.company,
+      asset: latest.asset,
+      excerpt: latest.excerpt
+    };
+  }
+
+  // 過去回アーカイブ（シートの archiveUrl ＋ もなとーくの「もなめし年代記」記事を自動統合）
+  const archiveList = [];
+  const seenUrl = {};
+  for (const s of merged) {
+    if (!s.archiveUrl || seenUrl[s.archiveUrl]) continue;
+    seenUrl[s.archiveUrl] = true;
+    archiveList.push({
+      ep: s.ep || '',
+      title: s.title || '',
+      url: s.archiveUrl
+    });
+  }
+  const talkList = Array.isArray(monatalkArticles) ? monatalkArticles : [];
+  for (const a of talkList) {
+    if (!a || !a.url || seenUrl[a.url]) continue;
+    const hay = `${a.title || ''} ${a.summary || ''}`;
+    if (/もなめし年代記|もなめし新聞|もなめし架空企業|名もなきモナー/i.test(hay) || (/もなめし/.test(hay) && /第\d+話|連載|小説/.test(hay))) {
+      seenUrl[a.url] = true;
+      archiveList.push({
+        ep: 'もなとーく',
+        title: String(a.title || '').trim(),
+        url: String(a.url || '').trim()
+      });
+    }
+  }
+
+  return { latest, teaser, archiveList: archiveList.slice(0, 10) };
+}
+
+function mtFindMonameshiMonatalkFeature(monatalkArticles) {
+  const list = Array.isArray(monatalkArticles) ? monatalkArticles : [];
+  for (const a of list) {
+    if (!a || !a.url) continue;
+    const hay = `${a.title || ''} ${a.summary || ''}`;
+    if (/もなめし年代記|もなめし新聞|もなめし架空企業|名もなきモナー/i.test(hay) || (/もなめし/.test(hay) && /第\d+話|連載|小説/.test(hay))) {
+      return {
+        title: String(a.title || '').trim(),
+        url: String(a.url || '').trim(),
+        publishedAt: String(a.publishedAt || '').trim()
+      };
+    }
+  }
+  return null;
+}
+
+function mtPickMonameshiCornerForDate(jstDate, ctx) {
+  // 記念日がある日はモナコイン史を優先し、それ以外の日に「もなめし新聞【架空世界】」を表示
+  if (mtPickMonacoinHistoryForDate(jstDate)) return null;
+  const customRows = mtReadMonameshiLoreSheet();
+  const byId = {};
+  const pool = [];
+  for (const item of customRows) {
+    byId[item.id] = true;
+    pool.push(item);
+  }
+  for (const item of MT_MONAMESHI_DEFAULT_LORE) {
+    if (byId[item.id]) continue;
+    pool.push(item);
+  }
+  if (!pool.length) return null;
+
+  const md = String(jstDate || '').slice(5, 10);
+  let picked = pool.find(x => x.date && (x.date === jstDate || x.date === md)) || null;
+  if (!picked) {
+    // 日付ごとに決定的ローテーション（同じ日は固定、毎日別の1本へ）
+    let hash = 0;
+    const key = String(jstDate || '2026-01-01');
+    for (let i = 0; i < key.length; i++) {
+      hash = ((hash * 31) + key.charCodeAt(i)) % 1000003;
+    }
+    picked = pool[Math.abs(hash) % pool.length];
+  }
+
+  const meta = (picked.asset && MT_MONAMESHI_CARD_META[picked.asset]) || {};
+  const storyFeature = mtFindMonameshiMonatalkFeature(ctx && ctx.monatalk);
+  const storyBundle = mtBuildMonameshiStoryBundle(ctx && ctx.monatalk);
+  return {
+    id: picked.id || '',
+    category: picked.category || '経済',
+    era: picked.era || '戦後約30年',
+    company: picked.company || '',
+    asset: picked.asset || '',
+    cardName: meta.cardName || picked.asset || '',
+    image: picked.image || meta.image || '',
+    cardUrl: picked.url || meta.cardUrl || '',
+    title: picked.title || '',
+    body: picked.body || '',
+    loreUrl: MT_MONAMESHI_LORE_URL,
+    storyFeature: storyFeature || null,
+    storyTeaser: storyBundle.teaser || null,
+    storyArchives: storyBundle.archiveList || []
+  };
+}
+
 function mtBuildFallbackDailyEdition(jstDate, ctx) {
   const topTalk = (ctx.monatalk && ctx.monatalk[0] && ctx.monatalk[0].title) || 'モナコイン界隈の最新トピック';
   const topChaya = (ctx.monachaya && ctx.monachaya[0] && ctx.monachaya[0].title) || 'モナ茶屋の話題スレ';
@@ -580,6 +1120,7 @@ function mtBuildFallbackDailyEdition(jstDate, ctx) {
   ].join('\n');
 
   const pickedHist = mtPickMonacoinHistoryForDate(jstDate);
+  const pickedMonameshi = pickedHist ? null : mtPickMonameshiCornerForDate(jstDate, ctx);
 
   return {
     date: jstDate,
@@ -603,7 +1144,8 @@ function mtBuildFallbackDailyEdition(jstDate, ctx) {
           url: pickedHist.url,
           sourceLabel: pickedHist.sourceLabel
         }
-      : null
+      : null,
+    monameshi: pickedMonameshi
   };
 }
 
@@ -837,7 +1379,8 @@ function mtGenerateDailyEdition(jstDate, ctx) {
             url: pickedHist.url,
             sourceLabel: pickedHist.sourceLabel
           }
-        : null
+        : null,
+      monameshi: pickedHist ? null : mtPickMonameshiCornerForDate(jstDate, ctx)
     };
   } catch (err) {
     mtAppendLog('gemini_daily_error', String(err.message || err));
@@ -931,7 +1474,15 @@ function refreshPortalSnapshot() {
   // 日替わり朝刊コーナー（JST日付が変わった1回目だけ生成。同日内でAI執筆済み＋1コマ化済みなら既存を再利用）
   const prevDaily = mtReadSnapshotFromSheet('daily_edition');
   const hasTodayAnniv = Boolean(mtPickMonacoinHistoryForDate(jstDate));
-  const dailyEdition = (
+  const dailyCtx = {
+    network,
+    monatalk: monatalkArticles,
+    monachaya: chayaData.items,
+    monacards: recentMonacards,
+    duels: monadomDuels,
+    duel: monadomSpotlight || monadomDuels[0] || null
+  };
+  let dailyEdition = (
     prevDaily &&
     prevDaily.date === jstDate &&
     prevDaily.usedAI &&
@@ -941,14 +1492,14 @@ function refreshPortalSnapshot() {
     prevDaily.sasuga.panels.length === 1
   )
     ? prevDaily
-    : mtGenerateDailyEdition(jstDate, {
-        network,
-        monatalk: monatalkArticles,
-        monachaya: chayaData.items,
-        monacards: recentMonacards,
-        duels: monadomDuels,
-        duel: monadomSpotlight || monadomDuels[0] || null
-      });
+    : mtGenerateDailyEdition(jstDate, dailyCtx);
+  // 同日キャッシュ再利用時も、もなめし枠（シート追記・もなとーく連載新着）はAI消費なしで最新を反映
+  if (dailyEdition) {
+    dailyEdition = Object.assign({}, dailyEdition, {
+      version: MT_SNAPSHOT_VERSION,
+      monameshi: hasTodayAnniv ? null : mtPickMonameshiCornerForDate(jstDate, dailyCtx)
+    });
+  }
 
   const payloads = {
     front_extras: {
