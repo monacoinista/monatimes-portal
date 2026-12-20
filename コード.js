@@ -26,6 +26,14 @@ function doGet(e) {
   const params = (e && e.parameter) || {};
   const action = String(params.action || 'feed');
 
+  // 手動メンテナンスモード（スクリプトプロパティ MAINTENANCE_MODE=true で即時切替可能）
+  const maintFlag = String(PropertiesService.getScriptProperties().getProperty('MAINTENANCE_MODE') || '').toLowerCase();
+  if (maintFlag === 'true' || maintFlag === '1') {
+    const maintMsg = PropertiesService.getScriptProperties().getProperty('MAINTENANCE_MESSAGE')
+      || 'ただいま紙面・システムのメンテナンス中です。しばらくしてから再読み込みしてください。';
+    return mtJsonResponse({ ok: false, maintenance: true, message: maintMsg });
+  }
+
   // 1. 単一アドレスの入出金・送金履歴（シートには保存しない）
   if (action === 'wallet_tx') {
     const address = String(params.address || '').trim();

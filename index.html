@@ -752,6 +752,65 @@
       background: #fff;
       color: var(--ink);
     }
+    .maintenance-box {
+      border-top: 4px double var(--rule);
+      border-bottom: 4px double var(--rule);
+      background: #fbf9f5;
+      padding: 28px 18px;
+      margin: 16px auto;
+      max-width: 620px;
+      text-align: center;
+    }
+    .maintenance-badge {
+      display: inline-block;
+      background: var(--accent);
+      color: #fff;
+      font-family: system-ui, -apple-system, sans-serif;
+      font-size: 0.76rem;
+      font-weight: 700;
+      letter-spacing: 0.14em;
+      padding: 3px 12px;
+      margin-bottom: 10px;
+    }
+    .maintenance-title {
+      margin: 4px 0 14px;
+      font-size: 1.35rem;
+      letter-spacing: 0.08em;
+    }
+    .maintenance-aa {
+      margin: 0 auto 14px;
+      display: inline-block;
+      text-align: left;
+      font-family: "MS PGothic", "Mona", "IPAモナーPゴシック", "Saitamaar", monospace;
+      font-size: 0.92rem;
+      line-height: 1.25;
+      color: var(--ink);
+      background: var(--paper);
+      border: 1px solid var(--rule-light);
+      padding: 12px 18px;
+      white-space: pre;
+    }
+    .maintenance-msg {
+      margin: 0 0 16px;
+      font-size: 0.9rem;
+      color: var(--muted);
+      font-family: system-ui, -apple-system, sans-serif;
+      line-height: 1.65;
+    }
+    .maintenance-reload {
+      padding: 8px 18px;
+      border: 1px solid var(--rule);
+      background: #fff;
+      color: var(--ink);
+      font-family: system-ui, -apple-system, sans-serif;
+      font-size: 0.85rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .maintenance-reload:hover {
+      background: var(--ink);
+      color: #fff;
+    }
     .sasuga-name {
       font-size: 0.68rem;
       color: var(--muted);
@@ -913,6 +972,9 @@
   <script>
     const GAS_API_URL = 'https://script.google.com/macros/s/AKfycbz3mA7vy5xVjY6789870DnpZhR0-IfaOujjy19RN7fzN3JYSYLB_65zSuY9Gy68P-iHOg/exec';
     const WALLET_STORAGE_KEY = 'monatimes_wallet_address';
+    const FEED_CACHE_KEY = 'monatimes_feed_cache_v1';
+    const MAINTENANCE_MODE = false; // true にすると手動でメンテナンス中画面を表示
+    const MAINTENANCE_MESSAGE = 'ただいま紙面・システムの調整を行っております。しばらくしてから再読み込みしてください。';
     const MIN_PUBLISHED_MS = new Date('2026-01-01T00:00:00+09:00').getTime();
     const LABELS = { site: 'Webサイト', monacard: 'モナカード', monadom: 'モナダム', onchain: 'オンチェーン' };
     let allItems = [];
@@ -1827,39 +1889,100 @@
       render();
     });
 
+    function renderMaintenanceScreen(customMsg) {
+      const container = document.getElementById('content');
+      const walletPanel = document.getElementById('wallet-panel');
+      if (walletPanel) walletPanel.style.display = 'none';
+      const msg = customMsg || MAINTENANCE_MESSAGE;
+      const monaAa = [
+        '　　 ∧＿∧',
+        '　　（　´∀｀） ＜ 輪転機を調整中だモナ！',
+        '　　（　　　　）    少し待っててほしいモナ〜',
+        '　　｜ ｜　|',
+        '　　（_＿）＿）'
+      ].join('\n');
+      document.getElementById('edition-date').textContent = '発行状態: メンテナンス中';
+      container.innerHTML = `
+        <section class="maintenance-box" aria-label="メンテナンス中">
+          <div class="maintenance-badge">MAINTENANCE</div>
+          <h2 class="maintenance-title">只今、メンテナンス中です</h2>
+          <pre class="maintenance-aa">${escapeHtml(monaAa)}</pre>
+          <p class="maintenance-msg">${escapeHtml(msg)}</p>
+          <button type="button" class="maintenance-reload" onclick="location.reload()">再読み込みする</button>
+        </section>
+      `;
+    }
+
+    function applyFeedData(data) {
+      allItems = data.items || [];
+      onchainDigest = data.onchainDigest || null;
+      monadomSpotlight = data.monadomSpotlight || null;
+      featuredMonacards = Array.isArray(data.featuredMonacards) ? data.featuredMonacards : [];
+      featuredMonacotto = Array.isArray(data.featuredMonacotto) ? data.featuredMonacotto : [];
+      featuredOnchain = Array.isArray(data.featuredOnchain) ? data.featuredOnchain : [];
+      featuredMonachaya = Array.isArray(data.featuredMonachaya) ? data.featuredMonachaya : [];
+      featuredMonatalk = Array.isArray(data.featuredMonatalk) ? data.featuredMonatalk : [];
+      featuredChronicle = Array.isArray(data.featuredChronicle) ? data.featuredChronicle : [];
+      dailyEdition = data.dailyEdition || null;
+      backnumberDates = Array.isArray(data.backnumberDates) ? data.backnumberDates : [];
+      if (dailyEdition && dailyEdition.date && !backnumberDates.some(b => b.date === dailyEdition.date)) {
+        backnumberDates.unshift({
+          date: dailyEdition.date,
+          weather: dailyEdition.weather ? `${dailyEdition.weather.icon || ''} ${dailyEdition.weather.label || ''}`.trim() : '',
+          sasugaTitle: (dailyEdition.sasuga && dailyEdition.sasuga.title) || ''
+        });
+      }
+      renderWeatherStrip(dailyEdition);
+      document.getElementById('edition-date').textContent = `最終更新: ${formatDate(data.updatedAt)}`;
+      document.getElementById('edition-count').textContent = `掲載件数: ${allItems.length}件`;
+      if (currentType !== 'wallet') render();
+    }
+
     initWalletEvents();
 
-    fetch(GAS_API_URL)
-      .then(r => r.json())
-      .then(data => {
-        allItems = data.items || [];
-        onchainDigest = data.onchainDigest || null;
-        monadomSpotlight = data.monadomSpotlight || null;
-        featuredMonacards = Array.isArray(data.featuredMonacards) ? data.featuredMonacards : [];
-        featuredMonacotto = Array.isArray(data.featuredMonacotto) ? data.featuredMonacotto : [];
-        featuredOnchain = Array.isArray(data.featuredOnchain) ? data.featuredOnchain : [];
-        featuredMonachaya = Array.isArray(data.featuredMonachaya) ? data.featuredMonachaya : [];
-        featuredMonatalk = Array.isArray(data.featuredMonatalk) ? data.featuredMonatalk : [];
-        featuredChronicle = Array.isArray(data.featuredChronicle) ? data.featuredChronicle : [];
-        dailyEdition = data.dailyEdition || null;
-        backnumberDates = Array.isArray(data.backnumberDates) ? data.backnumberDates : [];
-        if (dailyEdition && dailyEdition.date && !backnumberDates.some(b => b.date === dailyEdition.date)) {
-          backnumberDates.unshift({
-            date: dailyEdition.date,
-            weather: dailyEdition.weather ? `${dailyEdition.weather.icon || ''} ${dailyEdition.weather.label || ''}`.trim() : '',
-            sasugaTitle: (dailyEdition.sasuga && dailyEdition.sasuga.title) || ''
-          });
+    const isPreviewMaint = new URLSearchParams(location.search).get('preview') === 'maintenance';
+    if (MAINTENANCE_MODE || isPreviewMaint) {
+      renderMaintenanceScreen();
+    } else {
+      // 前回取得済みの紙面キャッシュがあれば即座に表示（体感0.1秒化）し、裏で最新号を取得
+      let renderedFromCache = false;
+      try {
+        const cachedRaw = localStorage.getItem(FEED_CACHE_KEY);
+        if (cachedRaw) {
+          const cachedData = JSON.parse(cachedRaw);
+          if (cachedData && Array.isArray(cachedData.items)) {
+            applyFeedData(cachedData);
+            renderedFromCache = true;
+          }
         }
-        renderWeatherStrip(dailyEdition);
-        document.getElementById('edition-date').textContent = `最終更新: ${formatDate(data.updatedAt)}`;
-        document.getElementById('edition-count').textContent = `掲載件数: ${allItems.length}件`;
-        if (currentType !== 'wallet') render();
-      })
-      .catch(() => {
-        if (currentType !== 'wallet') {
-          document.getElementById('content').innerHTML = '<p style="text-align:center; color:#8b2635;">紙面の読み込みに失敗しました。GASのURL・公開設定を確認してください。</p>';
-        }
-      });
+      } catch (_) {}
+
+      const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+      const timer = ctrl ? setTimeout(() => ctrl.abort(), 15000) : null;
+
+      fetch(GAS_API_URL, ctrl ? { signal: ctrl.signal } : undefined)
+        .then(r => {
+          if (!r.ok) throw new Error(`HTTP ${r.status}`);
+          return r.json();
+        })
+        .then(data => {
+          if (timer) clearTimeout(timer);
+          if (data && data.maintenance) {
+            renderMaintenanceScreen(data.message);
+            return;
+          }
+          try {
+            localStorage.setItem(FEED_CACHE_KEY, JSON.stringify(data));
+          } catch (_) {}
+          applyFeedData(data);
+        })
+        .catch(() => {
+          if (timer) clearTimeout(timer);
+          if (!renderedFromCache && currentType !== 'wallet') {
+            renderMaintenanceScreen('現在メンテナンス中、またはサーバーとの通信が不安定です。しばらくしてから再読み込みしてください。');
+          }
+        });
+    }
   </script>
 </body>
 </html>
