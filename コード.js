@@ -330,7 +330,7 @@ function runCrawlAndSummarize() {
   }
 }
 
-const MT_SNAPSHOT_VERSION = 14;
+const MT_SNAPSHOT_VERSION = 15;
 
 function mtResolveGeminiCandidates(apiKey) {
   const cache = CacheService.getScriptCache();
@@ -1493,10 +1493,11 @@ function refreshPortalSnapshot() {
   )
     ? prevDaily
     : mtGenerateDailyEdition(jstDate, dailyCtx);
-  // 同日キャッシュ再利用時も、もなめし枠（シート追記・もなとーく連載新着）はAI消費なしで最新を反映
+  // 同日キャッシュ再利用時も、もなめし枠（シート追記・もなとーく連載新着）はAI消費なしで最新を反映し、非記念日の旧history残留を防ぐ
   if (dailyEdition) {
     dailyEdition = Object.assign({}, dailyEdition, {
       version: MT_SNAPSHOT_VERSION,
+      history: hasTodayAnniv ? (dailyEdition.history || null) : null,
       monameshi: hasTodayAnniv ? null : mtPickMonameshiCornerForDate(jstDate, dailyCtx)
     });
   }
