@@ -1601,6 +1601,31 @@
       font-size: 0.67rem;
       color: #7c6f62;
     }
+    .monameshi-shop-box {
+      border: 1px dotted #9e8a72;
+      background: #fdfaf2;
+      padding: 7px 9px;
+      font-family: system-ui, -apple-system, sans-serif;
+      font-size: 0.72rem;
+      line-height: 1.55;
+      color: #4a3f35;
+    }
+    .monameshi-shop-kicker {
+      display: inline-block;
+      border: 1px solid #6b5a49;
+      color: #5c4632;
+      font-size: 0.65rem;
+      font-weight: 700;
+      padding: 0 5px;
+      margin-right: 5px;
+      vertical-align: 1px;
+    }
+    .monameshi-shop-box a {
+      color: var(--accent);
+      font-weight: 700;
+      text-decoration: underline;
+      white-space: nowrap;
+    }
     .monameshi-novel-box {
       border: 1px solid #b8a388;
       border-left: 3px solid var(--accent);
@@ -2955,6 +2980,9 @@
               ${cardLinkHtml}
               <a href="${escapeAttr(loreHref)}" target="_blank" rel="noopener noreferrer">正史年表を見る →</a>
             </div>
+            <div class="monameshi-shop-box">
+              <span class="monameshi-shop-kicker">売店案内</span>モナカード「もなめしシリーズ」はもなこっとにて頒布中（お支払いはモナコインにて） <a href="https://monacotto.monatoka.com/redirect?mainaddress=MVNkntjWCTEWJYyjZaLfztopgC6mMxjTyW&amp;mainimageno=0" target="_blank" rel="noopener noreferrer">もなこっと売店をのぞく →</a>
+            </div>
             <div class="monameshi-fiction-note">※モナカード「もなめし架空企業シリーズ」の世界観にもとづくフィクションです</div>
           </section>
         `;
@@ -3573,6 +3601,9 @@
           ${latest.nextPreview ? `<div>${escapeHtml(latest.nextPreview)}</div>` : ''}
           ${nextSched}
           ${archHtml}
+          <div class="monameshi-shop-box">
+            <span class="monameshi-shop-kicker">売店案内</span>モナカード「もなめしシリーズ」はもなこっとにて頒布中（お支払いはモナコインにて） <a href="https://monacotto.monatoka.com/redirect?mainaddress=MVNkntjWCTEWJYyjZaLfztopgC6mMxjTyW&amp;mainimageno=0" target="_blank" rel="noopener noreferrer">もなこっと売店をのぞく →</a>
+          </div>
           <div style="font-size:0.72rem; color:#7c6f62;">※最新話はモナタイムズ・ログイン特典として先行公開し、過去回は順次もなとーくへアーカイブされます。</div>
         </div>
       `;
