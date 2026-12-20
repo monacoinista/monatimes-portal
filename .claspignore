@@ -6,6 +6,7 @@
 CNAME
 index.html
 about.html
+favicon.svg
 gas/**
 node_modules/**
 README.md

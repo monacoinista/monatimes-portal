@@ -4,6 +4,15 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>The Mona Times | モナタイムズ</title>
+  <meta name="description" content="モナコイン界隈のブログ・掲示板・モナカード・もなこっと・モナダム・オンチェーン動向を毎朝1紙面にまとめる非公式日刊情報紙。" />
+  <meta name="theme-color" content="#f8f5ef" />
+  <meta property="og:site_name" content="The Mona Times" />
+  <meta property="og:title" content="The Mona Times | モナタイムズ" />
+  <meta property="og:description" content="非公式モナコイン日刊情報紙 — コミュニティ・モナカード・モナダム・オンチェーン・日替わり朝刊コーナー" />
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://portal.n-ista.org/" />
+  <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+  <link rel="apple-touch-icon" href="./favicon.svg" />
   <script src="https://monakeys.org/shim/0.2.0/pseudo-mpurse.js"
           integrity="sha384-JWwJOXY4HsigrM7SejfCTcuSE8fh6VBSt3mNSU86oGXUkaLzBSB7gGBTYY+88+oG"
           crossorigin="anonymous"></script>
@@ -1811,9 +1820,18 @@
       const hasTalkArticles = featuredMonatalk.length > 0 || baseSiteItems.some(isMonatalkArticle);
       const hasChayaThreads = featuredMonachaya.length > 0 || baseSiteItems.some(isMonachayaThread);
 
+      const cleanBaseSite = (baseSiteItems || []).filter(item => {
+        const u = String((item && item.url) || '').trim();
+        const s = String((item && item.source) || '').trim();
+        if (/^https?:\/\/(?:www\.)?monaledge\.com(?:\/|$)/i.test(u)) return false;
+        if (/^https?:\/\/(?:www\.)?monatalk\.com(?:\/|$)/i.test(u) && !/monatalk\.com\/(?:article\.php\?id=\d+|news\.php)/i.test(u)) return false;
+        if (/^https?:\/\/(?:www\.)?monachaya\.party(?:\/|$)/i.test(u) && s !== 'モナ茶屋（スレッド更新）') return false;
+        return true;
+      });
+
       const merged = [];
       const seenBaseUrl = new Set();
-      const all = sortByNewest([...featuredMonatalk, ...featuredMonachaya, ...featuredMonaledge, ...featuredMonadomWiki, ...featuredNoteJungjung, ...featuredUpdates, ...featuredChronicle, ...baseSiteItems]);
+      const all = sortByNewest([...featuredMonatalk, ...featuredMonachaya, ...featuredMonaledge, ...featuredMonadomWiki, ...featuredNoteJungjung, ...featuredUpdates, ...featuredChronicle, ...cleanBaseSite]);
       for (const item of all) {
         const rawUrl = String(item.url || '').trim();
         const baseKey = item.kind === 'update' && item.updateId

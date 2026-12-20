@@ -147,10 +147,10 @@ function runCrawlAndSummarize() {
 
   const newEntries = [];
 
-  // 1. モナ茶屋・もなとーく優先でトップページ差分・RSSを巡回
+  // 1. 専用API/RSS以外の登録サイトを巡回（専用取得済みサイトへの汎用HTMLスクレイプによるメニュー誤取得・偽日付混入を防止）
   for (const src of sortedSources) {
     const url = String(src.url || '').trim();
-    if (!url) continue;
+    if (!url || mtIsDedicatedCrawlerHost(url)) continue;
 
     try {
       const mode = String(src.mode || 'html').toLowerCase();
@@ -3075,6 +3075,21 @@ function mtReadSourcesSheet() {
   });
 }
 
+function mtIsDedicatedCrawlerHost(url) {
+  return /^https?:\/\/(?:www\.)?(?:monatalk\.com|monachaya\.party|monaledge\.com|note\.com\/jungjung|wikiwiki\.jp\/monadom|monacharat\.komikikaku\.com|monacotto\.monatoka\.com|knightsofmonadom\.monatoka\.com|card\.mona\.jp)(?:\/|$)/i.test(String(url || '').trim());
+}
+
+function mtIsPollutedSheetItem(item) {
+  const url = String((item && item.url) || '').trim();
+  const src = String((item && item.source) || '').trim();
+  if (!url) return false;
+  // 専用API/RSSで正確日時＆スパム除外取得しているサイトは、旧汎用HTMLスクレイプ由来のゴミ行・偽日付行を除外
+  if (/^https?:\/\/(?:www\.)?monaledge\.com(?:\/|$)/i.test(url)) return true;
+  if (/^https?:\/\/(?:www\.)?monatalk\.com(?:\/|$)/i.test(url) && !/monatalk\.com\/(?:article\.php\?id=\d+|news\.php)/i.test(url)) return true;
+  if (/^https?:\/\/(?:www\.)?monachaya\.party(?:\/|$)/i.test(url) && src !== 'モナ茶屋（スレッド更新）') return true;
+  return false;
+}
+
 function mtReadItemsSheet() {
   const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(MT_SHEETS.items);
   if (!sheet) return [];
@@ -3085,7 +3100,7 @@ function mtReadItemsSheet() {
     const obj = {};
     headers.forEach((h, i) => obj[h] = r[i]);
     return obj;
-  }).filter(item => !mtIsExcludedSource(item) && mtIsFrom2026(item.publishedAt || item.published_at)).reverse();
+  }).filter(item => !mtIsExcludedSource(item) && !mtIsPollutedSheetItem(item) && mtIsFrom2026(item.publishedAt || item.published_at)).reverse();
 }
 
 function mtAppendLog(kind, detail) {
