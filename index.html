@@ -409,6 +409,40 @@
         column-rule: none;
       }
     }
+    .card-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 20px 24px;
+      align-items: start;
+    }
+    @media (max-width: 820px) {
+      .card-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+    @media (max-width: 540px) {
+      .card-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+    .card-grid .article {
+      display: flex;
+      flex-direction: column;
+      margin-bottom: 0;
+    }
+    .card-grid .article h3 {
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      font-size: 0.98rem;
+    }
+    .card-grid .article p {
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+      min-height: 3.1em;
+    }
     .article {
       display: inline-block;
       width: 100%;
@@ -2249,8 +2283,8 @@
             <time>${formatDate(getItemDate(item))}</time>
           </div>
           ${photoHtml}
-          <h3><a href="${escapeAttr(safeUrl(item.url))}" target="_blank" rel="noopener noreferrer">${escapeHtml(item.title)}</a></h3>
-          <p>${escapeHtml(item.summary || '')}</p>
+          <h3 title="${escapeAttr(item.title || '')}"><a href="${escapeAttr(safeUrl(item.url))}" target="_blank" rel="noopener noreferrer">${escapeHtml(item.title)}</a></h3>
+          <p title="${escapeAttr(item.summary || '')}">${escapeHtml(item.summary || '')}</p>
           ${buildRelatedCoverageHtml(item)}
         </article>
       `;
@@ -2486,7 +2520,8 @@
       const cardsPool = sortByNewest(cardItems.length ? cardItems : featuredMonacards);
       const isMajorOnchainEvent = (item) => {
         const hay = `${(item && item.source) || ''} ${(item && item.title) || ''}`;
-        return /新規発行|ディスペンサー|告知|配当|Issuance|Dispenser|Broadcast|Dividend/i.test(hay);
+        // 総合面では単発送金・配当を除き、新規発行・ディスペンサー・告知のみ掲載
+        return /新規発行|ディスペンサー|告知|Issuance|Dispenser|Broadcast/i.test(hay);
       };
       const onchainPool = sortByNewest((onchainItems.length ? onchainItems : featuredOnchain).filter(isMajorOnchainEvent));
 
@@ -3082,7 +3117,7 @@
       const cardsHtml = cards.length
         ? `
           <h2 class="section-heading">モナダム公式カード新着 <small>${cards.length}枚</small></h2>
-          <div class="grid">${cards.map(buildArticleCardHtml).join('')}</div>
+          <div class="card-grid">${cards.map(buildArticleCardHtml).join('')}</div>
         `
         : '';
 
@@ -3129,25 +3164,25 @@
       const cottoHtml = cotto.length
         ? `
           <h2 class="section-heading">もなこっと新着出品（販売中・完売ニュース） <small>${cotto.length}件</small></h2>
-          <div class="grid">${cotto.map(buildArticleCardHtml).join('')}</div>
-        `
-        : '';
-
-      const charatHtml = charat.length
-        ? `
-          <h2 class="section-heading">モナキャラット新着誕生 <small>${charat.length}体</small></h2>
-          <div class="grid">${charat.map(buildArticleCardHtml).join('')}</div>
+          <div class="card-grid">${cotto.map(buildArticleCardHtml).join('')}</div>
         `
         : '';
 
       const cardsHtml = cards.length
         ? `
           <h2 class="section-heading">新着Monacard <small>${cards.length}枚</small></h2>
-          <div class="grid">${cards.map(buildArticleCardHtml).join('')}</div>
+          <div class="card-grid">${cards.map(buildArticleCardHtml).join('')}</div>
         `
         : '';
 
-      container.innerHTML = (cottoHtml + charatHtml + cardsHtml) || '<p style="text-align:center; color:#5c564f;">取得できるモナカード情報がありませんでした。</p>';
+      const charatHtml = charat.length
+        ? `
+          <h2 class="section-heading">モナキャラット新着誕生 <small>${charat.length}体</small></h2>
+          <div class="card-grid">${charat.map(buildArticleCardHtml).join('')}</div>
+        `
+        : '';
+
+      container.innerHTML = (cottoHtml + cardsHtml + charatHtml) || '<p style="text-align:center; color:#5c564f;">取得できるモナカード情報がありませんでした。</p>';
     }
 
     async function fetchMonacardLive(container) {
