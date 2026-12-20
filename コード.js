@@ -3,7 +3,8 @@ const MT_SHEETS = {
   items: 'items',
   logs: 'logs',
   snapshot: 'snapshot',
-  backnumbers: 'backnumbers'
+  backnumbers: 'backnumbers',
+  reader_stats: 'reader_stats'
 };
 
 const MT_PRIORITY_KEYWORDS = ['モナ茶屋', 'もなとーく', 'モナトーク', 'monachaya', 'monatalk'];
@@ -61,11 +62,34 @@ function doGet(e) {
     return mtJsonResponse(mtGetSnapshotOrRefresh('monacard_feed'));
   }
 
-  // 2d. 朝刊バックナンバー一覧（backnumbers シートから直近30日分を返却）
-  if (action === 'backnumbers') {
+  // 2d. 読者チェックイン（ウォレット連携済み読者の匿名ユニーク集計＋勢いヒートマップ返却）
+  if (action === 'reader_checkin') {
+    const address = String(params.address || '').trim();
+    if (!address || !mtIsValidMonacoinAddress(address)) {
+      return mtJsonResponse({ ok: false, error: 'invalid monacoin address' });
+    }
+    const anonId = mtRecordReaderVisit(address);
     return mtJsonResponse({
       ok: true,
-      items: mtReadBacknumbers(30)
+      heatmap: mtBuildReaderHeatmap(84, anonId)
+    });
+  }
+
+  // 2e. 朝刊バックナンバー（過去ログ倉庫：ウォレット連携必須）
+  if (action === 'backnumbers') {
+    const address = String(params.address || '').trim();
+    if (!address || !mtIsValidMonacoinAddress(address)) {
+      return mtJsonResponse({
+        ok: false,
+        loginRequired: true,
+        error: '過去ログ倉庫の閲覧にはウォレット連携（Mpurse / Monakeys）が必要です。'
+      });
+    }
+    const anonId = mtRecordReaderVisit(address);
+    return mtJsonResponse({
+      ok: true,
+      items: mtReadBacknumbers(30),
+      heatmap: mtBuildReaderHeatmap(84, anonId)
     });
   }
 
@@ -74,6 +98,7 @@ function doGet(e) {
   const frontExtras = mtGetSnapshotOrRefresh('front_extras') || {};
   const dailyEdition = mtReadSnapshotFromSheet('daily_edition') || frontExtras.dailyEdition || null;
   const backnumberDates = mtListBacknumberSummaries(30);
+  const readerHeatmap = mtGetReaderHeatmapCached(84);
   return mtJsonResponse({
     updatedAt: frontExtras.updatedAt || new Date().toISOString(),
     count: items.length,
@@ -90,8 +115,10 @@ function doGet(e) {
     featuredNoteJungjung: frontExtras.featuredNoteJungjung || [],
     featuredChronicle: frontExtras.featuredChronicle || [],
     featuredUpdates: frontExtras.featuredUpdates || [],
+    topicClusters: frontExtras.topicClusters || [],
     dailyEdition,
     backnumberDates,
+    readerHeatmap,
     items
   });
 }
@@ -276,7 +303,7 @@ function runCrawlAndSummarize() {
   }
 }
 
-const MT_SNAPSHOT_VERSION = 9;
+const MT_SNAPSHOT_VERSION = 10;
 
 function mtGetJstDateString(dateObj) {
   const d = dateObj || new Date();
@@ -359,6 +386,174 @@ function mtBuildFallbackDailyEdition(jstDate, ctx) {
     },
     sasuga: chosenComic
   };
+}
+
+function mtExtractTopicSignals(item) {
+  const title = String((item && item.title) || '');
+  const summary = String((item && item.summary) || '');
+  const hay = `${title} ${summary}`;
+  const stopWords = {
+    monacoin: true, mona: true, monacard: true, monaparty: true, monadom: true,
+    monatalk: true, monachaya: true, monaledge: true, monacotto: true,
+    http: true, https: true, html: true, www: true, com: true, org: true,
+    site: true, info: true, news: true, blog: true, card: true, coin: true,
+    token: true, wallet: true, web: true, api: true, rss: true, test: true,
+    モナコイン: true, モナ: true, モナカード: true, モナダム: true, もなとーく: true,
+    モナ茶屋: true, モナレッジ: true, もなこっと: true, ニュース: true, お知らせ: true, 記事: true
+  };
+  const signals = new Set();
+
+  // 1. 本文や要約中で言及された外部URL（同一紹介先）
+  const urlMatches = hay.match(/https?:\/\/[^\s"'<>）)]+/gi) || [];
+  for (const u of urlMatches) {
+    const clean = u.replace(/[.,、。]+$/, '').replace(/#.*$/, '').replace(/\/$/, '').toLowerCase();
+    if (clean.length > 14 && !/^https?:\/\/(monatalk\.com|monachaya\.party|card\.mona\.jp|monacotto\.monatoka\.com)$/i.test(clean)) {
+      signals.add('url:' + clean);
+    }
+  }
+
+  // 2. タイトル内の固有英数語・バージョン番号（例: Monakeys, v0.20.6, Fernschleier, BTCPayServer）
+  const latinMatches = title.match(/[A-Za-z][A-Za-z0-9._-]{3,}|v\d+\.\d+(?:\.\d+)?/g) || [];
+  for (const w of latinMatches) {
+    const lw = w.toLowerCase().replace(/^[._-]+|[._-]+$/g, '');
+    if (lw.length >= 4 && !stopWords[lw]) {
+      signals.add('kw:' + lw);
+    }
+  }
+
+  // 3. タイトル内のカギ括弧語句（「〇〇」『〇〇』）
+  const quoteRe = /[「『]([^」』]{3,20})[」』]/g;
+  let qm;
+  while ((qm = quoteRe.exec(title)) !== null) {
+    const q = qm[1].trim().toLowerCase();
+    if (q && !stopWords[q]) signals.add('q:' + q);
+  }
+
+  return Array.from(signals);
+}
+
+function mtBuildRuleTopicClusters(items) {
+  const maxGapMs = 7 * 86400 * 1000;
+  const n = items.length;
+  const sigs = items.map(mtExtractTopicSignals);
+  const times = items.map(it => {
+    const t = new Date(it.publishedAt || it.published_at || 0).getTime();
+    return isNaN(t) ? 0 : t;
+  });
+  const used = new Array(n).fill(false);
+  const clusters = [];
+
+  for (let i = 0; i < n; i++) {
+    if (used[i] || !sigs[i].length) continue;
+    const groupIdx = [i];
+    let matchedTopic = '';
+    for (let j = i + 1; j < n; j++) {
+      if (used[j] || !sigs[j].length) continue;
+      if (String(items[i].source || '') === String(items[j].source || '')) continue;
+      if (times[i] && times[j] && Math.abs(times[i] - times[j]) > maxGapMs) continue;
+      const shared = sigs[i].find(s => sigs[j].indexOf(s) >= 0);
+      if (shared) {
+        groupIdx.push(j);
+        if (!matchedTopic) matchedTopic = shared.replace(/^(?:url|kw|q):/, '').slice(0, 20);
+      }
+    }
+    if (groupIdx.length >= 2) {
+      groupIdx.forEach(idx => { used[idx] = true; });
+      clusters.push({
+        topic: matchedTopic || '関連トピック',
+        urls: groupIdx.map(idx => items[idx].url)
+      });
+    }
+  }
+  return clusters;
+}
+
+function mtClusterRelatedArticles(rawCandidates, prevFront) {
+  // 重複URLを除外して最新20件に絞る
+  const seen = {};
+  const list = [];
+  for (const item of (rawCandidates || [])) {
+    if (!item || !item.url || !item.title) continue;
+    const key = String(item.url).replace(/#.*$/, '');
+    if (seen[key]) continue;
+    seen[key] = true;
+    list.push({
+      source: String(item.source || '').trim(),
+      title: String(item.title || '').trim(),
+      summary: String(item.summary || '').trim().slice(0, 90),
+      url: String(item.url).trim(),
+      publishedAt: item.publishedAt || item.published_at || ''
+    });
+  }
+  list.sort((a, b) => new Date(b.publishedAt || 0).getTime() - new Date(a.publishedAt || 0).getTime());
+  const topList = list.slice(0, 20);
+  const sig = topList.map(x => x.url).join('|');
+  if (topList.length < 2) return { clusters: [], sig };
+
+  if (prevFront && prevFront.topicClusterSig === sig && Array.isArray(prevFront.topicClusters)) {
+    return { clusters: prevFront.topicClusters, sig };
+  }
+
+  const ruleClusters = mtBuildRuleTopicClusters(topList);
+  const apiKey = PropertiesService.getScriptProperties().getProperty('GEMINI_API_KEY');
+  if (!apiKey) return { clusters: ruleClusters, sig };
+
+  try {
+    const endpoint = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=' + encodeURIComponent(apiKey);
+    const compact = topList.map((it, idx) => ({
+      idx,
+      source: it.source,
+      date: String(it.publishedAt || '').slice(0, 10),
+      title: it.title,
+      summary: it.summary
+    }));
+    const prompt = [
+      'あなたはモナコイン情報紙「モナタイムズ」の整理部デスクです。',
+      '以下の記事一覧から、複数のサイト・情報源で「同じ出来事・同じサービス発表・同趣旨の話題」を報じている組だけを見つけてJSONのみで返してください。',
+      '厳守ルール:',
+      '- 単に「どちらもモナコイン関連」「どちらもモナカード新着」「どちらもモナダム話題」というだけでは絶対にまとめないこと。',
+      '- 同じグループは原則として別ソース同士・公開日が7日以内の記事に限ること。',
+      '- 該当する組がなければ {"groups":[]} を返すこと。',
+      '形式: {"groups":[{"topic":"16字以内の共通トピック名","indices":[0,3]}]}',
+      JSON.stringify(compact)
+    ].join('\n');
+
+    const res = UrlFetchApp.fetch(endpoint, {
+      method: 'post',
+      contentType: 'application/json',
+      payload: JSON.stringify({
+        contents: [{ parts: [{ text: prompt }] }],
+        generationConfig: { responseMimeType: 'application/json' }
+      }),
+      muteHttpExceptions: true
+    });
+    if (res.getResponseCode() !== 200) return { clusters: ruleClusters, sig };
+    const json = JSON.parse(res.getContentText() || '{}');
+    const text = json.candidates && json.candidates[0] && json.candidates[0].content && json.candidates[0].content.parts && json.candidates[0].content.parts[0].text;
+    const parsed = JSON.parse(text || '{}');
+    const rawGroups = Array.isArray(parsed.groups) ? parsed.groups : [];
+    const assigned = {};
+    const clusters = [];
+    for (const g of rawGroups) {
+      if (!g || !Array.isArray(g.indices)) continue;
+      const urls = [];
+      for (const rawIdx of g.indices) {
+        const i = Number(rawIdx);
+        if (!Number.isInteger(i) || i < 0 || i >= topList.length || assigned[i]) continue;
+        assigned[i] = true;
+        urls.push(topList[i].url);
+      }
+      if (urls.length >= 2) {
+        clusters.push({
+          topic: String(g.topic || '関連トピック').trim().slice(0, 20),
+          urls
+        });
+      }
+    }
+    return { clusters: clusters.length ? clusters : ruleClusters, sig };
+  } catch (_) {
+    return { clusters: ruleClusters, sig };
+  }
 }
 
 function mtGenerateDailyEdition(jstDate, ctx) {
@@ -516,6 +711,12 @@ function refreshPortalSnapshot() {
     if (featuredMonacotto.length >= 2) break;
   }
 
+  // 複数サイトにまたがる同趣旨の記事を話題クラスタリング（AI＋ルール併用・前回同一候補ならキャッシュ再利用）
+  const sheetSiteRecent = mtReadItemsSheet().filter(i => i.type === 'site').slice(0, 8);
+  const clusterCandidates = monatalkArticles
+    .concat(chayaData.items, monaledgeArticles, noteJungjungArticles, monadomWikiUpdates, sheetSiteRecent, featuredMonacotto, monacharatRecent.slice(0, 2));
+  const clusterResult = mtClusterRelatedArticles(clusterCandidates, prevFront);
+
   // 日替わり朝刊コーナー（JST日付が変わった1回目だけ生成し、同日内は既存を再利用）
   const prevDaily = mtReadSnapshotFromSheet('daily_edition');
   const dailyEdition = (prevDaily && prevDaily.date === jstDate && prevDaily.sasuga && Array.isArray(prevDaily.sasuga.panels))
@@ -547,6 +748,8 @@ function refreshPortalSnapshot() {
       featuredNoteJungjung: noteJungjungArticles,
       featuredChronicle: chronicleNews.slice(0, 3),
       featuredUpdates,
+      topicClusters: clusterResult.clusters,
+      topicClusterSig: clusterResult.sig,
       monachayaPosMap: chayaData.posMap
     },
     daily_edition: dailyEdition,
@@ -599,6 +802,156 @@ function mtFormatSheetDateKey(val) {
   const d = new Date(s);
   if (!isNaN(d.getTime())) return Utilities.formatDate(d, 'Asia/Tokyo', 'yyyy-MM-dd');
   return s;
+}
+
+function mtGetOrCreateReaderSalt() {
+  const props = PropertiesService.getScriptProperties();
+  let salt = props.getProperty('READER_HASH_SALT');
+  if (!salt) {
+    salt = Utilities.getUuid() + '-' + String(Date.now());
+    props.setProperty('READER_HASH_SALT', salt);
+  }
+  return salt;
+}
+
+function mtHashReaderAddress(address) {
+  const salt = mtGetOrCreateReaderSalt();
+  const raw = String(address || '').trim() + '::' + salt;
+  const digest = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, raw, Utilities.Charset.UTF_8);
+  return digest
+    .map(b => ('0' + ((b + 256) % 256).toString(16)).slice(-2))
+    .join('')
+    .slice(0, 16);
+}
+
+function mtRecordReaderVisit(address) {
+  const anonId = mtHashReaderAddress(address);
+  const jstDate = mtGetJstDateString(new Date());
+  const nowIso = new Date().toISOString();
+
+  // 短時間（60秒以内）の連続F5連打によるhits水増しを防止
+  const cache = CacheService.getScriptCache();
+  const throttleKey = `reader_hit_${jstDate}_${anonId}`;
+  if (cache.get(throttleKey)) {
+    return anonId;
+  }
+
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  let sheet = ss.getSheetByName(MT_SHEETS.reader_stats);
+  if (!sheet) {
+    sheet = ss.insertSheet(MT_SHEETS.reader_stats);
+    sheet.getRange(1, 1, 1, 4).setValues([['date', 'anon_id', 'hits', 'last_seen']]);
+  }
+
+  const rows = sheet.getDataRange().getValues();
+  let foundRow = -1;
+  let currentHits = 0;
+  for (let r = rows.length - 1; r >= 1; r--) {
+    const rowDate = mtFormatSheetDateKey(rows[r][0]);
+    if (rowDate === jstDate && String(rows[r][1] || '').trim() === anonId) {
+      foundRow = r + 1;
+      currentHits = Number(rows[r][2] || 0);
+      break;
+    }
+  }
+
+  if (foundRow > 0) {
+    sheet.getRange(foundRow, 3, 1, 2).setValues([[currentHits + 1, nowIso]]);
+  } else {
+    const nextRow = sheet.getLastRow() + 1;
+    sheet.getRange(nextRow, 1).setNumberFormat('@');
+    sheet.getRange(nextRow, 1, 1, 4).setValues([[jstDate, anonId, 1, nowIso]]);
+  }
+
+  cache.put(throttleKey, '1', 60);
+  cache.remove('reader_heatmap_v1_84');
+  return anonId;
+}
+
+function mtComputeActivityLevel(uniqueReaders, totalHits) {
+  const u = Number(uniqueReaders || 0);
+  const h = Number(totalHits || 0);
+  if (u <= 0 && h <= 0) return 0;
+  const score = u * 2 + Math.min(u * 4, h);
+  if (score <= 4) return 1;
+  if (score <= 12) return 2;
+  if (score <= 28) return 3;
+  return 4;
+}
+
+function mtBuildReaderHeatmap(daysCount, viewerAnonId) {
+  const totalDays = Math.max(7, Math.min(140, Number(daysCount) || 84));
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const sheet = ss.getSheetByName(MT_SHEETS.reader_stats);
+
+  const byDate = {};
+  const myDateSet = {};
+  if (sheet) {
+    const rows = sheet.getDataRange().getValues();
+    for (let r = 1; r < rows.length; r++) {
+      const d = mtFormatSheetDateKey(rows[r][0]);
+      const aid = String(rows[r][1] || '').trim();
+      const hits = Number(rows[r][2] || 1);
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(d) || !aid) continue;
+      if (!byDate[d]) byDate[d] = { u: 0, h: 0 };
+      byDate[d].u += 1;
+      byDate[d].h += Math.max(1, hits);
+      if (viewerAnonId && aid === viewerAnonId) {
+        myDateSet[d] = true;
+      }
+    }
+  }
+
+  // JST基準で過去 totalDays 日分の配列を生成（古い→新しい順）
+  const now = new Date();
+  const todayStr = mtGetJstDateString(now);
+  const days = [];
+  for (let i = totalDays - 1; i >= 0; i--) {
+    const dt = new Date(now.getTime() - i * 86400 * 1000);
+    const key = mtGetJstDateString(dt);
+    const stat = byDate[key];
+    days.push({
+      date: key,
+      level: stat ? mtComputeActivityLevel(stat.u, stat.h) : 0
+    });
+  }
+
+  const todayStat = byDate[todayStr];
+  const todayLevel = todayStat ? mtComputeActivityLevel(todayStat.u, todayStat.h) : 0;
+  const myDates = Object.keys(myDateSet).sort();
+  const myDaysCount = myDates.length;
+  let rankLabel = '';
+  if (viewerAnonId) {
+    if (myDaysCount >= 30) rankLabel = '固定ハンドル級';
+    else if (myDaysCount >= 10) rankLabel = '常連';
+    else if (myDaysCount >= 3) rankLabel = '住民';
+    else if (myDaysCount >= 1) rankLabel = '新参';
+  }
+
+  return {
+    today: todayStr,
+    todayLevel,
+    days,
+    myDates,
+    rankLabel
+  };
+}
+
+function mtGetReaderHeatmapCached(daysCount) {
+  const n = Number(daysCount) || 84;
+  const cache = CacheService.getScriptCache();
+  const key = `reader_heatmap_v1_${n}`;
+  const cached = cache.get(key);
+  if (cached) {
+    try {
+      return JSON.parse(cached);
+    } catch (_) {}
+  }
+  const hm = mtBuildReaderHeatmap(n, '');
+  try {
+    cache.put(key, JSON.stringify(hm), 120);
+  } catch (_) {}
+  return hm;
 }
 
 function mtSaveBacknumber(dailyEdition) {
