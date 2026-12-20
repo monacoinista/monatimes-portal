@@ -5,8 +5,10 @@
 .clasp.json
 CNAME
 index.html
+about.html
 gas/**
 node_modules/**
 README.md
+SOURCES.md
 HANDOFF.md
 AGENTS.md

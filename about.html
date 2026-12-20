@@ -1,0 +1,249 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>モナタイムズについて | The Mona Times</title>
+  <meta name="description" content="非公式モナコイン日刊情報紙「The Mona Times（モナタイムズ）」の創刊の背景・コンセプト・運営方針について。" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=UnifrakturMaguntia&family=Playfair+Display:wght@700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --paper: #f8f5ef;
+      --ink: #1a1816;
+      --muted: #5c564f;
+      --rule: #2c2824;
+      --rule-light: #d6cec2;
+      --accent: #8b2635;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--paper);
+      color: var(--ink);
+      font-family: "Hiragino Mincho ProN", "Yu Mincho", "Noto Serif JP", Georgia, serif;
+      line-height: 1.85;
+    }
+    .page {
+      max-width: 820px;
+      margin: 0 auto;
+      padding: 16px 18px 56px;
+    }
+    .masthead {
+      text-align: center;
+      border-top: 4px solid var(--rule);
+      border-bottom: 4px double var(--rule);
+      padding: 8px 8px 10px;
+      margin-bottom: 12px;
+    }
+    .masthead-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+      font-size: 0.68rem;
+      letter-spacing: 0.18em;
+      color: var(--muted);
+      font-family: "Playfair Display", Georgia, serif;
+      text-transform: uppercase;
+      border-bottom: 1px solid var(--rule-light);
+      padding-bottom: 4px;
+      margin-bottom: 6px;
+    }
+    .masthead h1 {
+      margin: 2px 0 4px;
+      font-family: "UnifrakturMaguntia", "Playfair Display", Georgia, "Times New Roman", serif;
+      font-weight: 400;
+      font-size: clamp(2rem, 5.5vw, 3.1rem);
+      letter-spacing: 0.03em;
+      line-height: 1.05;
+    }
+    .masthead h1 a {
+      color: var(--ink);
+      text-decoration: none;
+    }
+    .masthead-sub {
+      font-size: 0.74rem;
+      letter-spacing: 0.16em;
+      color: var(--muted);
+      font-family: system-ui, -apple-system, sans-serif;
+    }
+    .nav-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      border-bottom: 1px solid var(--rule);
+      padding-bottom: 8px;
+      margin-bottom: 24px;
+      font-family: system-ui, -apple-system, sans-serif;
+      font-size: 0.82rem;
+    }
+    .back-link {
+      color: var(--accent);
+      font-weight: 700;
+      text-decoration: none;
+    }
+    .back-link:hover { text-decoration: underline; }
+    .kicker {
+      display: inline-block;
+      background: var(--ink);
+      color: #fff;
+      font-family: system-ui, -apple-system, sans-serif;
+      font-size: 0.75rem;
+      font-weight: 700;
+      letter-spacing: 0.14em;
+      padding: 3px 10px;
+      margin-bottom: 10px;
+    }
+    .editorial-title {
+      margin: 0 0 8px;
+      font-size: clamp(1.45rem, 4vw, 2rem);
+      line-height: 1.35;
+      border-bottom: 2px solid var(--rule);
+      padding-bottom: 12px;
+    }
+    .editorial-lead {
+      font-size: 1rem;
+      color: #2f2b27;
+      background: #fbf9f5;
+      border-left: 4px solid var(--accent);
+      border-top: 1px solid var(--rule-light);
+      border-right: 1px solid var(--rule-light);
+      border-bottom: 1px solid var(--rule-light);
+      padding: 14px 16px;
+      margin: 18px 0 24px;
+    }
+    section.block {
+      margin-bottom: 26px;
+    }
+    section.block h2 {
+      font-size: 1.15rem;
+      margin: 0 0 10px;
+      padding-bottom: 4px;
+      border-bottom: 1px solid var(--rule);
+      letter-spacing: 0.06em;
+    }
+    section.block p {
+      margin: 0 0 12px;
+      font-size: 0.96rem;
+      text-align: justify;
+    }
+    section.block ul {
+      margin: 8px 0 12px;
+      padding-left: 1.3em;
+      font-size: 0.93rem;
+    }
+    section.block li {
+      margin-bottom: 6px;
+    }
+    .info-box {
+      border: 2px solid var(--rule);
+      background: #fbf9f5;
+      padding: 14px 18px;
+      margin-top: 24px;
+      font-family: system-ui, -apple-system, sans-serif;
+      font-size: 0.85rem;
+    }
+    .info-box h3 {
+      margin: 0 0 8px;
+      font-size: 0.92rem;
+      color: var(--accent);
+      letter-spacing: 0.06em;
+    }
+    .info-box a {
+      color: var(--accent);
+    }
+    footer {
+      margin-top: 36px;
+      padding-top: 14px;
+      border-top: 2px solid var(--rule);
+      text-align: center;
+      font-family: system-ui, -apple-system, sans-serif;
+      font-size: 0.78rem;
+      color: var(--muted);
+    }
+    footer a {
+      color: var(--accent);
+      margin: 0 8px;
+    }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <header class="masthead">
+      <div class="masthead-top">
+        <span>EST. 2026</span>
+        <span>ABOUT THE MONA TIMES</span>
+        <span>PORTAL.N-ISTA.ORG</span>
+      </div>
+      <h1><a href="./">The Mona Times</a></h1>
+      <div class="masthead-sub">モナタイムズ — 非公式モナコイン日刊情報紙</div>
+    </header>
+
+    <div class="nav-bar">
+      <a class="back-link" href="./">← 朝刊トップ紙面へ戻る</a>
+      <span>創刊の辞・サイトについて</span>
+    </div>
+
+    <article>
+      <span class="kicker">ABOUT US — 創刊の背景</span>
+      <h1 class="editorial-title">モナコインの「いま」を、毎朝ひと目で感じられる場所をつくりたくて。</h1>
+
+      <div class="editorial-lead">
+        The Mona Times（モナタイムズ）は、モナコイン界隈のブログ・掲示板・モナカード・ゲーム・ブロックチェーンの動きを自動で集め、ひとつの「新聞」として届ける非公式ポータルサイトです。
+      </div>
+
+      <section class="block">
+        <h2>1. このサイトを作った背景</h2>
+        <p>
+          モナコイン界隈には、もなとーくやモナ茶屋、モナレッジでの発信、新しいモナカードやもなこっとへの出品、モナダムの熱い対戦、モナキャラットの誕生、そして止まることなく積まれ続けるブロックチェーンなど、いまも毎日のように誰かの創作や活動が生まれています。
+        </p>
+        <p>
+          一方で、それぞれのサービスやサイトが独立して動いているため、「最近モナコイン界隈で何が起きているのか」「新しくどんなカードや記事が出たのか」をひと目で追いかけにくい状態にもなっていました。とくに久しぶりに界隈をのぞいた人や、毎日あちこちを巡回する時間がない人にとっては、街のあたたかさや活気に気づきにくいのがもったいないと感じたのが出発点です。
+        </p>
+        <p>
+          そこで、「昔ながらの朝刊を開くように、ここを 1 ページ開くだけで今日のモナコイン界隈の空気がわかる場所」を目指して、モナタイムズを立ち上げました。
+        </p>
+      </section>
+
+      <section class="block">
+        <h2>2. 大切にしているコンセプト</h2>
+        <ul>
+          <li><strong>「新聞を開く楽しさ」を残す：</strong>最新ニュースだけでなく、モナダムの対戦をスポーツ面のように紹介したり、日替わりの「モナコイン天気予報」「天声モナ語」「今日の流石兄弟 4 コマ」を添えたりすることで、静かな日でもちょっと寄りたくなる紙面を目指しています。</li>
+          <li><strong>無理なく続けられる自動運用：</strong>人力のまとめサイトは更新が止まりやすいため、自動巡回と AI による補助要約を組み合わせ、長く動き続けられる仕組みを重視しています。</li>
+          <li><strong>プライバシーと透明性：</strong>公開紙面には個人のウォレットアドレスを掲載しません。ウォレット連携機能で入力したアドレスも閲覧者の端末内にのみ保存し、運営側シートには記録しません。また、巡回対象や除外ルールは GitHub 上で公開しています。</li>
+        </ul>
+      </section>
+
+      <section class="block">
+        <h2>3. 非公式・免責について</h2>
+        <p>
+          モナタイムズは有志による非公式の情報紙であり、モナコイン公式プロジェクトや各掲載サービスの公式見解を代表するものではありません。記事の要約・AI 生成コラム・オンチェーン概況には誤りや遅延が含まれる場合がありますので、正確な情報や取引判断は必ず各リンク先の一次情報をご確認ください。
+        </p>
+      </section>
+
+      <div class="info-box">
+        <h3>関連リンク・掲載依頼</h3>
+        <p style="margin:0 0 6px;">
+          巡回しているサイト・サービスの一覧は GitHub で公開しています：<br />
+          <a href="https://github.com/monacoinista/monatimes-portal/blob/main/SOURCES.md" target="_blank" rel="noopener noreferrer">巡回ソース一覧（SOURCES.md / GitHub）</a>
+        </p>
+        <p style="margin:0;">
+          「自分のサイトや企画も載せてほしい」「掲載内容の修正・取り下げをお願いしたい」といったご連絡は、管理者の X（旧 Twitter）DM までお気軽にどうぞ：<br />
+          <a href="https://x.com/MONACOINISTA" target="_blank" rel="noopener noreferrer">https://x.com/MONACOINISTA</a>
+        </p>
+      </div>
+    </article>
+
+    <footer>
+      <a href="./">朝刊トップ紙面</a>
+      <a href="https://github.com/monacoinista/monatimes-portal/blob/main/SOURCES.md" target="_blank" rel="noopener noreferrer">巡回ソース一覧</a>
+      <a href="https://x.com/MONACOINISTA" target="_blank" rel="noopener noreferrer">X（DM）</a>
+    </footer>
+  </div>
+</body>
+</html>

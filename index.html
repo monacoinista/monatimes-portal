@@ -101,7 +101,8 @@
         max-width: 100%;
       }
       .daily-corners-mobile-only,
-      .mobile-daily-jump {
+      .mobile-daily-jump,
+      .mobile-daily-fab {
         display: none !important;
       }
     }
@@ -365,6 +366,128 @@
       background: #fbf9f5;
       padding: 12px 14px;
       margin-bottom: 20px;
+    }
+    .update-banner-box {
+      border: 2px solid var(--accent);
+      background: #fffdf9;
+      padding: 10px 12px;
+      margin-bottom: 16px;
+      font-family: system-ui, -apple-system, sans-serif;
+    }
+    .update-banner-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 8px;
+      padding-bottom: 5px;
+      border-bottom: 1px solid var(--rule-light);
+    }
+    .update-banner-title {
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: var(--accent);
+      letter-spacing: 0.08em;
+    }
+    .update-banner-clear {
+      background: none;
+      border: 1px solid var(--rule-light);
+      color: var(--muted);
+      font-size: 0.7rem;
+      padding: 2px 7px;
+      cursor: pointer;
+    }
+    .update-banner-clear:hover {
+      border-color: var(--ink);
+      color: var(--ink);
+    }
+    .update-banner-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .update-banner-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 10px;
+      padding-top: 6px;
+      border-top: 1px dotted var(--rule-light);
+    }
+    .update-banner-item:first-child {
+      padding-top: 0;
+      border-top: none;
+    }
+    .update-banner-main {
+      min-width: 0;
+      flex: 1;
+    }
+    .update-banner-meta {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.7rem;
+      color: var(--muted);
+      margin-bottom: 2px;
+    }
+    .update-banner-badge {
+      background: var(--accent);
+      color: #fff;
+      font-weight: 700;
+      padding: 1px 6px;
+      font-size: 0.66rem;
+    }
+    .update-banner-link {
+      color: var(--ink);
+      font-size: 0.88rem;
+      font-weight: 700;
+      text-decoration: none;
+      overflow-wrap: anywhere;
+    }
+    .update-banner-link:hover {
+      text-decoration: underline;
+    }
+    .update-banner-summary {
+      margin: 2px 0 0;
+      font-size: 0.76rem;
+      color: #3f3a35;
+      line-height: 1.45;
+      overflow-wrap: anywhere;
+    }
+    .update-dismiss-btn {
+      flex-shrink: 0;
+      background: #fff;
+      border: 1px solid var(--rule-light);
+      color: var(--muted);
+      font-size: 0.72rem;
+      line-height: 1;
+      padding: 5px 7px;
+      cursor: pointer;
+    }
+    .update-dismiss-btn:hover {
+      border-color: var(--ink);
+      color: var(--ink);
+      background: #f2ece2;
+    }
+    .update-restore-bar {
+      text-align: right;
+      margin: -6px 0 10px;
+      font-family: system-ui, -apple-system, sans-serif;
+      font-size: 0.72rem;
+    }
+    .update-restore-btn {
+      background: none;
+      border: none;
+      color: var(--muted);
+      text-decoration: underline;
+      cursor: pointer;
+      font-size: 0.72rem;
+      padding: 0;
+    }
+    .update-restore-btn:hover {
+      color: var(--ink);
     }
     .onchain-digest-header {
       display: flex;
@@ -710,6 +833,7 @@
       margin-top: 26px;
       padding-top: 18px;
       border-top: 3px double var(--rule);
+      scroll-margin-top: 72px;
     }
     .daily-corners-grid {
       display: grid;
@@ -826,6 +950,8 @@
     .sasuga-stage {
       text-align: center;
       padding-top: 4px;
+      max-width: 100%;
+      overflow-x: auto;
     }
     .sasuga-aa {
       margin: 0;
@@ -851,8 +977,9 @@
       justify-content: flex-end;
       align-items: center;
       flex-wrap: wrap;
-      gap: 8px;
+      gap: 6px 8px;
       margin-bottom: 10px;
+      max-width: 100%;
       font-family: system-ui, -apple-system, sans-serif;
       font-size: 0.76rem;
       color: var(--muted);
@@ -860,10 +987,27 @@
     .backnumber-select {
       font-family: system-ui, -apple-system, sans-serif;
       font-size: 0.76rem;
-      padding: 3px 8px;
+      padding: 4px 8px;
       border: 1px solid var(--rule);
       background: #fff;
       color: var(--ink);
+      max-width: 100%;
+      min-width: 0;
+      text-overflow: ellipsis;
+      overflow: hidden;
+    }
+    @media (max-width: 768px) {
+      .backnumber-bar {
+        justify-content: flex-start;
+        flex-direction: column;
+        align-items: stretch;
+        gap: 4px;
+      }
+      .backnumber-select {
+        width: 100%;
+        padding: 6px 8px;
+        font-size: 0.82rem;
+      }
     }
     .maintenance-box {
       border-top: 4px double var(--rule);
@@ -931,13 +1075,39 @@
       margin-top: 2px;
     }
     .tensei-section {
-      border-top: 2px solid var(--rule);
-      border-bottom: 2px solid var(--rule);
+      border: 2px solid var(--rule);
       border-left: 4px solid var(--ink);
       background: #fbf9f5;
       padding: 14px 18px;
       display: flex;
       flex-direction: column;
+    }
+    .mobile-daily-fab {
+      display: none;
+      align-items: center;
+      gap: 4px;
+      position: fixed;
+      right: 14px;
+      bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+      z-index: 40;
+      padding: 9px 14px;
+      border-radius: 999px;
+      border: 1.5px solid var(--paper);
+      background: var(--ink);
+      color: var(--paper);
+      font-family: system-ui, -apple-system, sans-serif;
+      font-size: 0.78rem;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      box-shadow: 0 3px 12px rgba(26, 24, 22, 0.28);
+      cursor: pointer;
+      transition: background 0.15s ease, transform 0.15s ease;
+    }
+    .mobile-daily-fab:active {
+      transform: scale(0.96);
+    }
+    .mobile-daily-fab.is-top {
+      background: var(--accent);
     }
     .tensei-header {
       display: flex;
@@ -982,7 +1152,7 @@
 
       <div class="meta-bar">
         <span id="edition-date">発行日: 読み込み中...</span>
-        <span id="edition-count">配信中</span>
+        <span><span id="edition-count">配信中</span><a href="./about.html" class="footer-link">モナタイムズについて</a></span>
       </div>
 
       <div id="weather-strip" class="weather-strip" aria-label="モナコイン天気予報"></div>
@@ -1050,34 +1220,25 @@
               <a href="https://monatalk.com/" target="_blank" rel="noopener noreferrer">もなとーく</a>
               <a href="https://monachaya.party/" target="_blank" rel="noopener noreferrer">モナ茶屋</a>
               <a href="https://monaledge.com/" target="_blank" rel="noopener noreferrer">monaledge</a>
+              <a href="https://note.com/jungjung" target="_blank" rel="noopener noreferrer">じゅんじゅん(note)</a>
+              <a href="https://blog.n-ista.org/2018/06/201411.html" target="_blank" rel="noopener noreferrer">モナコイン史</a>
             </div>
           </div>
           <div class="footer-dir-group">
             <h4>モナパ・カード</h4>
             <div class="footer-dir-links">
-              <a href="https://monapalette.komikikaku.com/" target="_blank" rel="noopener noreferrer">モナパレット</a>
               <a href="https://card.mona.jp/" target="_blank" rel="noopener noreferrer">MONACARD</a>
               <a href="https://mona-tools.com/" target="_blank" rel="noopener noreferrer">Mona tools</a>
               <a href="https://monacotto.monatoka.com/" target="_blank" rel="noopener noreferrer">もなこっと</a>
-              <a href="https://monabless.monatrust.com/" target="_blank" rel="noopener noreferrer">モナブレス</a>
+              <a href="https://monacharat.komikikaku.com/" target="_blank" rel="noopener noreferrer">モナキャラット</a>
             </div>
           </div>
           <div class="footer-dir-group">
             <h4>ゲーム・バトル</h4>
             <div class="footer-dir-links">
               <a href="https://knightsofmonadom.monatoka.com/" target="_blank" rel="noopener noreferrer">モナダム</a>
-              <a href="https://card.n-ista.org/" target="_blank" rel="noopener noreferrer">もなこいにむ</a>
-              <a href="https://monamonbattle.mona.jp/" target="_blank" rel="noopener noreferrer">モナーアイランド</a>
+              <a href="https://wikiwiki.jp/monadom/" target="_blank" rel="noopener noreferrer">モナダム Wiki</a>
               <a href="https://chronicle.coin-yomoyama.site/" target="_blank" rel="noopener noreferrer">Monacard chronicle</a>
-            </div>
-          </div>
-          <div class="footer-dir-group">
-            <h4>ツール・お遊び</h4>
-            <div class="footer-dir-links">
-              <a href="https://monalist.komikikaku.com/" target="_blank" rel="noopener noreferrer">ほしいMONAリスト</a>
-              <a href="https://summerm.net/monaquiz/" target="_blank" rel="noopener noreferrer">モナクイズ</a>
-              <a href="https://monanosu.kotaroo.work/" target="_blank" rel="noopener noreferrer">モナの巣</a>
-              <a href="https://spacemona.komikikaku.com/" target="_blank" rel="noopener noreferrer">宇宙Wallet</a>
             </div>
           </div>
         </div>
@@ -1086,14 +1247,19 @@
         </div>
       </section>
       The Mona Times（モナタイムズ）— 自動巡回＋AIひと言解説による非公式モナコイン情報紙
+      <a class="footer-link" href="./about.html">モナタイムズについて</a>
+      <a class="footer-link" href="https://github.com/monacoinista/monatimes-portal/blob/main/SOURCES.md" target="_blank" rel="noopener noreferrer">巡回ソース一覧（GitHub）</a>
       <a class="footer-link" href="https://x.com/MONACOINISTA" target="_blank" rel="noopener noreferrer">掲載依頼・情報提供（XのDM）</a>
     </footer>
   </div>
+
+  <button id="mobile-daily-fab" class="mobile-daily-fab" type="button" onclick="handleMobileDailyFab()" aria-label="4コマ・天声モナ語へ移動">4コマ・天声モナ語 ↓</button>
 
   <script>
     const GAS_API_URL = 'https://script.google.com/macros/s/AKfycbz3mA7vy5xVjY6789870DnpZhR0-IfaOujjy19RN7fzN3JYSYLB_65zSuY9Gy68P-iHOg/exec';
     const WALLET_STORAGE_KEY = 'monatimes_wallet_address';
     const FEED_CACHE_KEY = 'monatimes_feed_cache_v1';
+    const DISMISSED_UPDATES_KEY = 'monatimes_dismissed_updates_v1';
     const MAINTENANCE_MODE = false; // true にすると手動でメンテナンス中画面を表示
     const MAINTENANCE_MESSAGE = 'ただいま紙面・システムの調整を行っております。しばらくしてから再読み込みしてください。';
     const MIN_PUBLISHED_MS = new Date('2026-01-01T00:00:00+09:00').getTime();
@@ -1103,10 +1269,15 @@
     let monadomSpotlight = null;
     let featuredMonacards = [];
     let featuredMonacotto = [];
+    let featuredMonacharat = [];
     let featuredOnchain = [];
     let featuredMonachaya = [];
     let featuredMonatalk = [];
+    let featuredMonaledge = [];
+    let featuredMonadomWiki = [];
+    let featuredNoteJungjung = [];
     let featuredChronicle = [];
+    let featuredUpdates = [];
     let dailyEdition = null;
     let selectedDailyDate = '';
     let backnumberDates = [];
@@ -1149,6 +1320,102 @@
       return s.slice(0, 8) + '…' + s.slice(-6);
     }
 
+    function getUpdateItemKey(item) {
+      return String((item && (item.updateId || item.url || item.title)) || '').trim();
+    }
+
+    function getDismissedUpdateSet() {
+      try {
+        const raw = localStorage.getItem(DISMISSED_UPDATES_KEY);
+        const arr = raw ? JSON.parse(raw) : [];
+        return new Set(Array.isArray(arr) ? arr.map(String) : []);
+      } catch (_) {
+        return new Set();
+      }
+    }
+
+    function saveDismissedUpdateSet(setObj) {
+      try {
+        const arr = Array.from(setObj).slice(-100);
+        localStorage.setItem(DISMISSED_UPDATES_KEY, JSON.stringify(arr));
+      } catch (_) {}
+    }
+
+    function dismissUpdateItem(key) {
+      if (!key) return;
+      const setObj = getDismissedUpdateSet();
+      setObj.add(String(key));
+      saveDismissedUpdateSet(setObj);
+      render();
+    }
+
+    function dismissAllUpdates() {
+      const setObj = getDismissedUpdateSet();
+      const list = featuredUpdates.length ? featuredUpdates : featuredChronicle;
+      list.forEach(item => {
+        const k = getUpdateItemKey(item);
+        if (k) setObj.add(k);
+      });
+      saveDismissedUpdateSet(setObj);
+      render();
+    }
+
+    function restoreDismissedUpdates() {
+      try {
+        localStorage.removeItem(DISMISSED_UPDATES_KEY);
+      } catch (_) {}
+      render();
+    }
+
+    function buildUpdateBannerHtml() {
+      const pool = sortByNewest(featuredUpdates.length ? featuredUpdates : featuredChronicle);
+      if (!pool.length) return '';
+      const dismissed = getDismissedUpdateSet();
+      const unread = pool.filter(item => !dismissed.has(getUpdateItemKey(item)));
+      const dismissedCount = pool.length - unread.length;
+
+      if (!unread.length) {
+        return dismissedCount > 0
+          ? `<div class="update-restore-bar"><button type="button" class="update-restore-btn" onclick="restoreDismissedUpdates()">既読のアプデ・お知らせを再表示（${dismissedCount}件）</button></div>`
+          : '';
+      }
+
+      const itemsHtml = unread.slice(0, 5).map(item => {
+        const key = getUpdateItemKey(item);
+        const dateText = formatDate(getItemDate(item));
+        return `
+          <div class="update-banner-item">
+            <div class="update-banner-main">
+              <div class="update-banner-meta">
+                <span class="update-banner-badge">${escapeHtml(item.source || 'お知らせ')}</span>
+                <span>${escapeHtml(dateText)}</span>
+              </div>
+              <a class="update-banner-link" href="${escapeAttr(safeUrl(item.url))}" target="_blank" rel="noopener noreferrer">${escapeHtml(item.title || '')}</a>
+              ${item.summary ? `<p class="update-banner-summary">${escapeHtml(item.summary)}</p>` : ''}
+            </div>
+            <button type="button" class="update-dismiss-btn" onclick="dismissUpdateItem('${escapeAttr(key.replace(/\\/g, '\\\\').replace(/'/g, "\\'"))}')" title="既読にして非表示" aria-label="既読にして非表示">× 既読</button>
+          </div>
+        `;
+      }).join('');
+
+      const clearAllBtn = unread.length >= 2
+        ? `<button type="button" class="update-banner-clear" onclick="dismissAllUpdates()">すべて既読にして隠す</button>`
+        : '';
+      const restoreHint = dismissedCount > 0
+        ? `<button type="button" class="update-banner-clear" onclick="restoreDismissedUpdates()">既読を再表示(${dismissedCount})</button>`
+        : '';
+
+      return `
+        <section class="update-banner-box" aria-label="コンテンツ・アプデ速報">
+          <div class="update-banner-header">
+            <span class="update-banner-title">★ コンテンツ・アプデ速報</span>
+            <span style="display:flex; gap:6px; flex-wrap:wrap;">${restoreHint}${clearAllBtn}</span>
+          </div>
+          <div class="update-banner-list">${itemsHtml}</div>
+        </section>
+      `;
+    }
+
     function buildOnchainDigestBoxHtml(digest, showTabLink = false) {
       if (!digest || !digest.summary) return '';
       const metaParts = [];
@@ -1175,6 +1442,7 @@
       });
       currentType = type;
       render();
+      updateMobileDailyFab();
     }
 
     function normalizeSourceLabel(item) {
@@ -1258,14 +1526,15 @@
 
       const merged = [];
       const seenBaseUrl = new Set();
-      const all = sortByNewest([...featuredMonatalk, ...featuredMonachaya, ...featuredChronicle, ...baseSiteItems]);
+      const all = sortByNewest([...featuredMonatalk, ...featuredMonachaya, ...featuredMonaledge, ...featuredMonadomWiki, ...featuredNoteJungjung, ...featuredUpdates, ...featuredChronicle, ...baseSiteItems]);
       for (const item of all) {
         const rawUrl = String(item.url || '').trim();
-        const rawSrc = String(item.source || '').trim();
-        if (/モナレッジ|monaledge/i.test(rawSrc + ' ' + rawUrl)) continue;
-        const baseKey = rawUrl.replace(/#.*$/, '');
+        const baseKey = item.kind === 'update' && item.updateId
+          ? `update:${item.updateId}`
+          : rawUrl.replace(/#.*$/, '');
         if (hasTalkArticles && /^https?:\/\/monatalk\.com\/?$/i.test(baseKey)) continue;
         if (hasChayaThreads && /^https?:\/\/monachaya\.party\/?$/i.test(baseKey)) continue;
+        if (/^https?:\/\/monaledge\.com\/?$/i.test(baseKey)) continue;
         if (baseKey && seenBaseUrl.has(baseKey)) continue;
         if (baseKey) seenBaseUrl.add(baseKey);
         merged.push(item);
@@ -1307,8 +1576,8 @@
         })
         .sort((a, b) => scoreMonachayaThread(b) - scoreMonachayaThread(a));
 
-      // 3. その他Webサイト（モナレッジ・秘密結社にすた等・最大2件）
-      const otherSitePool = sortByNewest(allSite.filter(i => !isMonatalkArticle(i) && !isMonachayaThread(i)));
+      // 3. その他Webサイト（秘密結社にすた等・最大2件。上部アプデ速報バナー項目は重複回避）
+      const otherSitePool = sortByNewest(allSite.filter(i => !isMonatalkArticle(i) && !isMonachayaThread(i) && i.kind !== 'update'));
 
       // 4. 新着Monacard（最大3件）・オンチェーン注目イベント（ある場合のみ最大1件）
       const cardItems = allItems.filter(i => i.type === 'monacard');
@@ -1331,6 +1600,7 @@
       otherSitePool.slice(0, 2).forEach(pushUnique);
       cardsPool.slice(0, 2).forEach(pushUnique);
       sortByNewest(featuredMonacotto).slice(0, 2).forEach(pushUnique);
+      sortByNewest(featuredMonacharat).slice(0, 1).forEach(pushUnique);
       onchainPool.slice(0, 1).forEach(pushUnique);
 
       // 最終的に全体を日時の新しい順で並べて、最新の動きが1面トップに来るようにする
@@ -1382,7 +1652,11 @@
       updateStickySideOffset();
     }
 
-    window.addEventListener('resize', updateStickySideOffset);
+    window.addEventListener('resize', () => {
+      updateStickySideOffset();
+      updateMobileDailyFab();
+    });
+    window.addEventListener('scroll', updateMobileDailyFab, { passive: true });
 
     async function selectBacknumberDate(dateStr) {
       selectedDailyDate = dateStr || '';
@@ -1424,7 +1698,40 @@
       setTimeout(() => {
         const target = document.getElementById('daily-corners');
         if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        setTimeout(updateMobileDailyFab, 350);
       }, 60);
+    }
+
+    function updateMobileDailyFab() {
+      const fab = document.getElementById('mobile-daily-fab');
+      if (!fab) return;
+      if (!dailyEdition || (!dailyEdition.sasuga && !dailyEdition.column)) {
+        fab.style.display = 'none';
+        return;
+      }
+      fab.style.display = 'inline-flex';
+      const target = document.getElementById('daily-corners');
+      const atDaily = Boolean(target && target.getBoundingClientRect().top <= window.innerHeight * 0.65);
+      if (atDaily) {
+        fab.dataset.mode = 'top';
+        fab.textContent = '↑ トップへ';
+        fab.setAttribute('aria-label', 'ページ上部へ戻る');
+        fab.classList.add('is-top');
+      } else {
+        fab.dataset.mode = 'daily';
+        fab.textContent = '4コマ・天声モナ語 ↓';
+        fab.setAttribute('aria-label', '4コマ・天声モナ語へ移動');
+        fab.classList.remove('is-top');
+      }
+    }
+
+    function handleMobileDailyFab() {
+      const fab = document.getElementById('mobile-daily-fab');
+      if (fab && fab.dataset.mode === 'top') {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+        return;
+      }
+      jumpToDailyCorners();
     }
 
     function renderWeatherStrip(daily) {
@@ -1432,14 +1739,16 @@
       if (!el) return;
       if (!daily || !daily.weather) {
         el.style.display = 'none';
+        updateMobileDailyFab();
         return;
       }
       const w = daily.weather;
       el.style.display = 'flex';
       el.innerHTML = `
         <span class="weather-strip-main">モナコイン天気予報（${escapeHtml(daily.date || '')}）：${escapeHtml(w.icon || '☀️')} ${escapeHtml(w.label || '')}</span>
-        <span class="weather-strip-comment">${escapeHtml(w.comment || '')}<button type="button" class="footer-link mobile-daily-jump" onclick="jumpToDailyCorners()">↓ 4コマ・天声モナ語</button></span>
+        <span class="weather-strip-comment">${escapeHtml(w.comment || '')}</span>
       `;
+      updateMobileDailyFab();
     }
 
     function buildDailyCornerParts(daily, idPrefix = 'main') {
@@ -1606,7 +1915,15 @@
         `
         : '';
 
-      container.innerHTML = (duelsHtml + cardsHtml) || '<p style="text-align:center; color:#5c564f;">取得できるモナダム情報がありませんでした。</p>';
+      const wikiUpdates = Array.isArray(data.wikiUpdates) ? data.wikiUpdates : [];
+      const wikiHtml = wikiUpdates.length
+        ? `
+          <h2 class="section-heading">モナダム Wiki 新着更新 <small>${wikiUpdates.length}件</small></h2>
+          <div class="grid">${wikiUpdates.map(buildArticleCardHtml).join('')}</div>
+        `
+        : '';
+
+      container.innerHTML = (duelsHtml + cardsHtml + wikiHtml) || '<p style="text-align:center; color:#5c564f;">取得できるモナダム情報がありませんでした。</p>';
     }
 
     async function fetchMonadomLive(container) {
@@ -1621,7 +1938,8 @@
         const data = await res.json();
         liveMonadomData = {
           duels: Array.isArray(data.duels) ? data.duels : [],
-          cards: Array.isArray(data.cards) ? data.cards : []
+          cards: Array.isArray(data.cards) ? data.cards : [],
+          wikiUpdates: Array.isArray(data.wikiUpdates) ? data.wikiUpdates : []
         };
         if (currentType !== 'monadom') return;
         renderMonadomSection(container, liveMonadomData);
@@ -1635,11 +1953,19 @@
     function renderMonacardSection(container, data) {
       const cards = sortByNewest(Array.isArray(data.items) ? data.items : []);
       const cotto = Array.isArray(data.monacotto) ? data.monacotto : [];
+      const charat = Array.isArray(data.monacharat) ? data.monacharat : [];
 
       const cottoHtml = cotto.length
         ? `
           <h2 class="section-heading">もなこっと新着出品（販売中・完売ニュース） <small>${cotto.length}件</small></h2>
           <div class="grid">${cotto.map(buildArticleCardHtml).join('')}</div>
+        `
+        : '';
+
+      const charatHtml = charat.length
+        ? `
+          <h2 class="section-heading">モナキャラット新着誕生 <small>${charat.length}体</small></h2>
+          <div class="grid">${charat.map(buildArticleCardHtml).join('')}</div>
         `
         : '';
 
@@ -1650,7 +1976,7 @@
         `
         : '';
 
-      container.innerHTML = (cottoHtml + cardsHtml) || '<p style="text-align:center; color:#5c564f;">取得できるモナカード情報がありませんでした。</p>';
+      container.innerHTML = (cottoHtml + charatHtml + cardsHtml) || '<p style="text-align:center; color:#5c564f;">取得できるモナカード情報がありませんでした。</p>';
     }
 
     async function fetchMonacardLive(container) {
@@ -1658,14 +1984,15 @@
         renderMonacardSection(container, liveMonacardData);
         return;
       }
-      container.innerHTML = '<p style="text-align:center; color:#5c564f;">新着モナカード・もなこっと出品を読み込み中...</p>';
+      container.innerHTML = '<p style="text-align:center; color:#5c564f;">新着モナカード・もなこっと出品・モナキャラットを読み込み中...</p>';
       try {
         const res = await fetch(`${GAS_API_URL}?action=monacard`);
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const data = await res.json();
         liveMonacardData = {
           items: Array.isArray(data.items) ? data.items : [],
-          monacotto: Array.isArray(data.monacotto) ? data.monacotto : []
+          monacotto: Array.isArray(data.monacotto) ? data.monacotto : [],
+          monacharat: Array.isArray(data.monacharat) ? data.monacharat : []
         };
         if (currentType !== 'monacard') return;
         renderMonacardSection(container, liveMonacardData);
@@ -1751,7 +2078,7 @@
 
       if (currentType === 'all') {
         const balanced = buildBalancedFrontPageItems();
-        const topHeaderHtml = buildOnchainDigestBoxHtml(onchainDigest, true);
+        const topHeaderHtml = buildUpdateBannerHtml() + buildOnchainDigestBoxHtml(onchainDigest, true);
         const sportsHtml = buildMonadomSpotlightHtml(monadomSpotlight);
         const dailyFooterHtml = buildDailyCornersHtml(dailyEdition);
         if (!balanced.length) {
@@ -2045,12 +2372,15 @@
       e.target.classList.add('active');
       currentType = e.target.dataset.type;
       render();
+      updateMobileDailyFab();
     });
 
     function renderMaintenanceScreen(customMsg) {
       const container = document.getElementById('content');
       const walletPanel = document.getElementById('wallet-panel');
       if (walletPanel) walletPanel.style.display = 'none';
+      const fab = document.getElementById('mobile-daily-fab');
+      if (fab) fab.style.display = 'none';
       renderSideRails(null);
       const msg = customMsg || MAINTENANCE_MESSAGE;
       const monaAa = [
@@ -2078,10 +2408,15 @@
       monadomSpotlight = data.monadomSpotlight || null;
       featuredMonacards = Array.isArray(data.featuredMonacards) ? data.featuredMonacards : [];
       featuredMonacotto = Array.isArray(data.featuredMonacotto) ? data.featuredMonacotto : [];
+      featuredMonacharat = Array.isArray(data.featuredMonacharat) ? data.featuredMonacharat : [];
       featuredOnchain = Array.isArray(data.featuredOnchain) ? data.featuredOnchain : [];
       featuredMonachaya = Array.isArray(data.featuredMonachaya) ? data.featuredMonachaya : [];
       featuredMonatalk = Array.isArray(data.featuredMonatalk) ? data.featuredMonatalk : [];
+      featuredMonaledge = Array.isArray(data.featuredMonaledge) ? data.featuredMonaledge : [];
+      featuredMonadomWiki = Array.isArray(data.featuredMonadomWiki) ? data.featuredMonadomWiki : [];
+      featuredNoteJungjung = Array.isArray(data.featuredNoteJungjung) ? data.featuredNoteJungjung : [];
       featuredChronicle = Array.isArray(data.featuredChronicle) ? data.featuredChronicle : [];
+      featuredUpdates = Array.isArray(data.featuredUpdates) ? data.featuredUpdates : [];
       dailyEdition = data.dailyEdition || null;
       backnumberDates = Array.isArray(data.backnumberDates) ? data.backnumberDates : [];
       if (dailyEdition && dailyEdition.date && !backnumberDates.some(b => b.date === dailyEdition.date)) {
