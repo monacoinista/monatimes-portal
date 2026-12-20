@@ -52,16 +52,10 @@ function doGet(e) {
     return mtJsonResponse(mtGetSnapshotOrRefresh('monacard_feed'));
   }
 
-  // 3. AIソース操作案の作成（GETでは管理キーを受け取らず簡易案のみ返却）
-  if (action === 'source_plan') {
-    const instruction = String(params.instruction || '').trim();
-    const plan = mtBuildFallbackPlan(instruction);
-    return mtJsonResponse({ ok: true, usedAI: false, plan });
-  }
-
-  // 4. 公開紙面フィード（事前保存済みの総合面スナップショットを同梱・閲覧時は外部通信ゼロ）
+  // 3. 公開紙面フィード（事前保存済みの総合面スナップショット＆日替わり朝刊コーナーを同梱・閲覧時は外部通信ゼロ）
   const items = mtReadItemsSheet();
   const frontExtras = mtGetSnapshotOrRefresh('front_extras') || {};
+  const dailyEdition = mtReadSnapshotFromSheet('daily_edition') || frontExtras.dailyEdition || null;
   return mtJsonResponse({
     updatedAt: frontExtras.updatedAt || new Date().toISOString(),
     count: items.length,
@@ -71,44 +65,14 @@ function doGet(e) {
     featuredOnchain: frontExtras.featuredOnchain || [],
     featuredMonachaya: frontExtras.featuredMonachaya || [],
     featuredMonatalk: frontExtras.featuredMonatalk || [],
+    dailyEdition,
     items
   });
 }
 
-function doPost(e) {
-  try {
-    const body = JSON.parse((e && e.postData && e.postData.contents) || '{}');
-    const adminKey = PropertiesService.getScriptProperties().getProperty('ADMIN_KEY') || '';
-    const isAuthorized = Boolean(adminKey && body.key === adminKey);
-
-    // AIソース操作案の作成（管理キーはURLクエリではなくPOSTボディで受信）
-    if (body.action === 'source_plan') {
-      const instruction = String(body.instruction || '').trim();
-      if (!instruction) {
-        return mtJsonResponse({ ok: false, error: 'instruction is required' });
-      }
-      const sources = isAuthorized ? mtReadSourcesSheet() : [];
-      const plan = isAuthorized
-        ? mtPlanSourceChangeWithAI(instruction, sources)
-        : mtBuildFallbackPlan(instruction);
-      return mtJsonResponse({ ok: true, usedAI: isAuthorized, plan });
-    }
-
-    if (!isAuthorized) {
-      return mtJsonResponse({ ok: false, error: 'unauthorized' });
-    }
-
-    if (body.action === 'apply_source' && body.plan) {
-      const result = mtApplySourcePlanToSheet(body.plan);
-      mtAppendLog('apply_source', JSON.stringify(body.plan));
-      return mtJsonResponse({ ok: true, result });
-    }
-
-    return mtJsonResponse({ ok: false, error: 'unknown action' });
-  } catch (err) {
-    mtAppendLog('doPost_error', String(err.message || err));
-    return mtJsonResponse({ ok: false, error: String(err.message || err) });
-  }
+function doPost() {
+  // 公開Webフォーム経由のソース編集機能は廃止（管理はシート／ローカル環境から実施）
+  return mtJsonResponse({ ok: false, error: 'method not allowed' });
 }
 
 // 12時間トリガーから呼ぶメイン関数
@@ -273,11 +237,172 @@ function runCrawlAndSummarize() {
   }
 }
 
-const MT_SNAPSHOT_VERSION = 4;
+const MT_SNAPSHOT_VERSION = 5;
+
+function mtGetJstDateString(dateObj) {
+  const d = dateObj || new Date();
+  return Utilities.formatDate(d, 'Asia/Tokyo', 'yyyy-MM-dd');
+}
+
+function mtBuildFallbackDailyEdition(jstDate, ctx) {
+  const topTalk = (ctx.monatalk && ctx.monatalk[0] && ctx.monatalk[0].title) || 'モナコイン界隈の最新トピック';
+  const topChaya = (ctx.monachaya && ctx.monachaya[0] && ctx.monachaya[0].title) || 'モナ茶屋の話題スレ';
+  const topCard = (ctx.monacards && ctx.monacards[0] && ctx.monacards[0].title) || '新着モナカード';
+  const duelTitle = (ctx.duel && ctx.duel.title) || 'モナダムの熱戦';
+  const blockH = (ctx.network && ctx.network.blockHeight) ? `#${ctx.network.blockHeight}` : '順調稼働中';
+  const activeCount = (ctx.monachaya || []).filter(t => Number(t.postCount || 0) >= 1).length;
+  const duelCount = (ctx.duels || []).length;
+  const cardCount = (ctx.monacards || []).length;
+
+  let weatherIcon = '☀️';
+  let weatherLabel = '快晴';
+  if (activeCount >= 3 && duelCount >= 5) {
+    weatherIcon = '☀️';
+    weatherLabel = '快晴・にぎわい日和';
+  } else if (activeCount >= 1 || cardCount >= 1) {
+    weatherIcon = '⛅';
+    weatherLabel = '晴れ時々おだやか';
+  } else {
+    weatherIcon = '🌤️';
+    weatherLabel = 'うす曇り・静かな朝';
+  }
+
+  const dayNum = Number(jstDate.replace(/-/g, '')) || 1;
+  const comicVariants = [
+    {
+      title: '「今日もチェーンは回るの巻」',
+      panels: [
+        { moodA: 'happy', moodB: 'happy', speakerA: `弟者よ、今日もブロック ${blockH} まで順調に積まれておるぞ。`, speakerB: 'おお兄者！モナ茶屋でも「' + topChaya.slice(0, 18) + '」が賑わっておるな。' },
+        { moodA: 'smug', moodB: 'surprised', speakerA: 'しかも新着モナカード「' + topCard.slice(0, 16) + '」まで登場したらしい。', speakerB: 'なっ…！もなとーくの新記事もチェックせねばならぬではないか！' },
+        { moodA: 'excited', moodB: 'sweat', speakerA: '安心せい、モナタイムズを朝刊で開けば全部ひと目で分かるぞ！', speakerB: 'すでにブックマークして毎朝読んでおるのか…！' },
+        { moodA: 'smug', moodB: 'excited', speakerA: 'いや、お前もな弟者！', speakerB: '流石だ兄者！' }
+      ]
+    },
+    {
+      title: '「ウォレット連携の極意の巻」',
+      panels: [
+        { moodA: 'surprised', moodB: 'happy', speakerA: '弟者、最近は拡張機能なしでも Monakeys でウォレット連携できるのか！？', speakerB: '左様！スマホでもブラウザからすぐアドレス照会できる時代だぞ兄者。' },
+        { moodA: 'happy', moodB: 'smug', speakerA: 'しかもモナタイムズなら、お気に入りのモナカード入手履歴もまとまるとな。', speakerB: '一括送付されたカードも 1 本に整理されて見やすいのだ。' },
+        { moodA: 'sweat', moodB: 'happy', speakerA: 'うむ、ただ秘密鍵だけは絶対に誰にも見せてはならぬぞ！', speakerB: '当然よ！基本を守ってこそ真のモナコイナーよな。' },
+        { moodA: 'smug', moodB: 'excited', speakerA: 'いや、お前もな弟者！', speakerB: '流石だ兄者！' }
+      ]
+    },
+    {
+      title: '「モナダム観戦記の巻」',
+      panels: [
+        { moodA: 'excited', moodB: 'surprised', speakerA: '弟者！モナダムで熱い試合があったぞ！' + duelTitle.slice(0, 26), speakerB: 'ほう、AI実況つきでカード同士がぶつかり合うとは胸が躍るな！' },
+        { moodA: 'happy', moodB: 'happy', speakerA: '自分だけのモナカードでデッキを組めるのも奥深いところよ。', speakerB: '新着カード「' + topCard.slice(0, 16) + '」も眺めているだけで楽しいな。' },
+        { moodA: 'smug', moodB: 'sweat', speakerA: 'よっしゃ、わしも記事「' + topTalk.slice(0, 16) + '」を読んで勉強するぞ！', speakerB: '兄者、まずは投げ銭用の小銭を用意してからにせよ…！' },
+        { moodA: 'smug', moodB: 'excited', speakerA: 'いや、お前もな弟者！', speakerB: '流石だ兄者！' }
+      ]
+    }
+  ];
+  const chosenComic = comicVariants[dayNum % comicVariants.length];
+
+  const columnBody = [
+    `モナコインのブロックは今朝も静かに、そして着実に ${blockH} を刻んでいる。流行り廃りの激しい暗号資産の世界にあって、変わらぬリズムで動き続ける安心感はどこか懐かしい。`,
+    `▼界隈をのぞけば、もなとーくでは「${topTalk.slice(0, 24)}」が話題を呼び、モナ茶屋のスレッドやモナダムの対戦盤面にも人の温もりが息づいている。`,
+    `▼新着カード「${topCard.slice(0, 18)}」のように、誰かの小さな創作がチェーンに刻まれ続ける限り、この街の朝はきっと晴れやかだ。今日もよいモナコイン日和を。`
+  ].join('\n');
+
+  return {
+    date: jstDate,
+    version: MT_SNAPSHOT_VERSION,
+    usedAI: false,
+    weather: {
+      icon: weatherIcon,
+      label: weatherLabel,
+      comment: `ブロック ${blockH} 順調。モナ茶屋アクティブ ${activeCount} スレ・新着カード ${cardCount} 枚で界隈は${weatherLabel}です。`
+    },
+    column: {
+      title: '天声モナ語',
+      body: columnBody
+    },
+    sasuga: chosenComic
+  };
+}
+
+function mtGenerateDailyEdition(jstDate, ctx) {
+  const fallback = mtBuildFallbackDailyEdition(jstDate, ctx);
+  const apiKey = PropertiesService.getScriptProperties().getProperty('GEMINI_API_KEY');
+  if (!apiKey) return fallback;
+
+  try {
+    const endpoint = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=' + encodeURIComponent(apiKey);
+    const talkTitles = (ctx.monatalk || []).slice(0, 3).map(x => x.title).join(' / ');
+    const chayaTitles = (ctx.monachaya || []).slice(0, 3).map(x => x.title).join(' / ');
+    const cardTitles = (ctx.monacards || []).slice(0, 3).map(x => x.title).join(' / ');
+    const duelTitle = (ctx.duel && ctx.duel.title) || 'なし';
+    const blockH = (ctx.network && ctx.network.blockHeight) || '-';
+
+    const prompt = [
+      'あなたはモナコイン情報紙「The Mona Times（モナタイムズ）」の朝刊編集長です。',
+      `本日(${jstDate})の実データをもとに、以下の3つの日替わり新聞コーナーをJSONのみで生成してください。`,
+      '1) weather: 界隈の活気を表す天気予報（iconは ☀️/⛅/🌤️/🌧️ のいずれか、labelは10字以内、commentは55字以内）',
+      '2) column: 朝日新聞「天声人語」風の「天声モナ語」（220〜280字、段落区切りに「▼」を2回使用、季節感＋本日の話題＋余韻のある結び）',
+      '3) sasuga: 2ch/モナー文化の定番「流石兄弟（兄者・弟者）」の4コマ掛け合い（起承転結の4コマ、各コマに moodA/moodB を happy|surprised|smug|excited|sweat から選択、speakerA/speakerB のセリフ各38字以内。4コマ目は必ず「流石だ兄者！」「いや、お前もな弟者！」系のオチにする）',
+      '形式: {"weather":{"icon":"☀️","label":"","comment":""},"column":{"title":"天声モナ語","body":""},"sasuga":{"title":"「〜の巻」","panels":[{"moodA":"happy","moodB":"happy","speakerA":"","speakerB":""},{"moodA":"smug","moodB":"surprised","speakerA":"","speakerB":""},{"moodA":"excited","moodB":"sweat","speakerA":"","speakerB":""},{"moodA":"smug","moodB":"excited","speakerA":"","speakerB":""}]}}',
+      `--- 本日の実データ (${jstDate}) ---`,
+      `最新ブロック: #${blockH}`,
+      `もなとーく新着: ${talkTitles || 'なし'}`,
+      `モナ茶屋アクティブスレ: ${chayaTitles || 'なし'}`,
+      `新着Monacard: ${cardTitles || 'なし'}`,
+      `モナダム注目戦: ${duelTitle}`
+    ].join('\n');
+
+    const res = UrlFetchApp.fetch(endpoint, {
+      method: 'post',
+      contentType: 'application/json',
+      payload: JSON.stringify({
+        contents: [{ parts: [{ text: prompt }] }],
+        generationConfig: { responseMimeType: 'application/json' }
+      }),
+      muteHttpExceptions: true
+    });
+    const code = res.getResponseCode();
+    if (code !== 200) {
+      mtAppendLog('gemini_daily_error', `status=${code}`);
+      return fallback;
+    }
+    const json = JSON.parse(res.getContentText() || '{}');
+    const text = json.candidates && json.candidates[0] && json.candidates[0].content && json.candidates[0].content.parts && json.candidates[0].content.parts[0].text;
+    const parsed = JSON.parse(text || '{}');
+    if (!parsed.weather || !parsed.column || !parsed.sasuga || !Array.isArray(parsed.sasuga.panels) || parsed.sasuga.panels.length < 4) {
+      return fallback;
+    }
+    return {
+      date: jstDate,
+      version: MT_SNAPSHOT_VERSION,
+      usedAI: true,
+      weather: {
+        icon: String(parsed.weather.icon || fallback.weather.icon),
+        label: String(parsed.weather.label || fallback.weather.label),
+        comment: String(parsed.weather.comment || fallback.weather.comment)
+      },
+      column: {
+        title: String(parsed.column.title || '天声モナ語'),
+        body: String(parsed.column.body || fallback.column.body)
+      },
+      sasuga: {
+        title: String(parsed.sasuga.title || fallback.sasuga.title),
+        panels: parsed.sasuga.panels.slice(0, 4).map(p => ({
+          moodA: String(p.moodA || 'happy'),
+          moodB: String(p.moodB || 'happy'),
+          speakerA: String(p.speakerA || ''),
+          speakerB: String(p.speakerB || '')
+        }))
+      }
+    };
+  } catch (err) {
+    mtAppendLog('gemini_daily_error', String(err.message || err));
+    return fallback;
+  }
+}
 
 // 30分〜1時間トリガーでも単独実行できるスナップショット事前生成関数
 function refreshPortalSnapshot() {
   const nowIso = new Date().toISOString();
+  const jstDate = mtGetJstDateString(new Date());
   const network = mtFetchMpchainNetwork();
   const onchainItems = mtFetchOnchainEvents(10, network);
   const aiSummary = mtSummarizeOnchainWithGemini(network, onchainItems);
@@ -300,6 +425,19 @@ function refreshPortalSnapshot() {
   const chayaData = mtFetchMonachayaActiveThreads(6, prevPosMap);
   const monatalkArticles = mtFetchMonatalkArticles(6);
 
+  // 日替わり朝刊コーナー（JST日付が変わった1回目だけ生成し、同日内は既存を再利用）
+  const prevDaily = mtReadSnapshotFromSheet('daily_edition');
+  const dailyEdition = (prevDaily && prevDaily.date === jstDate && Number(prevDaily.version || 0) >= MT_SNAPSHOT_VERSION)
+    ? prevDaily
+    : mtGenerateDailyEdition(jstDate, {
+        network,
+        monatalk: monatalkArticles,
+        monachaya: chayaData.items,
+        monacards: recentMonacards,
+        duels: monadomDuels,
+        duel: monadomSpotlight || monadomDuels[0] || null
+      });
+
   const payloads = {
     front_extras: {
       ok: true,
@@ -313,6 +451,7 @@ function refreshPortalSnapshot() {
       featuredMonatalk: monatalkArticles,
       monachayaPosMap: chayaData.posMap
     },
+    daily_edition: dailyEdition,
     onchain_feed: {
       ok: true,
       version: MT_SNAPSHOT_VERSION,

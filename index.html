@@ -106,7 +106,7 @@
       font-weight: 700;
       border-bottom-color: var(--accent);
     }
-    .wallet-panel, .admin-panel {
+    .wallet-panel {
       display: none;
       border: 1px solid var(--rule);
       padding: 14px;
@@ -114,14 +114,14 @@
       background: #fbf9f5;
       font-family: system-ui, -apple-system, sans-serif;
     }
-    .wallet-controls, .admin-controls {
+    .wallet-controls {
       display: flex;
       flex-wrap: wrap;
       gap: 8px;
       align-items: center;
       margin-bottom: 10px;
     }
-    .wallet-btn-primary, .admin-btn-primary {
+    .wallet-btn-primary {
       padding: 8px 14px;
       background: var(--accent);
       color: #fff;
@@ -129,7 +129,7 @@
       cursor: pointer;
       font-weight: 700;
     }
-    .wallet-input, .admin-input {
+    .wallet-input {
       flex: 1;
       min-width: 220px;
       padding: 8px;
@@ -137,7 +137,7 @@
       background: #fff;
       font-family: monospace;
     }
-    .wallet-btn-sub, .admin-btn-sub {
+    .wallet-btn-sub {
       padding: 8px 12px;
       border: 1px solid var(--rule);
       background: #fff;
@@ -150,7 +150,7 @@
       color: var(--muted);
       cursor: pointer;
     }
-    .wallet-status, .admin-output {
+    .wallet-status {
       font-size: 0.8rem;
       color: var(--muted);
       word-break: break-all;
@@ -601,6 +601,163 @@
       color: var(--muted);
       text-decoration: underline;
     }
+    .weather-strip {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 6px 14px;
+      border-bottom: 1px solid var(--rule-light);
+      background: #fbf9f5;
+      padding: 7px 12px;
+      margin: -10px 0 14px;
+      font-family: system-ui, -apple-system, sans-serif;
+      font-size: 0.8rem;
+    }
+    .weather-strip-main {
+      font-weight: 700;
+      color: var(--ink);
+    }
+    .weather-strip-comment {
+      color: var(--muted);
+    }
+    .daily-corners {
+      margin-top: 26px;
+      padding-top: 18px;
+      border-top: 3px double var(--rule);
+    }
+    .sasuga-section {
+      border: 2px solid var(--rule);
+      background: #fbf9f5;
+      padding: 14px 16px;
+      margin-bottom: 20px;
+    }
+    .sasuga-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      flex-wrap: wrap;
+      gap: 6px;
+      border-bottom: 1px solid var(--rule);
+      padding-bottom: 8px;
+      margin-bottom: 12px;
+    }
+    .sasuga-title {
+      font-size: 1.05rem;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+    }
+    .sasuga-subtitle {
+      font-size: 0.78rem;
+      color: var(--accent);
+      font-family: system-ui, -apple-system, sans-serif;
+      font-weight: 700;
+    }
+    .sasuga-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+    }
+    @media (max-width: 640px) {
+      .sasuga-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+    .sasuga-panel {
+      border: 1.5px solid var(--rule);
+      background: var(--paper);
+      padding: 10px 10px 8px;
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+    .sasuga-panel-num {
+      font-size: 0.7rem;
+      font-weight: 700;
+      font-family: system-ui, -apple-system, sans-serif;
+      color: #fff;
+      background: var(--ink);
+      display: inline-block;
+      padding: 1px 6px;
+      margin-bottom: 6px;
+      align-self: flex-start;
+    }
+    .sasuga-dialogue {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 6px;
+    }
+    .sasuga-bubble {
+      background: #fff;
+      border: 1px solid var(--rule-light);
+      padding: 6px 8px;
+      font-size: 0.78rem;
+      line-height: 1.45;
+      font-family: system-ui, -apple-system, sans-serif;
+      color: var(--ink);
+      overflow-wrap: anywhere;
+    }
+    .sasuga-stage {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      align-items: end;
+      padding-top: 4px;
+    }
+    .sasuga-char {
+      text-align: center;
+    }
+    .sasuga-aa {
+      margin: 0;
+      font-family: "MS PGothic", "Mona", "IPAモナーPゴシック", "Noto Sans Mono CJK JP", monospace;
+      font-size: 0.78rem;
+      line-height: 1.15;
+      color: var(--ink);
+      white-space: pre;
+      display: inline-block;
+      text-align: left;
+    }
+    .sasuga-name {
+      font-size: 0.68rem;
+      color: var(--muted);
+      font-family: system-ui, -apple-system, sans-serif;
+      margin-top: 2px;
+    }
+    .tensei-section {
+      border-top: 2px solid var(--rule);
+      border-bottom: 2px solid var(--rule);
+      border-left: 4px solid var(--ink);
+      background: #fbf9f5;
+      padding: 14px 18px;
+    }
+    .tensei-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+    }
+    .tensei-badge {
+      background: var(--ink);
+      color: #fff;
+      font-size: 0.85rem;
+      font-weight: 700;
+      letter-spacing: 0.18em;
+      padding: 3px 10px;
+    }
+    .tensei-date {
+      font-size: 0.74rem;
+      color: var(--muted);
+      font-family: system-ui, -apple-system, sans-serif;
+    }
+    .tensei-body {
+      margin: 0;
+      font-size: 0.94rem;
+      line-height: 1.85;
+      white-space: pre-line;
+      text-align: justify;
+    }
   </style>
 </head>
 <body>
@@ -619,6 +776,8 @@
       <span id="edition-date">発行日: 読み込み中...</span>
       <span id="edition-count">掲載件数: - 件</span>
     </div>
+
+    <div id="weather-strip" class="weather-strip" aria-label="モナコイン天気予報"></div>
 
     <nav class="tabs" id="tabs">
       <button class="tab active" data-type="all">総合面</button>
@@ -639,17 +798,6 @@
       <div id="wallet-status" class="wallet-status">
         Mpurse 拡張機能・Monakeys（ブラウザウォレット）の両方に対応。アドレスはこの端末のみに保存し、シートには保存しません（照会時のみ GAS プロキシ経由でブロックチェーン API に問い合わせ、最大120秒一時キャッシュします）。
       </div>
-    </section>
-
-    <section id="admin-panel" class="admin-panel">
-      <div style="font-weight:700; margin-bottom:8px;">AIソース操作（管理者用・GAS側で反映）</div>
-      <div class="admin-controls">
-        <input id="admin-key" class="admin-input" type="password" placeholder="GAS管理キー（未設定ならJSON案のみ表示）" autocomplete="off" />
-        <input id="source-instruction" class="admin-input" type="text" placeholder="例: モナ茶屋を最優先HTML監視で追加 / もなとーくを一時停止" />
-        <button id="ai-plan-source" class="admin-btn-primary" type="button">AIで操作案を作成</button>
-        <button id="apply-source" class="admin-btn-sub" type="button">GASへ反映</button>
-      </div>
-      <div id="admin-output" class="admin-output">自然言語で指示すると、sources シート向けの変更JSONを作成します。</div>
     </section>
 
     <main id="content">
@@ -723,7 +871,7 @@
         </div>
       </section>
       The Mona Times（モナタイムズ）— 自動巡回＋AIひと言解説による非公式モナコイン情報紙
-      <button id="toggle-admin" class="footer-link" type="button">AIソース操作</button>
+      <a class="footer-link" href="https://x.com/MONACOINISTA" target="_blank" rel="noopener noreferrer">掲載依頼・情報提供（XのDM）</a>
     </footer>
   </div>
 
@@ -739,11 +887,11 @@
     let featuredOnchain = [];
     let featuredMonachaya = [];
     let featuredMonatalk = [];
+    let dailyEdition = null;
     let liveOnchainData = null;
     let liveMonadomData = null;
     let liveMonacardItems = null;
     let currentType = 'all';
-    let pendingSourcePlan = null;
 
     function getItemDate(item) {
       return item && (item.publishedAt || item.published_at || item.fetched_at || '');
@@ -965,7 +1113,93 @@
       return sortByNewest(picked).slice(0, 10);
     }
 
-    function renderArticleList(container, list, headerHtml = '', afterLeadHtml = '') {
+    const SASUGA_FACES = {
+      happy: { a: '（　´∀｀）', b: '（´∀｀　）' },
+      surprised: { a: '（　ﾟдﾟ）', b: '（ﾟдﾟ　）' },
+      smug: { a: '（　´ー｀）', b: '（´ー｀　）' },
+      excited: { a: '（　ﾟ∀ﾟ）', b: '（ﾟ∀ﾟ　）' },
+      sweat: { a: '（　´д｀;）', b: '（;´д｀　）' }
+    };
+
+    function buildSasugaCharAa(side, mood) {
+      const pair = SASUGA_FACES[mood] || SASUGA_FACES.happy;
+      const face = side === 'a' ? pair.a : pair.b;
+      if (side === 'a') {
+        return `　∧＿∧\n${face}\n（　　　）`;
+      }
+      return `　∧＿∧\n${face}\n（　　　）`;
+    }
+
+    function renderWeatherStrip(daily) {
+      const el = document.getElementById('weather-strip');
+      if (!el) return;
+      if (!daily || !daily.weather) {
+        el.style.display = 'none';
+        return;
+      }
+      const w = daily.weather;
+      el.style.display = 'flex';
+      el.innerHTML = `
+        <span class="weather-strip-main">モナコイン天気予報（${escapeHtml(daily.date || '')}）：${escapeHtml(w.icon || '☀️')} ${escapeHtml(w.label || '')}</span>
+        <span class="weather-strip-comment">${escapeHtml(w.comment || '')}</span>
+      `;
+    }
+
+    function buildDailyCornersHtml(daily) {
+      if (!daily) return '';
+      let html = '';
+
+      if (daily.sasuga && Array.isArray(daily.sasuga.panels) && daily.sasuga.panels.length) {
+        const nums = ['①', '②', '③', '④'];
+        const panelsHtml = daily.sasuga.panels.slice(0, 4).map((p, idx) => `
+          <div class="sasuga-panel">
+            <div>
+              <span class="sasuga-panel-num">${nums[idx] || (idx + 1)}</span>
+              <div class="sasuga-dialogue">
+                <div class="sasuga-bubble">${escapeHtml(p.speakerA || '')}</div>
+                <div class="sasuga-bubble">${escapeHtml(p.speakerB || '')}</div>
+              </div>
+            </div>
+            <div class="sasuga-stage">
+              <div class="sasuga-char">
+                <pre class="sasuga-aa">${escapeHtml(buildSasugaCharAa('a', p.moodA))}</pre>
+                <div class="sasuga-name">兄者</div>
+              </div>
+              <div class="sasuga-char">
+                <pre class="sasuga-aa">${escapeHtml(buildSasugaCharAa('b', p.moodB))}</pre>
+                <div class="sasuga-name">弟者</div>
+              </div>
+            </div>
+          </div>
+        `).join('');
+
+        html += `
+          <section class="sasuga-section" aria-label="今日の流石兄弟">
+            <div class="sasuga-header">
+              <span class="sasuga-title">◆ 今日の流石兄弟（日替わり4コマ）</span>
+              <span class="sasuga-subtitle">${escapeHtml(daily.sasuga.title || '')}</span>
+            </div>
+            <div class="sasuga-grid">${panelsHtml}</div>
+          </section>
+        `;
+      }
+
+      if (daily.column && daily.column.body) {
+        html += `
+          <section class="tensei-section" aria-label="天声モナ語">
+            <div class="tensei-header">
+              <span class="tensei-badge">${escapeHtml(daily.column.title || '天声モナ語')}</span>
+              <span class="tensei-date">${escapeHtml(daily.date || '')} 朝刊コラム</span>
+            </div>
+            <p class="tensei-body">${escapeHtml(daily.column.body)}</p>
+          </section>
+        `;
+      }
+
+      return html ? `<div class="daily-corners">${html}</div>` : '';
+    }
+
+    function renderArticleList(container, list, headerHtml = '', afterLeadHtml = '', footerHtml = '') {
       const [lead, ...rest] = list;
       const leadImg = getItemImage(lead);
       const leadBodyHtml = `
@@ -990,7 +1224,7 @@
         ? `<div class="grid">${rest.map(buildArticleCardHtml).join('')}</div>`
         : '';
 
-      container.innerHTML = headerHtml + leadHtml + afterLeadHtml + gridHtml;
+      container.innerHTML = headerHtml + leadHtml + afterLeadHtml + gridHtml + footerHtml;
     }
 
     function renderMonadomSection(container, data) {
@@ -1169,11 +1403,12 @@
         const balanced = buildBalancedFrontPageItems();
         const topHeaderHtml = buildOnchainDigestBoxHtml(onchainDigest, true);
         const sportsHtml = buildMonadomSpotlightHtml(monadomSpotlight);
+        const dailyFooterHtml = buildDailyCornersHtml(dailyEdition);
         if (!balanced.length) {
-          container.innerHTML = topHeaderHtml + sportsHtml + '<p style="text-align:center; color:#5c564f;">この面に掲載された記事はまだありません。</p>';
+          container.innerHTML = topHeaderHtml + sportsHtml + '<p style="text-align:center; color:#5c564f;">この面に掲載された記事はまだありません。</p>' + dailyFooterHtml;
           return;
         }
-        renderArticleList(container, balanced, topHeaderHtml, sportsHtml);
+        renderArticleList(container, balanced, topHeaderHtml, sportsHtml, dailyFooterHtml);
         return;
       }
 
@@ -1395,25 +1630,6 @@
       }
     }
 
-    function buildHeuristicSourcePlan(text) {
-      const urlMatch = text.match(/https?:\/\/[^\s]+/i);
-      const isDisable = /停止|無効|外す|削除|off/i.test(text);
-      const isEnable = /再開|有効|on/i.test(text);
-      const type = /モナカード/i.test(text) ? 'monacard' : (/ダム/i.test(text) ? 'monadom' : 'site');
-      const mode = /rss/i.test(text) ? 'rss' : 'html';
-      const priority = /最優先|優先|高/i.test(text) ? 'high' : 'normal';
-      const name = /モナ茶屋/i.test(text) ? 'モナ茶屋' : (/もなとーく|モナトーク/i.test(text) ? 'もなとーく' : '新規ソース');
-      return {
-        op: isDisable ? 'disable' : (isEnable ? 'enable' : 'add'),
-        name,
-        url: urlMatch ? urlMatch[0] : '',
-        type,
-        mode,
-        priority,
-        enabled: !isDisable
-      };
-    }
-
     function initWalletEvents() {
       const input = document.getElementById('wallet-address');
       const saved = (localStorage.getItem(WALLET_STORAGE_KEY) || '').trim();
@@ -1458,76 +1674,6 @@
       });
     }
 
-    function initAdminEvents() {
-      const panel = document.getElementById('admin-panel');
-      const out = document.getElementById('admin-output');
-
-      document.getElementById('toggle-admin').addEventListener('click', () => {
-        panel.style.display = panel.style.display === 'block' ? 'none' : 'block';
-      });
-
-      document.getElementById('ai-plan-source').addEventListener('click', async () => {
-        const instruction = document.getElementById('source-instruction').value.trim();
-        const key = document.getElementById('admin-key').value.trim();
-        if (!instruction) {
-          out.textContent = '指示を入力してください。';
-          return;
-        }
-        out.textContent = 'AIでソース操作案を作成中...';
-
-        try {
-          const res = await fetch(GAS_API_URL, {
-            method: 'POST',
-            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-            body: JSON.stringify({ action: 'source_plan', instruction, key })
-          });
-          if (!res.ok) throw new Error(`HTTP ${res.status}`);
-          const data = await res.json();
-          if (data.ok === false) {
-            throw new Error(data.error || '操作案の作成に失敗しました');
-          }
-          pendingSourcePlan = data.plan || data;
-          const prefix = data.usedAI === false
-            ? '簡易ルール案（GAS管理キー未入力/不一致のためAI未使用）:\n'
-            : '';
-          out.textContent = prefix + JSON.stringify(pendingSourcePlan, null, 2);
-        } catch (_) {
-          // GAS側に未実装・通信エラー時でもローカルでドラフトJSONを作成して確認できるようにする
-          pendingSourcePlan = buildHeuristicSourcePlan(instruction);
-          out.textContent = 'ローカル下書き案（GAS側未反映または通信エラーのため暫定表示）:\n' + JSON.stringify(pendingSourcePlan, null, 2);
-        }
-      });
-
-      document.getElementById('apply-source').addEventListener('click', async () => {
-        const key = document.getElementById('admin-key').value.trim();
-        if (!pendingSourcePlan) {
-          out.textContent = '先に「AIで操作案を作成」を押してください。';
-          return;
-        }
-        if (!key) {
-          out.textContent = 'GAS管理キーを入力してください。';
-          return;
-        }
-        out.textContent = 'GASへ反映中...';
-        try {
-          const res = await fetch(GAS_API_URL, {
-            method: 'POST',
-            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-            body: JSON.stringify({ action: 'apply_source', key, plan: pendingSourcePlan })
-          });
-          if (!res.ok) throw new Error(`HTTP ${res.status}`);
-          const data = await res.json();
-          if (data.ok === false) {
-            out.textContent = `反映拒否: ${data.error || 'unknown error'}`;
-            return;
-          }
-          out.textContent = 'GASへ反映しました:\n' + JSON.stringify(data, null, 2);
-        } catch (err) {
-          out.textContent = `反映エラー: ${err.message}（GAS側に doPost(e) の apply_source 実装が必要です）`;
-        }
-      });
-    }
-
     function escapeHtml(s) {
       return String(s).replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
     }
@@ -1552,7 +1698,6 @@
     });
 
     initWalletEvents();
-    initAdminEvents();
 
     fetch(GAS_API_URL)
       .then(r => r.json())
@@ -1564,6 +1709,8 @@
         featuredOnchain = Array.isArray(data.featuredOnchain) ? data.featuredOnchain : [];
         featuredMonachaya = Array.isArray(data.featuredMonachaya) ? data.featuredMonachaya : [];
         featuredMonatalk = Array.isArray(data.featuredMonatalk) ? data.featuredMonatalk : [];
+        dailyEdition = data.dailyEdition || null;
+        renderWeatherStrip(dailyEdition);
         document.getElementById('edition-date').textContent = `最終更新: ${formatDate(data.updatedAt)}`;
         document.getElementById('edition-count').textContent = `掲載件数: ${allItems.length}件`;
         if (currentType !== 'wallet') render();
