@@ -303,17 +303,24 @@ function runCrawlAndSummarize() {
   }
 }
 
-const MT_SNAPSHOT_VERSION = 11;
+const MT_SNAPSHOT_VERSION = 12;
 
-function mtResolveGeminiModel(apiKey, forceRefresh) {
+function mtResolveGeminiCandidates(apiKey) {
   const cache = CacheService.getScriptCache();
-  const cacheKey = 'gemini_active_model_v1';
-  if (!forceRefresh) {
-    const cached = cache.get(cacheKey);
-    if (cached) return cached;
+  const workingKey = 'gemini_working_model_v2';
+  const working = cache.get(workingKey);
+  if (working) return [working];
+
+  const listKey = 'gemini_model_candidates_v2';
+  const cachedList = cache.get(listKey);
+  if (cachedList) {
+    try {
+      const arr = JSON.parse(cachedList);
+      if (Array.isArray(arr) && arr.length) return arr;
+    } catch (_) {}
   }
 
-  let chosen = 'gemini-2.5-flash';
+  let candidates = ['gemini-flash-latest', 'gemini-3-flash-preview', 'gemini-2.5-flash-lite', 'gemini-2.0-flash'];
   try {
     const res = UrlFetchApp.fetch(
       'https://generativelanguage.googleapis.com/v1beta/models?key=' + encodeURIComponent(apiKey),
@@ -333,42 +340,60 @@ function mtResolveGeminiModel(apiKey, forceRefresh) {
         })
         .map(m => String(m.name || '').replace(/^models\//, ''));
 
+      // 新世代の Flash 系および latest エイリアスを最優先（旧 gemini-2.5-flash は後ろへ回す）
       const preferred = [
-        'gemini-2.5-flash',
-        'gemini-3-flash-preview',
+        'gemini-flash-latest',
+        'gemini-3.5-flash',
         'gemini-3.0-flash',
         'gemini-3-flash',
+        'gemini-3-flash-preview',
         'gemini-2.5-flash-lite',
+        'gemini-flash-lite-latest',
         'gemini-2.0-flash',
-        'gemini-flash-latest',
-        'gemini-2.5-pro',
-        'gemini-pro-latest'
+        'gemini-2.0-flash-lite',
+        'gemini-pro-latest',
+        'gemini-2.5-pro'
       ];
-      let hit = '';
-      for (const p of preferred) {
-        if (usable.indexOf(p) >= 0) {
-          hit = p;
-          break;
+      const ordered = [];
+      const seen = {};
+      const addIfUsable = (name) => {
+        if (usable.indexOf(name) >= 0 && !seen[name]) {
+          seen[name] = true;
+          ordered.push(name);
         }
+      };
+      preferred.forEach(addIfUsable);
+      // 残りの flash 系を新しいバージョン優先で追加
+      usable
+        .filter(n => /flash/i.test(n) && !seen[n] && n !== 'gemini-2.5-flash')
+        .sort()
+        .reverse()
+        .forEach(n => {
+          seen[n] = true;
+          ordered.push(n);
+        });
+      // それ以外の gemini モデルも念のため後ろに控える
+      usable
+        .filter(n => !seen[n] && n !== 'gemini-2.5-flash')
+        .slice(0, 3)
+        .forEach(n => {
+          seen[n] = true;
+          ordered.push(n);
+        });
+
+      if (ordered.length) {
+        candidates = ordered.slice(0, 8);
+        mtAppendLog('gemini_candidates_loaded', candidates.join(', '));
       }
-      if (!hit) {
-        hit = usable.find(n => /flash/i.test(n)) || usable[0] || '';
-      }
-      if (hit) {
-        chosen = hit;
-        mtAppendLog('gemini_model_resolved', `model=${chosen} (candidates=${usable.length})`);
-      }
-    } else {
-      mtAppendLog('gemini_models_list_error', `status=${res.getResponseCode()}`);
     }
   } catch (err) {
     mtAppendLog('gemini_models_list_error', String(err.message || err).slice(0, 120));
   }
 
   try {
-    cache.put(cacheKey, chosen, 21600);
+    cache.put(listKey, JSON.stringify(candidates), 21600);
   } catch (_) {}
-  return chosen;
+  return candidates;
 }
 
 function mtCallGeminiText(prompt, options) {
@@ -383,9 +408,12 @@ function mtCallGeminiText(prompt, options) {
     bodyObj.generationConfig = { responseMimeType: 'application/json' };
   }
   const payload = JSON.stringify(bodyObj);
+  const cache = CacheService.getScriptCache();
+  const workingKey = 'gemini_working_model_v2';
+  const candidates = mtResolveGeminiCandidates(apiKey);
 
-  for (let attempt = 0; attempt < 2; attempt++) {
-    const model = mtResolveGeminiModel(apiKey, attempt > 0);
+  for (let i = 0; i < candidates.length; i++) {
+    const model = candidates[i];
     const endpoint = 'https://generativelanguage.googleapis.com/v1beta/models/'
       + encodeURIComponent(model)
       + ':generateContent?key=' + encodeURIComponent(apiKey);
@@ -397,11 +425,21 @@ function mtCallGeminiText(prompt, options) {
     });
     const code = res.getResponseCode();
     if (code === 200) {
+      try {
+        if (cache.get(workingKey) !== model) {
+          cache.put(workingKey, model, 21600);
+          mtAppendLog('gemini_working_model', `model=${model}`);
+        }
+      } catch (_) {}
       const json = JSON.parse(res.getContentText() || '{}');
       const text = json.candidates && json.candidates[0] && json.candidates[0].content && json.candidates[0].content.parts && json.candidates[0].content.parts[0].text;
       return text ? String(text).trim() : null;
     }
-    if (code === 404 && attempt === 0) {
+    if (code === 404) {
+      // 404（利用不可モデル）なら次の候補へ自動切替
+      try {
+        if (cache.get(workingKey) === model) cache.remove(workingKey);
+      } catch (_) {}
       continue;
     }
     if (opts.logTag) {
@@ -409,6 +447,9 @@ function mtCallGeminiText(prompt, options) {
       mtAppendLog(opts.logTag, `status=${code} model=${model} ${detail}`);
     }
     return null;
+  }
+  if (opts.logTag) {
+    mtAppendLog(opts.logTag, `all_candidates_404 (${candidates.join(', ')})`);
   }
   return null;
 }
