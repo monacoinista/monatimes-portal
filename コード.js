@@ -303,7 +303,7 @@ function runCrawlAndSummarize() {
   }
 }
 
-const MT_SNAPSHOT_VERSION = 12;
+const MT_SNAPSHOT_VERSION = 13;
 
 function mtResolveGeminiCandidates(apiKey) {
   const cache = CacheService.getScriptCache();
@@ -459,6 +459,31 @@ function mtGetJstDateString(dateObj) {
   return Utilities.formatDate(d, 'Asia/Tokyo', 'yyyy-MM-dd');
 }
 
+const MT_MONACOIN_HISTORY = [
+  { md: '12-23', era: '2013年12月23日', title: 'Monacoin 誕生前夜', fact: '2ch の掲示板で開発者 Mr.Watanabe 氏が新生モナーコインの公開準備を進め、コミュニティが固唾をのんで誕生を待った前夜。', url: 'https://blog.n-ista.org/2018/06/201411.html', sourceLabel: 'モナコイン史（秘密結社にすた）' },
+  { md: '01-01', era: '2014年1月1日', title: 'モナコイン採掘開始と「プレマインはNG」宣言', fact: '2014年元日 9:00 にマイニングが開始。Mr.Watanabe 氏が「プレマイン＝開発者のチートはNG」と宣言し、公平なスタートを切った。', url: 'https://blog.n-ista.org/2018/06/201411.html', sourceLabel: 'モナコイン史（秘密結社にすた）' },
+  { md: '03-29', era: '2014年春', title: '伝説の「モナコインで土地購入」', fact: '誕生からわずか数ヶ月、長野県の土地がモナコイン建てで売買された実話が国内外で話題を呼び、日本発暗号通貨の象徴的エピソードとなった。', url: 'https://blog.n-ista.org/2018/06/201411.html', sourceLabel: 'モナコイン史（秘密結社にすた）' },
+  { md: '04-27', era: '2017年4月27日', title: '世界初の SegWit アクティベート達成', fact: 'モナコインはビットコインやライトコインに先駆け、世界で初めて SegWit（セグウィット）を有効化。コミュニティの団結力と技術的先進性を示した。', url: 'https://blog.n-ista.org/2018/07/monacoin-foundation.html', sourceLabel: '秘密結社にすた' },
+  { md: '07-01', era: '2018年7月', title: '僕らのモナコインちゃん！とモナキャラ文化', fact: 'われせんコースター氏によるモナコインちゃんをはじめ、多彩なモナキャラやコンペが花開き、暗号通貨界でも類を見ない創作コミュニティが根付いた。', url: 'https://blog.n-ista.org/2018/07/blog-post_92.html', sourceLabel: '秘密結社にすた' },
+  { md: '07-17', era: '2017年7月', title: '第1回半減期とマイニングの歩み', fact: '105万1200ブロックごとに訪れる半減期。2017年の初回半減期を経て、2020年・2023年と着実にブロックを刻み続けている。', url: 'https://blog.n-ista.org/2018/09/lyra2rev2-asic-minerasic.html', sourceLabel: '秘密結社にすた' },
+  { md: '10-01', era: '2017年秋', title: 'Monaparty 稼働とモナカード文化の幕開け', fact: 'モナコイン上のトークン基盤 Monaparty とモナカードが登場。イラストやネタをカード化して投げ銭・交換する独自文化がここから広がった。', url: 'https://blog.n-ista.org/2020/02/monappy.html', sourceLabel: '秘密結社にすた' },
+  { md: '12-15', era: '2018年12月', title: 'モナコイナー同人誌「モナコミ」の記憶', fact: '有志のモナコイナーたちが集結して制作した同人誌「モナコミ」。ネットの垣根を越えて創作物を形にする熱量が当時の界隈を彩った。', url: 'https://blog.n-ista.org/2018/12/blog-post.html', sourceLabel: '秘密結社にすた' },
+  { md: '12-20', era: '2018年12月', title: 'モナモンバトル2018 世界大会の熱狂', fact: 'モナカードを使った対戦ゲーム「モナモンバトル」の大会が開催され、e-Sports さながらの熱戦が繰り広げられた。のちのモナダム文化へも連なる系譜。', url: 'https://blog.n-ista.org/2018/12/e-sports.html', sourceLabel: '秘密結社にすた' },
+  { md: '05-15', era: '2019年5月', title: '古代モナコイン人と kahon のシフォンケーキ', fact: 'リアル店舗やネット通販でモナコイン決済が広まった象徴的存在のひとつが kahon のシフォンケーキ。今も語り草となる名物エピソード。', url: 'https://blog.n-ista.org/2019/05/kahon.html', sourceLabel: '秘密結社にすた' },
+  { md: '06-15', era: '2019年6月', title: 'ブラウザウォレット「Mpurse」登場', fact: 'ブラウザ拡張機能から Monacoin と Monaparty を手軽に扱える Mpurse が登場し、Web サービス連携とモナカード経済圏を大きく押し広げた。', url: 'https://blog.n-ista.org/2019/06/mpursegoogle-chromefirefox.html', sourceLabel: '秘密結社にすた' },
+  { md: '02-01', era: '2020年2月', title: '「モナコイナーとゴリラ」の起源', fact: 'なぜかモナコイン界隈で愛され続けるゴリラネタの系譜『GENESIS GORILLA 42』。シュールな内輪ノリを全力で楽しむ文化の象徴。', url: 'https://blog.n-ista.org/2020/02/genesis-gorilla-42.html', sourceLabel: '秘密結社にすた' },
+  { md: '02-15', era: '2020年2月', title: 'Monappy が育んだ独特の生態系', fact: 'チップ文化・イラスト投稿・コミュニティ交流が一堂に会した Monappy。現在のモナ茶屋やもなとーくへ受け継がれる温かい文化の原点。', url: 'https://blog.n-ista.org/2020/02/monappy.html', sourceLabel: '秘密結社にすた' },
+  { md: '11-15', era: '2022年11月', title: '三次元モナコインちゃんと創作の進化', fact: '2D イラストやドット絵だけでなく、3D モデルや立体表現へと広がるモナコインちゃん創作。時代に合わせて姿を変えながら愛され続けている。', url: 'https://blog.n-ista.org/2022/11/blog-post.html', sourceLabel: '秘密結社にすた' },
+  { md: '11-21', era: '2026年11月', title: 'Monacoin Core v0.20.6 リリース', fact: '誕生から12年以上を経ても、セキュリティ修正のバックポートなどコア開発が静かに、そして着実に続けられている。', url: 'https://github.com/monacoinproject/monacoin/releases', sourceLabel: 'Monacoin GitHub' },
+  { md: '12-19', era: '2026年12月', title: '新世代WEBウォレット「Monakeys」と朝刊創刊', fact: 'スマホの普段使いブラウザからそのまま繋がる Monakeys が登場。再び界隈のコンテンツがつながり合う新しい季節が始まった。', url: 'https://blog.n-ista.org/2026/12/monapartywebmonakeys.html', sourceLabel: '秘密結社にすた' }
+];
+
+function mtPickMonacoinHistoryForDate(jstDate) {
+  // 記念日（MM-DD一致）がある日だけ表示するレアコンテンツ扱い
+  const md = String(jstDate || '').slice(5, 10);
+  return MT_MONACOIN_HISTORY.find(h => h.md === md) || null;
+}
+
 function mtBuildFallbackDailyEdition(jstDate, ctx) {
   const topTalk = (ctx.monatalk && ctx.monatalk[0] && ctx.monatalk[0].title) || 'モナコイン界隈の最新トピック';
   const topChaya = (ctx.monachaya && ctx.monachaya[0] && ctx.monachaya[0].title) || 'モナ茶屋の話題スレ';
@@ -485,30 +510,21 @@ function mtBuildFallbackDailyEdition(jstDate, ctx) {
   const dayNum = Number(jstDate.replace(/-/g, '')) || 1;
   const comicVariants = [
     {
-      title: '「ふーん、今日もチェーンは回るの巻」',
+      title: '「今日もチェーンは回るの巻」',
       panels: [
-        { first: 'b', moodA: 'happy', moodB: 'happy', speakerB: '兄者、モナ茶屋の「' + topChaya.slice(0, 16) + '」がレス増えてるぞ。', speakerA: `ふーん、ブロック ${blockH} も止まらず積まれてるし活気あるな。` },
-        { first: 'a', moodA: 'smug', moodB: 'surprised', speakerA: 'OK、新着モナカード「' + topCard.slice(0, 14) + '」ゲット…する予定。', speakerB: 'まだ買ってないのかよ。もなこっとで完売する前に見とけよ。' },
-        { first: 'a', moodA: 'happy', moodB: 'sweat', speakerA: 'でも毎朝モナタイムズ開くだけで界隈ぜんぶ把握してるし。', speakerB: 'お前、記事タイトルだけ見て通ぶってるだけだろ…。' },
-        { first: 'a', moodA: 'smug', moodB: 'smug', speakerA: 'ふーん、情報強者だな俺。', speakerB: '流石だよな俺ら。' }
+        { first: 'a', moodA: 'smug', moodB: 'smug', speakerA: `ふーん、ブロック ${blockH} か。OK、新着カード「${topCard.slice(0, 12)}」をチェックした気ゲット。`, speakerB: '流石だよな俺ら。' }
       ]
     },
     {
-      title: '「OK、Monakeys連携ゲットの巻」',
+      title: '「情報強者の朝刊の巻」',
       panels: [
-        { first: 'b', moodA: 'happy', moodB: 'happy', speakerB: '兄者、最近は拡張機能なしでも Monakeys でスマホ連携できるぞ。', speakerA: 'ふーん、そのままアドレス照会までできるのか。便利だな。' },
-        { first: 'a', moodA: 'smug', moodB: 'sweat', speakerA: 'OK、ウォレット連携ゲット。一括で届いたカードも 1 本にまとまってる。', speakerB: 'お前さっきまで怪しいリンク踏みそうになってたじゃねえか。' },
-        { first: 'a', moodA: 'surprised', moodB: 'happy', speakerA: 'いや秘密鍵とパスフレーズはちゃんと守ってるし！', speakerB: '基本ができてればとりあえず合格だな。' },
-        { first: 'a', moodA: 'smug', moodB: 'smug', speakerA: 'セキュリティ意識も完璧だな。', speakerB: '流石だよな俺ら。' }
+        { first: 'a', moodA: 'smug', moodB: 'smug', speakerA: `OK、「${topTalk.slice(0, 14)}」のタイトルだけ見て全容を理解ゲット。`, speakerB: '流石だよな俺ら。' }
       ]
     },
     {
-      title: '「モナダム観戦ふーんの巻」',
+      title: '「モナ茶屋とモナダムの巻」',
       panels: [
-        { first: 'b', moodA: 'happy', moodB: 'happy', speakerB: '兄者、モナダムで ' + duelTitle.slice(0, 20) + ' が盛り上がってたぞ。', speakerA: 'ふーん、AI実況が毎回カオスで面白いんだよな。' },
-        { first: 'a', moodA: 'smug', moodB: 'surprised', speakerA: 'OK、最強デッキ考察ゲット。新着カード「' + topCard.slice(0, 14) + '」を軸にする。', speakerB: 'それ観戦記読んだだけでまだ1回も対戦してないだろ。' },
-        { first: 'a', moodA: 'sweat', moodB: 'happy', speakerA: 'まあまずはもなとーくの「' + topTalk.slice(0, 15) + '」でも読んで勉強するわ。', speakerB: '形から入るのもモナ界隈の楽しみ方だよな。' },
-        { first: 'a', moodA: 'smug', moodB: 'smug', speakerA: '準備だけは完璧だな俺。', speakerB: '流石だよな俺ら。' }
+        { first: 'a', moodA: 'smug', moodB: 'smug', speakerA: `ふーん、「${topChaya.slice(0, 12)}」も ${duelTitle.slice(0, 12)} も熱いのか。OK、観戦した気分ゲット。`, speakerB: '流石だよな俺ら。' }
       ]
     }
   ];
@@ -519,6 +535,8 @@ function mtBuildFallbackDailyEdition(jstDate, ctx) {
     `▼界隈をのぞけば、もなとーくでは「${topTalk.slice(0, 24)}」が話題を呼び、モナ茶屋のスレッドやモナダムの対戦盤面にも人の温もりが息づいている。`,
     `▼新着カード「${topCard.slice(0, 18)}」のように、誰かの小さな創作がチェーンに刻まれ続ける限り、この街の朝はきっと晴れやかだ。今日もよいモナコイン日和を。`
   ].join('\n');
+
+  const pickedHist = mtPickMonacoinHistoryForDate(jstDate);
 
   return {
     date: jstDate,
@@ -533,7 +551,16 @@ function mtBuildFallbackDailyEdition(jstDate, ctx) {
       title: '天声モナ語',
       body: columnBody
     },
-    sasuga: chosenComic
+    sasuga: chosenComic,
+    history: pickedHist
+      ? {
+          era: pickedHist.era,
+          title: pickedHist.title,
+          body: pickedHist.fact,
+          url: pickedHist.url,
+          sourceLabel: pickedHist.sourceLabel
+        }
+      : null
   };
 }
 
@@ -693,6 +720,7 @@ function mtClusterRelatedArticles(rawCandidates, prevFront) {
 
 function mtGenerateDailyEdition(jstDate, ctx) {
   const fallback = mtBuildFallbackDailyEdition(jstDate, ctx);
+  const pickedHist = mtPickMonacoinHistoryForDate(jstDate);
   try {
     const talkTitles = (ctx.monatalk || []).slice(0, 3).map(x => x.title).join(' / ');
     const chayaTitles = (ctx.monachaya || []).slice(0, 3).map(x => x.title).join(' / ');
@@ -700,25 +728,39 @@ function mtGenerateDailyEdition(jstDate, ctx) {
     const duelTitle = (ctx.duel && ctx.duel.title) || 'なし';
     const blockH = (ctx.network && ctx.network.blockHeight) || '-';
 
-    const prompt = [
+    const promptLines = [
       'あなたはモナコイン情報紙「The Mona Times（モナタイムズ）」の朝刊編集長です。',
-      `本日(${jstDate})の実データをもとに、以下の3つの日替わり新聞コーナーをJSONのみで生成してください。`,
+      `本日(${jstDate})の実データをもとに、以下の日替わり新聞コーナーをJSONのみで生成してください。`,
       '1) weather: 界隈の活気を表す天気予報（iconは ☀️/⛅/🌤️/🌧️ のいずれか、labelは10字以内、commentは55字以内）',
       '2) column: 朝日新聞「天声人語」風の「天声モナ語」（220〜280字、段落区切りに「▼」を2回使用、季節感＋本日の話題＋余韻のある結び）',
-      '3) sasuga: 2ch発祥のAAキャラ「流石兄弟（左の兄者（ ´_ゝ`）はFMVパソコンを操作するゆるいボケ・知ったかぶり役で「ふーん」「OK、〇〇ゲット」口調、右の弟者（´<_｀ ）は隣から覗き込む冷静ツッコミ兼相槌役）」の4コマ掛け合い（起承転結の4コマ、各コマに first("a"か"b"、先に話し始める側。弟から話題を振るコマは"b"にするなど変化をつける)・moodA/moodB(happy|surprised|smug|excited|sweat)・speakerA/speakerB(各38字以内)を設定。4コマ目は first:"a" で兄のボケに弟が「流石だよな俺ら。」とゆるく締めるオチにする）',
-      '形式: {"weather":{"icon":"☀️","label":"","comment":""},"column":{"title":"天声モナ語","body":""},"sasuga":{"title":"「〜の巻」","panels":[{"first":"b","moodA":"happy","moodB":"happy","speakerA":"","speakerB":""},{"first":"a","moodA":"smug","moodB":"surprised","speakerA":"","speakerB":""},{"first":"a","moodA":"excited","moodB":"sweat","speakerA":"","speakerB":""},{"first":"a","moodA":"smug","moodB":"smug","speakerA":"","speakerB":""}]}}',
+      '3) sasuga: 2ch発祥のAAキャラ「流石兄弟（左の兄者（ ´_ゝ`）はFMVパソコンを操作するゆるいボケ・知ったかぶり役で「ふーん」「OK、〇〇ゲット」口調、右の弟者（´<_｀ ）は隣から覗き込む相槌役）」の【1コマひとコマ劇場】（panelsは要素1つだけ。first:"a"、moodA/moodBは happy|surprised|smug|excited|sweat から選択。speakerAは本日の話題を絡めた45字以内の脱力ボケ、speakerBは必ず「流石だよな俺ら。」など本家らしい短い締めのオチにする）'
+    ];
+    if (pickedHist) {
+      promptLines.push('4) history: 「今日は何の日（モナコイン史）」記念日限定ミニコラム（下記の史実メモだけを根拠に、創作や嘘の年号を足さず、新聞の回顧録風に温かく120〜160字で綴る）');
+      promptLines.push('形式: {"weather":{"icon":"☀️","label":"","comment":""},"column":{"title":"天声モナ語","body":""},"sasuga":{"title":"「〜の巻」","panels":[{"first":"a","moodA":"smug","moodB":"smug","speakerA":"","speakerB":"流石だよな俺ら。"}]},"history":{"body":""}}');
+    } else {
+      promptLines.push('形式: {"weather":{"icon":"☀️","label":"","comment":""},"column":{"title":"天声モナ語","body":""},"sasuga":{"title":"「〜の巻」","panels":[{"first":"a","moodA":"smug","moodB":"smug","speakerA":"","speakerB":"流石だよな俺ら。"}]}}');
+    }
+    promptLines.push(
       `--- 本日の実データ (${jstDate}) ---`,
       `最新ブロック: #${blockH}`,
       `もなとーく新着: ${talkTitles || 'なし'}`,
       `モナ茶屋アクティブスレ: ${chayaTitles || 'なし'}`,
       `新着Monacard: ${cardTitles || 'なし'}`,
       `モナダム注目戦: ${duelTitle}`
-    ].join('\n');
+    );
+    if (pickedHist) {
+      promptLines.push(
+        '--- 本日のモナコイン史・記念日メモ（事実厳守） ---',
+        `時期: ${pickedHist.era} / 題材: ${pickedHist.title} / 事実: ${pickedHist.fact}`
+      );
+    }
+    const prompt = promptLines.join('\n');
 
     const text = mtCallGeminiText(prompt, { jsonMode: true, logTag: 'gemini_daily_error' });
     if (!text) return fallback;
     const parsed = JSON.parse(text || '{}');
-    if (!parsed.weather || !parsed.column || !parsed.sasuga || !Array.isArray(parsed.sasuga.panels) || parsed.sasuga.panels.length < 4) {
+    if (!parsed.weather || !parsed.column || !parsed.sasuga || !Array.isArray(parsed.sasuga.panels) || parsed.sasuga.panels.length < 1) {
       return fallback;
     }
     return {
@@ -736,14 +778,23 @@ function mtGenerateDailyEdition(jstDate, ctx) {
       },
       sasuga: {
         title: String(parsed.sasuga.title || fallback.sasuga.title),
-        panels: parsed.sasuga.panels.slice(0, 4).map(p => ({
+        panels: parsed.sasuga.panels.slice(0, 1).map(p => ({
           first: p.first === 'b' ? 'b' : 'a',
-          moodA: String(p.moodA || 'happy'),
-          moodB: String(p.moodB || 'happy'),
+          moodA: String(p.moodA || 'smug'),
+          moodB: String(p.moodB || 'smug'),
           speakerA: String(p.speakerA || ''),
-          speakerB: String(p.speakerB || '')
+          speakerB: String(p.speakerB || '流石だよな俺ら。')
         }))
-      }
+      },
+      history: pickedHist
+        ? {
+            era: pickedHist.era,
+            title: pickedHist.title,
+            body: String((parsed.history && parsed.history.body) || pickedHist.fact).trim(),
+            url: pickedHist.url,
+            sourceLabel: pickedHist.sourceLabel
+          }
+        : null
     };
   } catch (err) {
     mtAppendLog('gemini_daily_error', String(err.message || err));
@@ -834,9 +885,18 @@ function refreshPortalSnapshot() {
     .concat(chayaData.items, monaledgeArticles, noteJungjungArticles, monadomWikiUpdates, sheetSiteRecent, featuredMonacotto, monacharatRecent.slice(0, 2));
   const clusterResult = mtClusterRelatedArticles(clusterCandidates, prevFront);
 
-  // 日替わり朝刊コーナー（JST日付が変わった1回目だけ生成。同日内でAI執筆済みなら既存を再利用）
+  // 日替わり朝刊コーナー（JST日付が変わった1回目だけ生成。同日内でAI執筆済み＋1コマ化済みなら既存を再利用）
   const prevDaily = mtReadSnapshotFromSheet('daily_edition');
-  const dailyEdition = (prevDaily && prevDaily.date === jstDate && prevDaily.usedAI && prevDaily.sasuga && Array.isArray(prevDaily.sasuga.panels))
+  const hasTodayAnniv = Boolean(mtPickMonacoinHistoryForDate(jstDate));
+  const dailyEdition = (
+    prevDaily &&
+    prevDaily.date === jstDate &&
+    prevDaily.usedAI &&
+    (!hasTodayAnniv || prevDaily.history) &&
+    prevDaily.sasuga &&
+    Array.isArray(prevDaily.sasuga.panels) &&
+    prevDaily.sasuga.panels.length === 1
+  )
     ? prevDaily
     : mtGenerateDailyEdition(jstDate, {
         network,

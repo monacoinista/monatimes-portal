@@ -11,6 +11,12 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=UnifrakturMaguntia&family=Playfair+Display:wght@700&display=swap" rel="stylesheet" />
   <style>
+    @font-face {
+      font-family: "MonaAA";
+      src: local("MS PGothic"), local("ＭＳ Ｐゴシック"),
+           url("https://cdn.jsdelivr.net/gh/asciiart-development/SaitamaarFont@main/fonts/webfonts/Saitamaar-Regular.woff2") format("woff2");
+      font-display: swap;
+    }
     :root {
       --paper: #f8f5ef;
       --ink: #1a1816;
@@ -83,7 +89,8 @@
         line-height: 1.42;
       }
       .side-rail .sasuga-aa {
-        font-size: 0.72rem;
+        font-size: 11px;
+        line-height: 1.125;
       }
       .side-rail .tensei-section {
         padding: 12px 14px;
@@ -934,6 +941,9 @@
       grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: 12px;
     }
+    .sasuga-grid.is-single {
+      grid-template-columns: 1fr;
+    }
     @media (max-width: 640px) {
       .sasuga-grid {
         grid-template-columns: 1fr;
@@ -1008,9 +1018,9 @@
     }
     .sasuga-aa {
       margin: 0;
-      font-family: "BIZ UDGothic", "BIZ UDゴシック", "MS Gothic", "Osaka-Mono", "Noto Sans Mono CJK JP", ui-monospace, SFMono-Regular, Consolas, monospace;
-      font-size: 0.78rem;
-      line-height: 1.2;
+      font-family: "MonaAA", "MS PGothic", "ＭＳ Ｐゴシック", "Saitamaar", sans-serif;
+      font-size: 12px;
+      line-height: 1.125;
       letter-spacing: 0;
       font-variant-ligatures: none;
       color: var(--ink);
@@ -1228,9 +1238,9 @@
       margin: 0 auto 14px;
       display: inline-block;
       text-align: left;
-      font-family: "BIZ UDGothic", "BIZ UDゴシック", "MS Gothic", "Osaka-Mono", "Noto Sans Mono CJK JP", ui-monospace, Consolas, monospace;
-      font-size: 0.92rem;
-      line-height: 1.25;
+      font-family: "MonaAA", "MS PGothic", "ＭＳ Ｐゴシック", "Saitamaar", sans-serif;
+      font-size: 15px;
+      line-height: 1.15;
       color: var(--ink);
       background: var(--paper);
       border: 1px solid var(--rule-light);
@@ -1324,6 +1334,59 @@
       line-height: 1.85;
       white-space: pre-line;
       text-align: justify;
+    }
+    .history-section {
+      border: 2px solid var(--rule);
+      border-top: 4px double var(--rule);
+      background: #fbf9f5;
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .history-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 4px 8px;
+      border-bottom: 1px solid var(--rule-light);
+      padding-bottom: 5px;
+    }
+    .history-badge {
+      background: var(--accent);
+      color: #fff;
+      font-family: system-ui, -apple-system, sans-serif;
+      font-size: 0.72rem;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      padding: 2px 8px;
+    }
+    .history-era {
+      font-family: system-ui, -apple-system, sans-serif;
+      font-size: 0.72rem;
+      color: var(--muted);
+      font-weight: 700;
+    }
+    .history-title {
+      margin: 2px 0 0;
+      font-size: 0.95rem;
+      line-height: 1.4;
+      color: var(--ink);
+    }
+    .history-body {
+      margin: 0;
+      font-size: 0.84rem;
+      line-height: 1.75;
+      color: #2f2b27;
+      text-align: justify;
+    }
+    .history-link {
+      align-self: flex-end;
+      font-family: system-ui, -apple-system, sans-serif;
+      font-size: 0.72rem;
+      color: var(--accent);
+      text-decoration: underline;
     }
   </style>
 </head>
@@ -1443,7 +1506,7 @@
     </footer>
   </div>
 
-  <button id="mobile-daily-fab" class="mobile-daily-fab" type="button" onclick="handleMobileDailyFab()" aria-label="4コマ・天声モナ語へ移動">4コマ・天声モナ語 ↓</button>
+  <button id="mobile-daily-fab" class="mobile-daily-fab" type="button" onclick="handleMobileDailyFab()" aria-label="朝刊コラム・流石兄弟へ移動">朝刊コラム・流石兄弟 ↓</button>
 
   <script>
     const GAS_API_URL = 'https://script.google.com/macros/s/AKfycbz3mA7vy5xVjY6789870DnpZhR0-IfaOujjy19RN7fzN3JYSYLB_65zSuY9Gy68P-iHOg/exec';
@@ -1948,25 +2011,27 @@
       return sorted;
     }
 
-    // 本物の流石兄弟（フーン兄弟）一体AA（厳密等幅 1:2 揃え）: 左＝FMVを持つ兄者（ ´_ゝ`）、右＝隣から覗き込む弟者（´<_｀ ）
+    // 本家 sasuga.2-d.jp 準拠の原典流石兄弟7行一体AA（MS PGothic / Saitamaar 厳密準拠）
+    // 兄者（左・座ってFMV操作）と弟者（右後ろ・1段上から覗き込む）＋机ラインまで完全再現
     const SASUGA_FACES = {
-      happy: { a: '（ ´_ゝ`）', b: '（´<_｀ ）', gap: '    ' },
-      surprised: { a: '（ ﾟ_ゝﾟ ）', b: '（ ﾟ<_ﾟ ）', gap: '    ' },
-      smug: { a: '（ ´_ゝ`）', b: '（´<_｀ ）ﾌｰﾝ', gap: '    ' },
-      excited: { a: '（ ﾟ_ゝﾟ ）', b: '（´<_｀ ）b', gap: '    ' },
-      sweat: { a: '（ ´_ゝ`;）', b: '（;´<_｀ ）', gap: '   ' }
+      happy: { a: '（　´_ゝ`）', b: '（´<_｀ 　）' },
+      surprised: { a: '（　ﾟ_ゝﾟ）', b: '（ﾟ<_ﾟ 　）' },
+      smug: { a: '（　´_ゝ`）', b: '（´<_｀ 　）' },
+      excited: { a: '（　´_ゝ`）', b: '（´<_｀ 　）b' },
+      sweat: { a: '（　´_ゝ`）', b: '（;´<_｀ 　）' }
     };
 
     function buildSasugaTogetherAa(moodA, moodB) {
-      const mA = SASUGA_FACES[moodA] || SASUGA_FACES.happy;
-      const mB = SASUGA_FACES[moodB] || SASUGA_FACES.happy;
+      const fA = (SASUGA_FACES[moodA] || SASUGA_FACES.happy).a;
+      const fB = (SASUGA_FACES[moodB] || SASUGA_FACES.happy).b;
       return [
-        '  ∧＿∧         ∧＿∧',
-        `${mA.a}${mA.gap}${mB.b}`,
-        ' ／    ＼       /  ⌒i',
-        '/ /￣￣￣￣/ |  |   |',
-        '_(__ﾆつ/ FMV /| |   |',
-        '  ＼/＿＿＿＿/  (u ⊃'
+        '　　　　　　　　　　∧＿∧',
+        `　　　 ∧＿∧ 　${fB}`,
+        `　　　${fA}　/　　 ⌒i`,
+        '　　 ／　　　＼./ 　　　|　|',
+        '　　/　　 　/￣￣￣￣/　|',
+        '＿_(__ﾆつ/　 FMV　 / .| .|＿＿＿＿',
+        '　　　 ＼/＿＿＿＿/　（u　⊃'
       ].join('\n');
     }
 
@@ -1987,8 +2052,8 @@
         return;
       }
       const parts = buildDailyCornerParts(daily, 'side');
-      // 右サイドバーにバックナンバー・天声モナ語・今日の流石兄弟をまとめて配置
-      rightEl.innerHTML = (parts.headerBar || '') + (parts.tenseiHtml || '') + (parts.sasugaHtml || '');
+      // 右サイドバーに勢い・過去ログ倉庫、天声モナ語、流石兄弟（1コマ）、モナコイン史・回顧録を配置
+      rightEl.innerHTML = (parts.headerBar || '') + (parts.tenseiHtml || '') + (parts.sasugaHtml || '') + (parts.historyHtml || '');
       updateStickySideOffset();
     }
 
@@ -2149,8 +2214,8 @@
         fab.classList.add('is-top');
       } else {
         fab.dataset.mode = 'daily';
-        fab.textContent = '4コマ・天声モナ語 ↓';
-        fab.setAttribute('aria-label', '4コマ・天声モナ語へ移動');
+        fab.textContent = '朝刊コラム・流石兄弟 ↓';
+        fab.setAttribute('aria-label', '朝刊コラム・流石兄弟へ移動');
         fab.classList.remove('is-top');
       }
     }
@@ -2271,14 +2336,17 @@
     }
 
     function buildDailyCornerParts(daily, idPrefix = 'main') {
-      if (!daily) return { headerBar: '', sasugaHtml: '', tenseiHtml: '' };
+      if (!daily) return { headerBar: '', sasugaHtml: '', tenseiHtml: '', historyHtml: '' };
       let headerBar = buildIkioiAndArchiveHtml(daily, idPrefix);
       let sasugaHtml = '';
       let tenseiHtml = '';
+      let historyHtml = '';
 
       if (daily.sasuga && Array.isArray(daily.sasuga.panels) && daily.sasuga.panels.length) {
+        const panels = daily.sasuga.panels.slice(0, 4);
+        const isSingle = panels.length === 1;
         const nums = ['①', '②', '③', '④'];
-        const panelsHtml = daily.sasuga.panels.slice(0, 4).map((p, idx) => {
+        const panelsHtml = panels.map((p, idx) => {
           const bubbleA = p.speakerA
             ? `<div class="sasuga-bubble is-a"><span class="sasuga-speaker-tag">兄</span>${escapeHtml(p.speakerA)}</div>`
             : '';
@@ -2286,10 +2354,11 @@
             ? `<div class="sasuga-bubble is-b"><span class="sasuga-speaker-tag">弟</span>${escapeHtml(p.speakerB)}</div>`
             : '';
           const dialogueHtml = p.first === 'b' ? (bubbleB + bubbleA) : (bubbleA + bubbleB);
+          const numBadge = isSingle ? '' : `<span class="sasuga-panel-num">${nums[idx] || (idx + 1)}</span>`;
           return `
           <div class="sasuga-panel">
             <div>
-              <span class="sasuga-panel-num">${nums[idx] || (idx + 1)}</span>
+              ${numBadge}
               <div class="sasuga-dialogue">${dialogueHtml}</div>
             </div>
             <div class="sasuga-stage">
@@ -2306,7 +2375,7 @@
               <span class="sasuga-title">◆ 今日の流石兄弟</span>
               <span class="sasuga-subtitle">${escapeHtml(daily.sasuga.title || '')}</span>
             </div>
-            <div class="sasuga-grid">${panelsHtml}</div>
+            <div class="sasuga-grid${isSingle ? ' is-single' : ''}">${panelsHtml}</div>
           </section>
         `;
       }
@@ -2323,17 +2392,39 @@
         `;
       }
 
-      return { headerBar, sasugaHtml, tenseiHtml };
+      if (daily.history && daily.history.body) {
+        const h = daily.history;
+        const linkHref = safeUrl(h.url);
+        const linkHtml = linkHref !== '#'
+          ? `<a class="history-link" href="${escapeAttr(linkHref)}" target="_blank" rel="noopener noreferrer">${escapeHtml(h.sourceLabel || '詳しく読む')} →</a>`
+          : '';
+        historyHtml = `
+          <section class="history-section" aria-label="今日は何の日（モナコイン史）">
+            <div class="history-header">
+              <span class="history-badge">★ 今日は何の日（モナコイン史）</span>
+              <span class="history-era">${escapeHtml(h.era || '')}</span>
+            </div>
+            <h3 class="history-title">${escapeHtml(h.title || '')}</h3>
+            <p class="history-body">${escapeHtml(h.body)}</p>
+            ${linkHtml}
+          </section>
+        `;
+      }
+
+      return { headerBar, sasugaHtml, tenseiHtml, historyHtml };
     }
 
     function buildDailyCornersHtml(daily) {
       const parts = buildDailyCornerParts(daily, 'main');
-      if (!parts.sasugaHtml && !parts.tenseiHtml) return '';
+      if (!parts.sasugaHtml && !parts.tenseiHtml && !parts.historyHtml) return '';
       return `
         <div id="daily-corners" class="daily-corners daily-corners-mobile-only">
           ${parts.headerBar}
           <div class="daily-corners-grid">
-            ${parts.sasugaHtml}
+            <div style="display:flex; flex-direction:column; gap:14px;">
+              ${parts.sasugaHtml}
+              ${parts.historyHtml}
+            </div>
             ${parts.tenseiHtml}
           </div>
         </div>
