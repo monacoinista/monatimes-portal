@@ -171,6 +171,13 @@ function runCrawlAndSummarize() {
     throw new Error('sources または items シートが見つかりません');
   }
 
+  // 0. 既存の「無題」行に後から正式タイトルが付いていれば自動修復
+  try {
+    mtRepairUntitledSheetRows();
+  } catch (err) {
+    mtAppendLog('repair_untitled_error', String(err.message || err));
+  }
+
   const sources = mtReadSourcesSheet().filter(s => mtIsEnabled(s.enabled) && !mtIsExcludedSource(s));
   const sortedSources = sources.sort((a, b) => mtPriorityScore(b) - mtPriorityScore(a));
   const existingUrls = new Set(
@@ -337,7 +344,85 @@ function runCrawlAndSummarize() {
   }
 }
 
-const MT_SNAPSHOT_VERSION = 18;
+const MT_SNAPSHOT_VERSION = 19;
+
+// 既存の items シートに「無題」で保存された記事があり、元サイト/RSSで後から正式タイトルが付いた場合に自動修復する
+function mtRepairUntitledSheetRows() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  if (!ss) return 0;
+  const itemsSheet = ss.getSheetByName(MT_SHEETS.items);
+  if (!itemsSheet) return 0;
+  const values = itemsSheet.getDataRange().getValues();
+  if (values.length < 2) return 0;
+
+  const headers = values[0].map(h => String(h || '').trim());
+  const titleIdx = headers.indexOf('title');
+  const urlIdx = headers.indexOf('url');
+  if (titleIdx < 0 || urlIdx < 0) return 0;
+
+  const targets = [];
+  for (let r = 1; r < values.length; r++) {
+    const rawTitle = String(values[r][titleIdx] || '').trim();
+    const rawUrl = String(values[r][urlIdx] || '').trim();
+    if (!rawUrl || !mtIsSafeHttpUrl(rawUrl)) continue;
+    if (!rawTitle || rawTitle === '無題') {
+      targets.push({ rowNum: r + 1, url: rawUrl });
+    }
+  }
+  if (!targets.length) return 0;
+
+  // 登録済みRSSソースから同一ホストの最新タイトル候補を収集
+  const titleByUrl = {};
+  try {
+    const targetHosts = new Set(targets.map(t => {
+      const m = t.url.match(/^https?:\/\/([^\/]+)/i);
+      return m ? m[1].toLowerCase() : '';
+    }).filter(Boolean));
+    const sources = mtReadSourcesSheet().filter(s => mtIsEnabled(s.enabled) && String(s.mode || '').toLowerCase() === 'rss');
+    for (const src of sources) {
+      const srcUrl = String(src.url || '').trim();
+      const m = srcUrl.match(/^https?:\/\/([^\/]+)/i);
+      const host = m ? m[1].toLowerCase() : '';
+      if (!host || !targetHosts.has(host)) continue;
+      try {
+        const cands = mtFetchRssCandidates(srcUrl, String(src.name || srcUrl), String(src.type || 'site'));
+        for (const c of cands) {
+          const u = String((c && c.url) || '').trim();
+          const t = String((c && c.title) || '').trim();
+          if (u && t && t !== '無題') {
+            titleByUrl[u] = t;
+            titleByUrl[u.replace(/^https?:\/\//i, '')] = t;
+          }
+        }
+      } catch (_) {}
+    }
+  } catch (_) {}
+
+  let repaired = 0;
+  for (const item of targets) {
+    let fixedTitle = titleByUrl[item.url] || titleByUrl[item.url.replace(/^https?:\/\//i, '')] || '';
+    // RSSで見つからない場合は記事HTMLの og:title / <title> から補完を試みる
+    if (!fixedTitle) {
+      try {
+        const res = UrlFetchApp.fetch(item.url, { muteHttpExceptions: true, followRedirects: true });
+        if (res.getResponseCode() >= 200 && res.getResponseCode() < 300) {
+          const html = res.getContentText('UTF-8') || '';
+          const og = html.match(/<meta[^>]+property=["']og:title["'][^>]+content=["']([^"']+)["']/i)
+            || html.match(/<meta[^>]+content=["']([^"']+)["'][^>]+property=["']og:title["']/i);
+          const tt = html.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
+          const candTitle = mtStripTags((og && og[1]) || (tt && tt[1]) || '').trim();
+          if (candTitle && candTitle !== '無題') fixedTitle = candTitle;
+        }
+      } catch (_) {}
+    }
+    if (fixedTitle && fixedTitle !== '無題') {
+      itemsSheet.getRange(item.rowNum, titleIdx + 1).setValue(mtSanitizeCell(fixedTitle));
+      repaired++;
+      mtAppendLog('repaired_untitled', `row=${item.rowNum} title=${fixedTitle}`);
+    }
+  }
+  return repaired;
+}
 
 function mtResolveGeminiCandidates(apiKey) {
   const cache = CacheService.getScriptCache();
@@ -2611,6 +2696,12 @@ function mtGenerateDailyEdition(jstDate, ctx) {
 
 // 30分〜1時間トリガーでも単独実行できるスナップショット事前生成関数
 function refreshPortalSnapshot() {
+  // スナップショット更新前に「無題」行があれば最新RSS/ページから自動修復
+  try {
+    mtRepairUntitledSheetRows();
+  } catch (err) {
+    mtAppendLog('repair_untitled_error', String(err.message || err));
+  }
   const nowIso = new Date().toISOString();
   const jstDate = mtGetJstDateString(new Date());
   const network = mtFetchMpchainNetwork();
