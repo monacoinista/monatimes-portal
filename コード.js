@@ -346,7 +346,7 @@ function runCrawlAndSummarize() {
 
 const MT_SNAPSHOT_VERSION = 19;
 
-// 既存の items シートに「無題」で保存された記事があり、元サイト/RSSで後から正式タイトルが付いた場合に自動修復する
+// 既存の items シートに「無題」で保存された最新サイト記事があり、元サイト/RSSで後から正式タイトルが付いた場合に自動修復する（最大5件・高速実行）
 function mtRepairUntitledSheetRows() {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   if (!ss) return 0;
@@ -358,13 +358,21 @@ function mtRepairUntitledSheetRows() {
   const headers = values[0].map(h => String(h || '').trim());
   const titleIdx = headers.indexOf('title');
   const urlIdx = headers.indexOf('url');
+  const typeIdx = headers.indexOf('type');
+  const pubIdx = headers.indexOf('publishedAt') >= 0 ? headers.indexOf('publishedAt') : headers.indexOf('published_at');
   if (titleIdx < 0 || urlIdx < 0) return 0;
 
+  // 新しい行から最大5件のみ対象（site記事かつ2026年以降・専用APIホスト以外）
   const targets = [];
-  for (let r = 1; r < values.length; r++) {
+  for (let r = values.length - 1; r >= 1 && targets.length < 5; r--) {
     const rawTitle = String(values[r][titleIdx] || '').trim();
     const rawUrl = String(values[r][urlIdx] || '').trim();
+    const rawType = typeIdx >= 0 ? String(values[r][typeIdx] || '').trim().toLowerCase() : 'site';
+    const rawPub = pubIdx >= 0 ? values[r][pubIdx] : '';
     if (!rawUrl || !mtIsSafeHttpUrl(rawUrl)) continue;
+    if (rawType && rawType !== 'site') continue;
+    if (mtIsDedicatedCrawlerHost(rawUrl)) continue;
+    if (rawPub && !mtIsFrom2026(rawPub)) continue;
     if (!rawTitle || rawTitle === '無題') {
       targets.push({ rowNum: r + 1, url: rawUrl });
     }
@@ -373,6 +381,7 @@ function mtRepairUntitledSheetRows() {
 
   // 登録済みRSSソースから同一ホストの最新タイトル候補を収集
   const titleByUrl = {};
+  const checkedRssHosts = new Set();
   try {
     const targetHosts = new Set(targets.map(t => {
       const m = t.url.match(/^https?:\/\/([^\/]+)/i);
@@ -384,6 +393,7 @@ function mtRepairUntitledSheetRows() {
       const m = srcUrl.match(/^https?:\/\/([^\/]+)/i);
       const host = m ? m[1].toLowerCase() : '';
       if (!host || !targetHosts.has(host)) continue;
+      checkedRssHosts.add(host);
       try {
         const cands = mtFetchRssCandidates(srcUrl, String(src.name || srcUrl), String(src.type || 'site'));
         for (const c of cands) {
@@ -399,10 +409,14 @@ function mtRepairUntitledSheetRows() {
   } catch (_) {}
 
   let repaired = 0;
+  let htmlFetched = 0;
   for (const item of targets) {
     let fixedTitle = titleByUrl[item.url] || titleByUrl[item.url.replace(/^https?:\/\//i, '')] || '';
-    // RSSで見つからない場合は記事HTMLの og:title / <title> から補完を試みる
-    if (!fixedTitle) {
+    // RSS未登録ホストのみ最大2件まで記事HTMLの og:title / <title> から補完を試みる
+    const hostMatch = item.url.match(/^https?:\/\/([^\/]+)/i);
+    const itemHost = hostMatch ? hostMatch[1].toLowerCase() : '';
+    if (!fixedTitle && !checkedRssHosts.has(itemHost) && htmlFetched < 2) {
+      htmlFetched++;
       try {
         const res = UrlFetchApp.fetch(item.url, { muteHttpExceptions: true, followRedirects: true });
         if (res.getResponseCode() >= 200 && res.getResponseCode() < 300) {
