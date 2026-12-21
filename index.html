@@ -821,12 +821,21 @@
       padding: 1px 6px;
       font-size: 0.66rem;
     }
+    .update-banner-badge.is-portal {
+      background: #1f3a52;
+    }
     .update-banner-link {
       color: var(--ink);
       font-size: 0.88rem;
       font-weight: 700;
       text-decoration: none;
       overflow-wrap: anywhere;
+    }
+    .update-banner-link.is-static {
+      display: block;
+    }
+    .update-banner-link.is-static:hover {
+      text-decoration: none;
     }
     .update-banner-link:hover {
       text-decoration: underline;
@@ -2229,6 +2238,22 @@
     const WALLET_STORAGE_KEY = 'monatimes_wallet_address';
     const FEED_CACHE_KEY = 'monatimes_feed_cache_v1';
     const DISMISSED_UPDATES_KEY = 'monatimes_dismissed_updates_v1';
+    const PORTAL_UPDATE_TTL_DAYS = 14;
+    // モナタイムズ本体のアップデート通知（publishedAt から ttlDays 日間バナーに表示）
+    // もなとーくに「モナタイムズ更新」タグまたは更新タイトルの記事を公開すると自動検知してバナー昇格します
+    const PORTAL_UPDATES = [
+      {
+        updateId: 'portal-2026-12-21-broadsheet',
+        source: 'モナタイムズ更新',
+        title: '紙面を新聞大組みレイアウトに刷新・モナ茶屋短信枠＆『もなめし年代記』日曜先行連載を開始',
+        summary: 'ブログ記事の2〜3列ワイド表示、総合面の「モナ茶屋 掲示板短信」枠、4時間ごとの巡回調整、タイトル自動修復に対応しました。',
+        publishedAt: '2026-12-21T23:00:00+09:00',
+        url: 'https://monatalk.com/article.php?id=66',
+        replacedByMonatalkUrl: 'https://monatalk.com/article.php?id=66',
+        ttlDays: 14,
+        isPortalUpdate: true
+      }
+    ];
     const MAINTENANCE_MODE = false; // true にすると手動でメンテナンス中画面を表示
     const MAINTENANCE_MESSAGE = 'ただいま紙面・システムの調整を行っております。しばらくしてから再読み込みしてください。';
     const MIN_PUBLISHED_MS = new Date('2026-01-01T00:00:00+09:00').getTime();
@@ -2324,9 +2349,64 @@
       render();
     }
 
+    function normalizeUpdateUrlKey(url) {
+      return String(url || '').trim().replace(/^https?:\/\//i, '').replace(/\/+$/, '').toLowerCase();
+    }
+
+    function isMonatalkPortalUpdateArticle(item) {
+      if (!item) return false;
+      const title = String(item.title || '');
+      const summary = String(item.summary || '');
+      if (/モナタイムズ更新/.test(title) || /モナタイムズ更新/.test(summary)) return true;
+      const mentionsPortal = /(モナタイムズ|Mona\s*Times)/i.test(title);
+      const isUpdateTopic = /(更新|アプデ|アップデート|機能追加|新機能|改修|刷新)/.test(title);
+      return mentionsPortal && isUpdateTopic;
+    }
+
+    function getUpdateBannerPool() {
+      const nowMs = Date.now();
+      const autoPortalFromMonatalk = (featuredMonatalk || [])
+        .filter(item => {
+          if (!isMonatalkPortalUpdateArticle(item)) return false;
+          const ts = getItemTimestamp(item);
+          return !ts || (nowMs - ts) <= PORTAL_UPDATE_TTL_DAYS * 86400000;
+        })
+        .map(item => ({
+          ...item,
+          updateId: item.updateId || ('monatalk-portal:' + normalizeUpdateUrlKey(item.url || item.title)),
+          source: 'モナタイムズ更新（もなとーく）',
+          isPortalUpdate: true
+        }));
+
+      const autoUrlSet = new Set(autoPortalFromMonatalk.map(x => normalizeUpdateUrlKey(x.url)).filter(Boolean));
+
+      const manualPortal = (PORTAL_UPDATES || []).filter(item => {
+        const ttl = Number(item.ttlDays || PORTAL_UPDATE_TTL_DAYS);
+        const ts = getItemTimestamp(item);
+        if (ts && (nowMs - ts) > ttl * 86400000) return false;
+        if (item.replacedByMonatalkUrl && autoUrlSet.has(normalizeUpdateUrlKey(item.replacedByMonatalkUrl))) {
+          return false;
+        }
+        return true;
+      });
+
+      const baseUpdates = featuredUpdates.length ? featuredUpdates : featuredChronicle;
+      const combined = [...autoPortalFromMonatalk, ...manualPortal, ...baseUpdates];
+      const seen = new Set();
+      const deduped = [];
+      for (const item of combined) {
+        const urlKey = normalizeUpdateUrlKey(item && item.url);
+        const dedupeKey = urlKey ? ('u:' + urlKey) : ('k:' + getUpdateItemKey(item));
+        if (!dedupeKey || seen.has(dedupeKey)) continue;
+        seen.add(dedupeKey);
+        deduped.push(item);
+      }
+      return sortByNewest(deduped);
+    }
+
     function dismissAllUpdates() {
       const setObj = getDismissedUpdateSet();
-      const list = featuredUpdates.length ? featuredUpdates : featuredChronicle;
+      const list = getUpdateBannerPool();
       list.forEach(item => {
         const k = getUpdateItemKey(item);
         if (k) setObj.add(k);
@@ -2343,7 +2423,7 @@
     }
 
     function buildUpdateBannerHtml() {
-      const pool = sortByNewest(featuredUpdates.length ? featuredUpdates : featuredChronicle);
+      const pool = getUpdateBannerPool();
       if (!pool.length) return '';
       const dismissed = getDismissedUpdateSet();
       const unread = pool.filter(item => !dismissed.has(getUpdateItemKey(item)));
@@ -2358,14 +2438,24 @@
       const itemsHtml = unread.slice(0, 5).map(item => {
         const key = getUpdateItemKey(item);
         const dateText = formatDate(getItemDate(item));
+        const badgeCls = item.isPortalUpdate ? 'update-banner-badge is-portal' : 'update-banner-badge';
+        const rawUrl = String(item.url || '').trim();
+        let titleHtml = '';
+        if (!rawUrl) {
+          titleHtml = `<div class="update-banner-link is-static">${escapeHtml(item.title || '')}</div>`;
+        } else if (/^\.\//.test(rawUrl)) {
+          titleHtml = `<a class="update-banner-link" href="${escapeAttr(rawUrl)}">${escapeHtml(item.title || '')}</a>`;
+        } else {
+          titleHtml = `<a class="update-banner-link" href="${escapeAttr(safeUrl(rawUrl))}" target="_blank" rel="noopener noreferrer">${escapeHtml(item.title || '')}</a>`;
+        }
         return `
           <div class="update-banner-item">
             <div class="update-banner-main">
               <div class="update-banner-meta">
-                <span class="update-banner-badge">${escapeHtml(item.source || 'お知らせ')}</span>
+                <span class="${badgeCls}">${escapeHtml(item.source || 'お知らせ')}</span>
                 <span>${escapeHtml(dateText)}</span>
               </div>
-              <a class="update-banner-link" href="${escapeAttr(safeUrl(item.url))}" target="_blank" rel="noopener noreferrer">${escapeHtml(item.title || '')}</a>
+              ${titleHtml}
               ${item.summary ? `<p class="update-banner-summary">${escapeHtml(item.summary)}</p>` : ''}
             </div>
             <button type="button" class="update-dismiss-btn" onclick="dismissUpdateItem('${escapeAttr(key.replace(/\\/g, '\\\\').replace(/'/g, "\\'"))}')" title="既読にして非表示" aria-label="既読にして非表示">× 既読</button>
