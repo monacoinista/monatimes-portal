@@ -394,20 +394,63 @@
       font-family: system-ui, -apple-system, sans-serif;
     }
     .grid {
-      column-count: 3;
-      column-gap: 24px;
-      column-rule: 1px solid var(--rule-light);
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      grid-auto-rows: 178px;
+      grid-auto-flow: dense;
+      gap: 18px 24px;
+      align-items: stretch;
     }
     @media (max-width: 820px) {
       .grid {
-        column-count: 2;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
       }
     }
     @media (max-width: 540px) {
       .grid {
-        column-count: 1;
-        column-rule: none;
+        grid-template-columns: 1fr;
+        grid-auto-rows: auto;
       }
+    }
+    .grid.is-uniform {
+      grid-auto-rows: auto;
+      align-items: stretch;
+    }
+    .grid .article {
+      display: flex;
+      flex-direction: column;
+      margin-bottom: 0;
+      overflow: hidden;
+      grid-row: span 1;
+    }
+    .grid .article.is-unit-2 {
+      grid-row: span 2;
+    }
+    @media (max-width: 540px) {
+      .grid .article,
+      .grid .article.is-unit-2 {
+        grid-row: auto;
+        overflow: visible;
+      }
+    }
+    .grid .article h3 {
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+      font-size: 1rem;
+    }
+    .grid .article p {
+      display: -webkit-box;
+      -webkit-line-clamp: 3;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+    .grid.is-uniform .article h3 {
+      -webkit-line-clamp: 2;
+    }
+    .grid.is-uniform .article p {
+      -webkit-line-clamp: 2;
     }
     .card-grid {
       display: grid;
@@ -1004,24 +1047,42 @@
       color: var(--muted);
       text-decoration: underline;
     }
-    .weather-strip {
-      display: none;
-      align-items: center;
-      justify-content: space-between;
-      flex-wrap: wrap;
-      gap: 4px 14px;
-      border-bottom: 1px solid var(--rule-light);
+    .weather-card {
+      border: 1px solid var(--rule);
+      border-top: 3px solid var(--rule);
       background: #fbf9f5;
-      padding: 5px 10px;
-      margin: 0 0 8px;
+      padding: 10px 12px;
       font-family: system-ui, -apple-system, sans-serif;
-      font-size: 0.76rem;
     }
-    .weather-strip-main {
+    .weather-card-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+      border-bottom: 1px solid var(--rule-light);
+      padding-bottom: 5px;
+      margin-bottom: 6px;
+    }
+    .weather-card-badge {
+      font-size: 0.72rem;
+      font-weight: 700;
+      color: var(--accent);
+      letter-spacing: 0.05em;
+    }
+    .weather-card-date {
+      font-size: 0.7rem;
+      color: var(--muted);
+    }
+    .weather-card-status {
+      font-size: 0.92rem;
       font-weight: 700;
       color: var(--ink);
+      margin-bottom: 4px;
     }
-    .weather-strip-comment {
+    .weather-card-comment {
+      margin: 0;
+      font-size: 0.76rem;
+      line-height: 1.55;
       color: var(--muted);
     }
     .daily-corners {
@@ -1894,8 +1955,6 @@
         </span>
       </div>
 
-      <div id="weather-strip" class="weather-strip" aria-label="モナコイン天気予報"></div>
-
       <nav class="tabs" id="tabs">
         <button class="tab active" data-type="all">総合面</button>
         <button class="tab" data-type="site">Webサイト</button>
@@ -2273,11 +2332,13 @@
 
     function buildArticleCardHtml(item) {
       const img = getItemImage(item);
+      const relatedHtml = buildRelatedCoverageHtml(item);
+      const isUnit2 = Boolean(img) || Boolean(relatedHtml);
       const photoHtml = img
-        ? `<div class="article-photo"><a href="${escapeAttr(safeUrl(item.url))}" target="_blank" rel="noopener noreferrer"><img src="${escapeAttr(img)}" alt="${escapeAttr(item.title || '')}" loading="lazy" referrerpolicy="no-referrer" onerror="this.closest('.article-photo').style.display='none'" /></a></div>`
+        ? `<div class="article-photo"><a href="${escapeAttr(safeUrl(item.url))}" target="_blank" rel="noopener noreferrer"><img src="${escapeAttr(img)}" alt="${escapeAttr(item.title || '')}" loading="lazy" referrerpolicy="no-referrer" onerror="var p=this.closest('.article-photo');if(p)p.style.display='none';var a=this.closest('.article');if(a&&!a.querySelector('.related-coverage'))a.classList.remove('is-unit-2');" /></a></div>`
         : '';
       return `
-        <article class="article">
+        <article class="article${isUnit2 ? ' is-unit-2' : ''}">
           <div class="tag-line">
             <span class="source">${escapeHtml(normalizeSourceLabel(item))}</span>
             <time>${formatDate(getItemDate(item))}</time>
@@ -2285,7 +2346,7 @@
           ${photoHtml}
           <h3 title="${escapeAttr(item.title || '')}"><a href="${escapeAttr(safeUrl(item.url))}" target="_blank" rel="noopener noreferrer">${escapeHtml(item.title)}</a></h3>
           <p title="${escapeAttr(item.summary || '')}">${escapeHtml(item.summary || '')}</p>
-          ${buildRelatedCoverageHtml(item)}
+          ${relatedHtml}
         </article>
       `;
     }
@@ -2596,8 +2657,8 @@
         return;
       }
       const parts = buildDailyCornerParts(daily, 'side');
-      // 右サイドバーに勢い・過去ログ倉庫、天声モナ語、流石兄弟（1コマ）、モナコイン史・回顧録を配置
-      rightEl.innerHTML = (parts.headerBar || '') + (parts.tenseiHtml || '') + (parts.sasugaHtml || '') + (parts.historyHtml || '');
+      // 右サイドバーにモナコイン天気予報、勢い・過去ログ倉庫、天声モナ語、流石兄弟（1コマ）、もなめし新聞/モナコイン史を配置
+      rightEl.innerHTML = (parts.weatherHtml || '') + (parts.headerBar || '') + (parts.tenseiHtml || '') + (parts.sasugaHtml || '') + (parts.historyHtml || '');
       updateStickySideOffset();
     }
 
@@ -2776,7 +2837,10 @@
 
     function renderWeatherStrip(daily) {
       const el = document.getElementById('weather-strip');
-      if (!el) return;
+      if (!el) {
+        updateMobileDailyFab();
+        return;
+      }
       if (!daily || !daily.weather) {
         el.style.display = 'none';
         updateMobileDailyFab();
@@ -2881,7 +2945,21 @@
     }
 
     function buildDailyCornerParts(daily, idPrefix = 'main') {
-      if (!daily) return { headerBar: '', sasugaHtml: '', tenseiHtml: '', historyHtml: '' };
+      if (!daily) return { weatherHtml: '', headerBar: '', sasugaHtml: '', tenseiHtml: '', historyHtml: '' };
+      let weatherHtml = '';
+      if (daily.weather && (daily.weather.label || daily.weather.comment)) {
+        const w = daily.weather;
+        weatherHtml = `
+          <section class="weather-card" aria-label="モナコイン天気予報">
+            <div class="weather-card-head">
+              <span class="weather-card-badge">◆ モナコイン天気予報</span>
+              <span class="weather-card-date">${escapeHtml(daily.date || '')}</span>
+            </div>
+            <div class="weather-card-status">${escapeHtml(w.icon || '☀️')} ${escapeHtml(w.label || '')}</div>
+            ${w.comment ? `<p class="weather-card-comment">${escapeHtml(w.comment)}</p>` : ''}
+          </section>
+        `;
+      }
       let headerBar = buildIkioiAndArchiveHtml(daily, idPrefix);
       let sasugaHtml = '';
       let tenseiHtml = '';
@@ -3023,14 +3101,15 @@
         `;
       }
 
-      return { headerBar, sasugaHtml, tenseiHtml, historyHtml };
+      return { weatherHtml, headerBar, sasugaHtml, tenseiHtml, historyHtml };
     }
 
     function buildDailyCornersHtml(daily) {
       const parts = buildDailyCornerParts(daily, 'main');
-      if (!parts.sasugaHtml && !parts.tenseiHtml && !parts.historyHtml) return '';
+      if (!parts.weatherHtml && !parts.sasugaHtml && !parts.tenseiHtml && !parts.historyHtml) return '';
       return `
         <div id="daily-corners" class="daily-corners daily-corners-mobile-only">
+          ${parts.weatherHtml ? `<div style="margin-bottom:14px;">${parts.weatherHtml}</div>` : ''}
           ${parts.headerBar}
           <div class="daily-corners-grid">
             <div style="display:flex; flex-direction:column; gap:14px;">
@@ -3065,8 +3144,9 @@
         </article>
       `;
 
+      const isAllTextOnly = rest.length > 0 && rest.every(it => !getItemImage(it) && !(Array.isArray(it.relatedCoverage) && it.relatedCoverage.length));
       const gridHtml = rest.length
-        ? `<div class="grid">${rest.map(buildArticleCardHtml).join('')}</div>`
+        ? `<div class="grid${isAllTextOnly ? ' is-uniform' : ''}">${rest.map(buildArticleCardHtml).join('')}</div>`
         : '';
 
       container.innerHTML = headerHtml + leadHtml + afterLeadHtml + gridHtml + footerHtml;
