@@ -41,6 +41,7 @@
       color: var(--ink);
       font-family: "Hiragino Mincho ProN", "Yu Mincho", "Noto Serif JP", Georgia, serif;
       line-height: 1.65;
+      overflow-x: clip;
     }
     .page {
       max-width: 1280px;
@@ -393,54 +394,41 @@
       color: var(--muted);
       font-family: system-ui, -apple-system, sans-serif;
     }
+    /* モバイルファースト（<=768px は完全1列のスマホ新聞表示。PC大組みは min-width: 769px のみ発火） */
     .grid {
       display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-      grid-auto-rows: 148px;
-      grid-auto-flow: dense;
-      gap: 12px 22px;
+      grid-template-columns: 1fr;
+      grid-auto-rows: auto;
+      gap: 14px 22px;
       align-items: stretch;
     }
-    @media (max-width: 820px) {
-      .grid {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-      }
+    .broadsheet-bands {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
     }
-    @media (max-width: 540px) {
-      .grid {
-        grid-template-columns: 1fr;
-        grid-auto-rows: auto;
-      }
+    .broadsheet-band {
+      display: grid;
+      grid-template-columns: 1fr;
+      grid-template-rows: auto;
+      gap: 14px 22px;
+      align-items: stretch;
     }
     .grid.is-uniform {
       grid-auto-rows: auto;
       align-items: stretch;
     }
-    .grid .article {
+    .grid .article,
+    .broadsheet-band .article {
       display: flex;
       flex-direction: column;
       margin-bottom: 0;
       padding-top: 10px;
-      overflow: hidden;
-      grid-row: span 1;
-      grid-column: span 1;
+      overflow: visible;
+      min-width: 0;
     }
-    .grid .article.is-unit-2 {
-      grid-row: span 2;
-    }
-    .grid .article.is-wide-2 {
-      grid-column: span 2;
-      grid-row: span 1;
-    }
-    .grid .article.is-wide-3 {
-      grid-column: span 3;
-      grid-row: span 1;
-    }
-    .grid .article.is-wide-2.is-unit-2 {
-      grid-column: span 2;
-      grid-row: span 2;
-    }
-    .grid .article.is-digest-box {
+    .grid .article.is-digest-box,
+    .broadsheet-band .article.is-digest-box {
       background: #fbf9f5;
       border-top: 2px solid var(--rule);
       border-bottom: 1px solid var(--rule-light);
@@ -499,24 +487,10 @@
       overflow: hidden;
       text-overflow: ellipsis;
     }
-    .grid .article.is-wide-2 h3 {
-      font-size: 1.06rem;
-      line-height: 1.32;
-    }
-    .grid .article.is-wide-3 h3 {
-      font-size: 1.14rem;
-      line-height: 1.3;
-    }
-    .grid .article.is-wide-2 p,
-    .grid .article.is-wide-3 p {
-      font-size: 0.86rem;
-      line-height: 1.5;
-      -webkit-line-clamp: 3;
-    }
     .wide-body {
       display: grid;
-      grid-template-columns: 152px minmax(0, 1fr);
-      gap: 12px;
+      grid-template-columns: 1fr;
+      gap: 6px;
       align-items: start;
       min-height: 0;
     }
@@ -525,91 +499,196 @@
       padding: 3px;
     }
     .wide-body .article-photo img {
-      height: 100px;
+      height: 158px;
     }
     .wide-body-text {
       min-width: 0;
     }
     .wide-split-3 {
       display: grid;
-      grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
-      gap: 16px;
+      grid-template-columns: 1fr;
+      gap: 8px;
       align-items: start;
       min-height: 0;
     }
     .wide-split-3 .related-coverage {
       margin-top: 0;
     }
-    .grid .article-photo {
+    .grid .article-photo,
+    .broadsheet-band .article-photo {
       margin: 4px 0 6px;
     }
-    .grid .article-photo img {
-      height: 150px;
+    .grid .article-photo img,
+    .broadsheet-band .article-photo img {
+      height: 168px;
     }
-    @media (max-width: 820px) {
-      .grid .article.is-wide-3 {
-        grid-column: span 2;
-      }
-      .wide-split-3 {
-        grid-template-columns: 1fr;
-        gap: 8px;
-      }
-    }
-    @media (max-width: 540px) {
-      .grid .article,
-      .grid .article.is-unit-2,
-      .grid .article.is-wide-2,
-      .grid .article.is-wide-3,
-      .grid .article.is-wide-2.is-unit-2 {
-        grid-row: auto;
-        grid-column: span 1;
-        overflow: visible;
-      }
-      .wide-body {
-        grid-template-columns: 1fr;
-        gap: 6px;
-      }
-      .wide-body .article-photo img {
-        height: 150px;
-      }
-    }
-    .grid .article h3 {
-      display: -webkit-box;
-      -webkit-line-clamp: 2;
-      -webkit-box-orient: vertical;
-      overflow: hidden;
-      font-size: 0.96rem;
-      line-height: 1.35;
+    .grid .article h3,
+    .broadsheet-band .article h3 {
+      font-size: 1rem;
+      line-height: 1.38;
       margin-bottom: 4px;
     }
-    .grid .article p {
-      display: -webkit-box;
-      -webkit-line-clamp: 3;
-      -webkit-box-orient: vertical;
-      overflow: hidden;
-      font-size: 0.84rem;
-      line-height: 1.48;
-    }
-    .grid.is-uniform .article h3 {
-      -webkit-line-clamp: 2;
-    }
-    .grid.is-uniform .article p {
-      -webkit-line-clamp: 2;
+    .grid .article p,
+    .broadsheet-band .article p {
+      font-size: 0.86rem;
+      line-height: 1.55;
     }
     .card-grid {
       display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: 20px 24px;
+      grid-template-columns: 1fr;
+      gap: 18px 24px;
       align-items: start;
     }
-    @media (max-width: 820px) {
-      .card-grid {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
+    @media (min-width: 769px) {
+      .grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        grid-auto-rows: 162px;
+        grid-auto-flow: dense;
       }
-    }
-    @media (max-width: 540px) {
-      .card-grid {
+      .grid.is-uniform {
+        grid-auto-rows: auto;
+      }
+      .grid .article,
+      .broadsheet-band .article {
+        overflow: hidden;
+      }
+      .grid .article {
+        grid-row: span 1;
+        grid-column: span 1;
+      }
+      .grid .article.is-unit-2 {
+        grid-row: span 2;
+      }
+      .grid .article.is-wide-2 {
+        grid-column: span 2;
+        grid-row: span 1;
+      }
+      .grid .article.is-wide-3 {
+        grid-column: span 3;
+        grid-row: span 1;
+      }
+      .grid .article.is-wide-2.is-unit-2 {
+        grid-column: span 2;
+        grid-row: span 2;
+      }
+      .broadsheet-band {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+      }
+      .broadsheet-band.band-l,
+      .broadsheet-band.band-r {
+        grid-template-rows: 162px 162px;
+      }
+      .broadsheet-band.band-l > .article:nth-child(1) {
+        grid-column: 1;
+        grid-row: 1 / span 2;
+      }
+      .broadsheet-band.band-l > .article:nth-child(2) {
+        grid-column: 2 / span 2;
+        grid-row: 1;
+      }
+      .broadsheet-band.band-l > .article:nth-child(3) {
+        grid-column: 2 / span 2;
+        grid-row: 2;
+      }
+      .broadsheet-band.band-r > .article:nth-child(1) {
+        grid-column: 1 / span 2;
+        grid-row: 1;
+      }
+      .broadsheet-band.band-r > .article:nth-child(2) {
+        grid-column: 1 / span 2;
+        grid-row: 2;
+      }
+      .broadsheet-band.band-r > .article:nth-child(3) {
+        grid-column: 3;
+        grid-row: 1 / span 2;
+      }
+      .broadsheet-band.band-3t {
+        grid-template-rows: 338px;
+      }
+      .broadsheet-band.band-2-1,
+      .broadsheet-band.band-1-2,
+      .broadsheet-band.band-3s {
+        grid-template-rows: 162px;
+      }
+      .broadsheet-band.band-2-1 > .article:nth-child(1) {
+        grid-column: 1 / span 2;
+      }
+      .broadsheet-band.band-2-1 > .article:nth-child(2) {
+        grid-column: 3;
+      }
+      .broadsheet-band.band-1-2 > .article:nth-child(1) {
+        grid-column: 1;
+      }
+      .broadsheet-band.band-1-2 > .article:nth-child(2) {
+        grid-column: 2 / span 2;
+      }
+      .broadsheet-band.band-2e {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        grid-template-rows: minmax(162px, auto);
+      }
+      .broadsheet-band.band-full {
         grid-template-columns: 1fr;
+        grid-template-rows: minmax(162px, auto);
+      }
+      .grid .article h3,
+      .broadsheet-band .article h3 {
+        display: -webkit-box;
+        -webkit-line-clamp: 2;
+        -webkit-box-orient: vertical;
+        overflow: hidden;
+        font-size: 0.96rem;
+        line-height: 1.35;
+      }
+      .grid .article p,
+      .broadsheet-band .article p {
+        display: -webkit-box;
+        -webkit-line-clamp: 3;
+        -webkit-box-orient: vertical;
+        overflow: hidden;
+        font-size: 0.84rem;
+        line-height: 1.48;
+      }
+      .grid.is-uniform .article h3 {
+        -webkit-line-clamp: 2;
+      }
+      .grid.is-uniform .article p {
+        -webkit-line-clamp: 2;
+      }
+      .grid .article.is-wide-2 h3,
+      .broadsheet-band .article.is-wide-2 h3 {
+        font-size: 1.06rem;
+        line-height: 1.32;
+      }
+      .grid .article.is-wide-3 h3,
+      .broadsheet-band .article.is-wide-3 h3 {
+        font-size: 1.14rem;
+        line-height: 1.3;
+      }
+      .grid .article.is-wide-2 p,
+      .grid .article.is-wide-3 p,
+      .broadsheet-band .article.is-wide-2 p,
+      .broadsheet-band .article.is-wide-3 p {
+        font-size: 0.86rem;
+        line-height: 1.5;
+        -webkit-line-clamp: 3;
+      }
+      .wide-body {
+        grid-template-columns: 152px minmax(0, 1fr);
+        gap: 12px;
+      }
+      .wide-body .article-photo img {
+        height: 108px;
+      }
+      .wide-split-3 {
+        grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+        gap: 16px;
+      }
+      .grid .article-photo img,
+      .broadsheet-band .article-photo img {
+        height: 158px;
+      }
+      .card-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
       }
     }
     .card-grid .article {
@@ -2608,15 +2687,15 @@
       `;
     }
 
-    function buildArticleCardHtml(item) {
+    function buildArticleCardHtml(item, forcedShape = null) {
       if (item && item.kind === 'monachaya_digest') {
         return buildMonachayaDigestCardHtml(item);
       }
       const img = getItemImage(item);
       const relatedHtml = buildRelatedCoverageHtml(item);
-      const shape = getArticleGridShape(item);
+      const shape = forcedShape || getArticleGridShape(item);
       const photoHtml = img
-        ? `<div class="article-photo"><a href="${escapeAttr(safeUrl(item.url))}" target="_blank" rel="noopener noreferrer"><img src="${escapeAttr(img)}" alt="${escapeAttr(item.title || '')}" loading="lazy" referrerpolicy="no-referrer" onerror="var p=this.closest('.article-photo');if(p)p.style.display='none';var a=this.closest('.article');if(a&&!a.querySelector('.related-coverage'))a.classList.remove('is-unit-2');" /></a></div>`
+        ? `<div class="article-photo"><a href="${escapeAttr(safeUrl(item.url))}" target="_blank" rel="noopener noreferrer"><img src="${escapeAttr(img)}" alt="${escapeAttr(item.title || '')}" loading="lazy" referrerpolicy="no-referrer" onerror="var p=this.closest('.article-photo');if(p)p.style.display='none';" /></a></div>`
         : '';
       const headingAndSummary = `
         <h3 title="${escapeAttr(item.title || '')}"><a href="${escapeAttr(safeUrl(item.url))}" target="_blank" rel="noopener noreferrer">${escapeHtml(item.title)}</a></h3>
@@ -2644,6 +2723,265 @@
           ${innerBody}
         </article>
       `;
+    }
+
+    // 3列新聞大組み「帯（Row Band）」ビルダー：空きマス0を構造的に保証
+    function buildBroadsheetBands(items, opts = {}) {
+      const maxRows = Number(opts.maxRows || 99);
+      const exactOnly = Boolean(opts.exactOnly);
+      const entries = (items || []).map((item, idx) => {
+        const s = getArticleGridShape(item);
+        let role = 'small';
+        if (s.w === 3) role = 'wide3';
+        else if (s.w === 2) role = 'wide2';
+        else if (s.h === 2) role = 'tall';
+        return { item, idx, role, shape: s, used: false };
+      });
+
+      const takeByRole = (role) => {
+        if (role === 'tall' && exactOnly) {
+          const digestHit = entries.find(e => !e.used && e.role === 'tall' && e.item && e.item.kind === 'monachaya_digest');
+          if (digestHit) {
+            digestHit.used = true;
+            return digestHit;
+          }
+          const hasVisualPlaced = entries.some(e => e.used && e.role === 'tall' && getItemImage(e.item));
+          if (!hasVisualPlaced) {
+            const visualHit = entries.find(e => !e.used && e.role === 'tall' && getItemImage(e.item));
+            if (visualHit) {
+              visualHit.used = true;
+              return visualHit;
+            }
+          }
+        }
+        const hit = entries.find(e => !e.used && e.role === role);
+        if (hit) hit.used = true;
+        return hit || null;
+      };
+      const countUnused = (role) => entries.filter(e => !e.used && e.role === role).length;
+      const firstUnused = () => entries.find(e => !e.used) || null;
+
+      const bands = [];
+      let totalRows = 0;
+      let lrToggle = 0;
+      let pairToggle = 0;
+
+      const SHAPE_TALL = { w: 1, h: 2, cls: 'is-unit-2', isWide: false };
+      const SHAPE_WIDE2 = { w: 2, h: 1, cls: 'is-wide-2', isWide: true };
+      const SHAPE_WIDE3 = { w: 3, h: 1, cls: 'is-wide-3', isWide: true };
+      const SHAPE_SMALL = { w: 1, h: 1, cls: '', isWide: false };
+
+      while (totalRows < maxRows) {
+        const head = firstUnused();
+        if (!head) break;
+        const remainRows = maxRows - totalRows;
+        const nTall = countUnused('tall');
+        const nWide2 = countUnused('wide2');
+        const nWide3 = countUnused('wide3');
+        const nSmall = countUnused('small');
+
+        // 1. 先頭が全幅(3x1)なら全幅1段帯
+        if (head.role === 'wide3' && remainRows >= 1) {
+          const a = takeByRole('wide3');
+          bands.push({ cls: 'band-full', rows: 1, slots: [{ item: a.item, shape: SHAPE_WIDE3 }] });
+          totalRows += 1;
+          continue;
+        }
+
+        // 2. 王道の2段大組み（縦1x2 × 1 ＋ 横2x1 × 2）を左右交互に組む
+        if (remainRows >= 2 && nTall >= 1 && nWide2 >= 2 && (head.role === 'tall' || head.role === 'wide2')) {
+          const t = takeByRole('tall');
+          const w1 = takeByRole('wide2');
+          const w2 = takeByRole('wide2');
+          if (lrToggle % 2 === 0) {
+            bands.push({
+              cls: 'band-l',
+              rows: 2,
+              slots: [
+                { item: t.item, shape: t.item.kind === 'monachaya_digest' ? t.shape : SHAPE_TALL },
+                { item: w1.item, shape: SHAPE_WIDE2 },
+                { item: w2.item, shape: SHAPE_WIDE2 }
+              ]
+            });
+          } else {
+            bands.push({
+              cls: 'band-r',
+              rows: 2,
+              slots: [
+                { item: w1.item, shape: SHAPE_WIDE2 },
+                { item: w2.item, shape: SHAPE_WIDE2 },
+                { item: t.item, shape: t.item.kind === 'monachaya_digest' ? t.shape : SHAPE_TALL }
+              ]
+            });
+          }
+          lrToggle++;
+          totalRows += 2;
+          continue;
+        }
+
+        // 3. 縦2段(1x2)が3本揃えば「縦長3枚並び」の2段帯
+        if (remainRows >= 2 && nTall >= 3 && head.role === 'tall') {
+          const t1 = takeByRole('tall');
+          const t2 = takeByRole('tall');
+          const t3 = takeByRole('tall');
+          bands.push({
+            cls: 'band-3t',
+            rows: 2,
+            slots: [t1, t2, t3].map(x => ({ item: x.item, shape: x.item.kind === 'monachaya_digest' ? x.shape : SHAPE_TALL }))
+          });
+          totalRows += 2;
+          continue;
+        }
+
+        // 4. 読み物(2x1) ＋ 短報(1x1) の1段帯（左右交互）
+        if (remainRows >= 1 && nWide2 >= 1 && nSmall >= 1 && (head.role === 'wide2' || head.role === 'small')) {
+          const w = takeByRole('wide2');
+          const s = takeByRole('small');
+          if (pairToggle % 2 === 0) {
+            bands.push({ cls: 'band-2-1', rows: 1, slots: [{ item: w.item, shape: SHAPE_WIDE2 }, { item: s.item, shape: SHAPE_SMALL }] });
+          } else {
+            bands.push({ cls: 'band-1-2', rows: 1, slots: [{ item: s.item, shape: SHAPE_SMALL }, { item: w.item, shape: SHAPE_WIDE2 }] });
+          }
+          pairToggle++;
+          totalRows += 1;
+          continue;
+        }
+
+        // 5. 短報(1x1)が3本揃えば均等3列1段帯
+        if (remainRows >= 1 && nSmall >= 3 && head.role === 'small') {
+          const s1 = takeByRole('small');
+          const s2 = takeByRole('small');
+          const s3 = takeByRole('small');
+          bands.push({ cls: 'band-3s', rows: 1, slots: [s1, s2, s3].map(x => ({ item: x.item, shape: SHAPE_SMALL })) });
+          totalRows += 1;
+          continue;
+        }
+
+        // 6. 先頭roleに拘らず組める完全帯を順に探す（新着の次善マッチ）
+        if (remainRows >= 2 && nTall >= 1 && nWide2 >= 2) {
+          const t = takeByRole('tall');
+          const w1 = takeByRole('wide2');
+          const w2 = takeByRole('wide2');
+          const isLeft = lrToggle % 2 === 0;
+          bands.push({
+            cls: isLeft ? 'band-l' : 'band-r',
+            rows: 2,
+            slots: isLeft
+              ? [
+                  { item: t.item, shape: t.item.kind === 'monachaya_digest' ? t.shape : SHAPE_TALL },
+                  { item: w1.item, shape: SHAPE_WIDE2 },
+                  { item: w2.item, shape: SHAPE_WIDE2 }
+                ]
+              : [
+                  { item: w1.item, shape: SHAPE_WIDE2 },
+                  { item: w2.item, shape: SHAPE_WIDE2 },
+                  { item: t.item, shape: t.item.kind === 'monachaya_digest' ? t.shape : SHAPE_TALL }
+                ]
+          });
+          lrToggle++;
+          totalRows += 2;
+          continue;
+        }
+        if (remainRows >= 2 && nTall >= 3) {
+          const t1 = takeByRole('tall');
+          const t2 = takeByRole('tall');
+          const t3 = takeByRole('tall');
+          bands.push({
+            cls: 'band-3t',
+            rows: 2,
+            slots: [t1, t2, t3].map(x => ({ item: x.item, shape: x.item.kind === 'monachaya_digest' ? x.shape : SHAPE_TALL }))
+          });
+          totalRows += 2;
+          continue;
+        }
+        if (remainRows >= 1 && nWide3 >= 1) {
+          const a = takeByRole('wide3');
+          bands.push({ cls: 'band-full', rows: 1, slots: [{ item: a.item, shape: SHAPE_WIDE3 }] });
+          totalRows += 1;
+          continue;
+        }
+        if (remainRows >= 1 && nWide2 >= 1 && nSmall >= 1) {
+          const w = takeByRole('wide2');
+          const s = takeByRole('small');
+          const isLeft = pairToggle % 2 === 0;
+          bands.push({
+            cls: isLeft ? 'band-2-1' : 'band-1-2',
+            rows: 1,
+            slots: isLeft
+              ? [{ item: w.item, shape: SHAPE_WIDE2 }, { item: s.item, shape: SHAPE_SMALL }]
+              : [{ item: s.item, shape: SHAPE_SMALL }, { item: w.item, shape: SHAPE_WIDE2 }]
+          });
+          pairToggle++;
+          totalRows += 1;
+          continue;
+        }
+        if (remainRows >= 1 && nSmall >= 3) {
+          const s1 = takeByRole('small');
+          const s2 = takeByRole('small');
+          const s3 = takeByRole('small');
+          bands.push({ cls: 'band-3s', rows: 1, slots: [s1, s2, s3].map(x => ({ item: x.item, shape: SHAPE_SMALL })) });
+          totalRows += 1;
+          continue;
+        }
+        if (remainRows >= 1 && nWide2 >= 1) {
+          // 読み物だけが残った場合：2本以上あれば均等2列、1本なら3列全幅ワイドで隙間ゼロ
+          if (nWide2 >= 2 && !exactOnly) {
+            const w1 = takeByRole('wide2');
+            const w2 = takeByRole('wide2');
+            bands.push({ cls: 'band-2e', rows: 1, slots: [{ item: w1.item, shape: SHAPE_WIDE2 }, { item: w2.item, shape: SHAPE_WIDE2 }] });
+          } else {
+            const w1 = takeByRole('wide2');
+            bands.push({ cls: 'band-full', rows: 1, slots: [{ item: w1.item, shape: SHAPE_WIDE3 }] });
+          }
+          totalRows += 1;
+          continue;
+        }
+
+        // exactOnly モード（総合面）では中途半端な端数帯を作らず、ここで綺麗に終了
+        if (exactOnly) break;
+
+        // 全件表示モード（Webサイト面など）の端数処理：2件なら均等2列、1件なら全幅で隙間ゼロ
+        const leftover = entries.filter(e => !e.used);
+        if (leftover.length === 2) {
+          leftover[0].used = true;
+          leftover[1].used = true;
+          bands.push({
+            cls: 'band-2e',
+            rows: 1,
+            slots: leftover.map(x => ({ item: x.item, shape: x.role === 'tall' ? SHAPE_TALL : SHAPE_SMALL }))
+          });
+          totalRows += 1;
+        } else if (leftover.length === 1) {
+          leftover[0].used = true;
+          bands.push({
+            cls: 'band-full',
+            rows: 1,
+            slots: [{ item: leftover[0].item, shape: SHAPE_WIDE3 }]
+          });
+          totalRows += 1;
+        } else {
+          // 3件以上残るケース（例: tall 2 + small 1 等）を均等3列1帯で吸収
+          const batch = leftover.slice(0, 3);
+          batch.forEach(x => { x.used = true; });
+          bands.push({
+            cls: 'band-3s',
+            rows: 1,
+            slots: batch.map(x => ({ item: x.item, shape: SHAPE_SMALL }))
+          });
+          totalRows += 1;
+        }
+      }
+
+      return bands;
+    }
+
+    function renderBroadsheetBandsHtml(bands) {
+      if (!bands || !bands.length) return '';
+      const bandsHtml = bands.map(b => {
+        const cards = b.slots.map(slot => buildArticleCardHtml(slot.item, slot.shape)).join('');
+        return `<div class="broadsheet-band ${escapeAttr(b.cls)}">${cards}</div>`;
+      }).join('');
+      return `<div class="broadsheet-bands">${bandsHtml}</div>`;
     }
 
     function buildMonadomSpotlightHtml(duel) {
@@ -2921,50 +3259,15 @@
       const leadItem = sortedAll[pickLeadAt];
       const restPool = sortedAll.filter((_, idx) => idx !== pickLeadAt);
 
-      const tryPack2D = (targetRows) => {
-        const cols = 3;
-        const board = Array.from({ length: targetRows }, () => new Array(cols).fill(false));
-        const canPlace = (r, c, w, h) => {
-          if (r + h > targetRows || c + w > cols) return false;
-          for (let dr = 0; dr < h; dr++) {
-            for (let dc = 0; dc < w; dc++) {
-              if (board[r + dr][c + dc]) return false;
-            }
-          }
-          return true;
-        };
-        const findSlot = (w, h) => {
-          for (let r = 0; r < targetRows; r++) {
-            for (let c = 0; c < cols; c++) {
-              if (canPlace(r, c, w, h)) return { r, c };
-            }
-          }
-          return null;
-        };
-        const mark = (r, c, w, h) => {
-          for (let dr = 0; dr < h; dr++) {
-            for (let dc = 0; dc < w; dc++) board[r + dr][c + dc] = true;
-          }
-        };
-        const packed = [];
-        for (let i = 0; i < restPool.length; i++) {
-          const s = getArticleGridShape(restPool[i]);
-          const slot = findSlot(s.w, s.h);
-          if (slot) {
-            mark(slot.r, slot.c, s.w, s.h);
-            packed.push(restPool[i]);
-          }
-        }
-        const filled = board.every(row => row.every(Boolean));
-        return { packed, isPerfect: filled };
-      };
-
-      // 5段(15マス)→4段(12マス)→3段(9マス)の順で完全長方形に収まる最大組版を採用
-      const p4 = tryPack2D(4);
-      const p5 = !p4.isPerfect ? tryPack2D(5) : null;
-      const p3 = (!p4.isPerfect && !(p5 && p5.isPerfect)) ? tryPack2D(3) : null;
-      const gridItems = p4.isPerfect ? p4.packed : (p5 && p5.isPerfect ? p5.packed : (p3 && p3.isPerfect ? p3.packed : restPool.slice(0, 9)));
-      return [leadItem, ...gridItems];
+      // 3列新聞大組み「帯」ビルダーで空きマス0・最大5段の紙面を確定（極端に記事が少ない日は非exactで補完）
+      let bands = buildBroadsheetBands(restPool, { maxRows: 5, exactOnly: true });
+      if (!bands.length && restPool.length) {
+        bands = buildBroadsheetBands(restPool.slice(0, 9), { maxRows: 5, exactOnly: false });
+      }
+      const gridItems = bands.flatMap(b => b.slots.map(s => s.item));
+      const result = [leadItem, ...gridItems];
+      result._bands = bands;
+      return result;
     }
 
     // 本家 sasuga.2-d.jp 準拠の原典流石兄弟7行一体AA（MS PGothic / Saitamaar 厳密準拠）
@@ -3495,10 +3798,19 @@
         </article>
       `;
 
-      const isAllTextOnly = rest.length > 0 && rest.every(it => !getItemImage(it) && !(Array.isArray(it.relatedCoverage) && it.relatedCoverage.length));
-      const gridHtml = rest.length
-        ? `<div class="grid${isAllTextOnly ? ' is-uniform' : ''}">${rest.map(buildArticleCardHtml).join('')}</div>`
-        : '';
+      const isAllTextOnly = rest.length > 0 && rest.every(it => !getItemImage(it) && !(Array.isArray(it.relatedItems) && it.relatedItems.length));
+      const useBroadsheet = Boolean(Array.isArray(list && list._bands)) || currentType === 'all' || currentType === 'site';
+      let gridHtml = '';
+      if (rest.length) {
+        if (useBroadsheet) {
+          const bands = Array.isArray(list && list._bands)
+            ? list._bands
+            : buildBroadsheetBands(rest, { maxRows: 99, exactOnly: false });
+          gridHtml = renderBroadsheetBandsHtml(bands);
+        } else {
+          gridHtml = `<div class="grid${isAllTextOnly ? ' is-uniform' : ''}">${rest.map(it => buildArticleCardHtml(it)).join('')}</div>`;
+        }
+      }
 
       container.innerHTML = headerHtml + leadHtml + afterLeadHtml + gridHtml + footerHtml;
     }
@@ -3510,7 +3822,7 @@
       const duelsHtml = duels.length
         ? `
           <h2 class="section-heading">モナダム最新対戦速報 <small>${duels.length}試合</small></h2>
-          <div class="grid">
+          <div class="grid is-uniform">
             ${duels.map(d => {
               const imgA = safeUrl(d.imageA) !== '#' ? safeUrl(d.imageA) : '';
               const imgB = safeUrl(d.imageB) !== '#' ? safeUrl(d.imageB) : '';
