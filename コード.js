@@ -344,7 +344,7 @@ function runCrawlAndSummarize() {
   }
 }
 
-const MT_SNAPSHOT_VERSION = 19;
+const MT_SNAPSHOT_VERSION = 20;
 
 // 既存の items シートに「無題」で保存された最新サイト記事があり、元サイト/RSSで後から正式タイトルが付いた場合に自動修復する（最大5件・高速実行）
 function mtRepairUntitledSheetRows() {
@@ -2415,19 +2415,22 @@ function mtBuildFallbackDailyEdition(jstDate, ctx) {
     {
       title: '「今日もチェーンは回るの巻」',
       panels: [
-        { first: 'a', moodA: 'smug', moodB: 'smug', speakerA: `ふーん、ブロック ${blockH} か。OK、新着カード「${topCard.slice(0, 12)}」をチェックした気ゲット。`, speakerB: '流石だよな俺ら。' }
+        { first: 'a', moodA: 'happy', moodB: 'surprised', speakerA: `ふーん、ブロック ${blockH} か。新着カード「${topCard.slice(0, 12)}」が出てるな。`, speakerB: 'へぇ、もう中身まで見たのか兄者？' },
+        { first: 'a', moodA: 'smug', moodB: 'sweat', speakerA: 'OK、サムネを3秒眺めて完璧に理解ゲット。', speakerB: '……いや、それ説明文1行も読んでなくね？' }
       ]
     },
     {
       title: '「情報強者の朝刊の巻」',
       panels: [
-        { first: 'a', moodA: 'smug', moodB: 'smug', speakerA: `OK、「${topTalk.slice(0, 14)}」のタイトルだけ見て全容を理解ゲット。`, speakerB: '流石だよな俺ら。' }
+        { first: 'b', moodA: 'smug', moodB: 'happy', speakerB: `兄者、もなとーくの「${topTalk.slice(0, 12)}」って話題になってるぞ。`, speakerA: 'ふーん、タイトルだけでだいたい察したわ。' },
+        { first: 'a', moodA: 'excited', moodB: 'smug', speakerA: 'OK、FMVの画面に映した時点で全容を把握ゲット。', speakerB: 'やっぱ俺らの知性、時代が追いついてないな。' }
       ]
     },
     {
       title: '「モナ茶屋とモナダムの巻」',
       panels: [
-        { first: 'a', moodA: 'smug', moodB: 'smug', speakerA: `ふーん、「${topChaya.slice(0, 12)}」も ${duelTitle.slice(0, 12)} も熱いのか。OK、観戦した気分ゲット。`, speakerB: '流石だよな俺ら。' }
+        { first: 'a', moodA: 'happy', moodB: 'happy', speakerA: `おっ、「${topChaya.slice(0, 12)}」も ${duelTitle.slice(0, 12)} も盛り上がってんな。`, speakerB: '兄者も参戦するのか？' },
+        { first: 'a', moodA: 'smug', moodB: 'smug', speakerA: 'OK、朝刊で読んだだけで観戦した気分ゲット。', speakerB: 'まあ、雰囲気だけなら完全にプロだよな俺ら。' }
       ]
     }
   ];
@@ -2633,18 +2636,29 @@ function mtGenerateDailyEdition(jstDate, ctx) {
     const duelTitle = (ctx.duel && ctx.duel.title) || 'なし';
     const blockH = (ctx.network && ctx.network.blockHeight) || '-';
 
+    const daySeed = Number(jstDate.replace(/-/g, '')) || 1;
+    const brotherStyles = [
+      'おだて共犯オチ（例：「さすが兄者、秒で解決だな。」「これもう実質プロだろ俺ら。」）',
+      '冷静ツッコミオチ（例：「……いや、1ミリも中身読んでなくね？」「それただの言い換えだろ。」）',
+      'FMV・脱力肯定オチ（例：「やっぱFMVの性能が違いすぎるわ。」「雰囲気だけなら満点だな。」）',
+      '弟から先に話しかけるフリ（1コマ目は first:"b"）→兄の斜め上回答→弟の呆れ締め（例：「それで済むなら苦労しねえよな。」）',
+      '謎の達観オチ（例：「俺らの知性、時代がまだ追いついてないな。」「まあ、気持ちは分かるぜ。」）',
+      '王道リスペクトオチ（例：「流石だよな俺ら。」「やっぱ俺らに任せときゃ安心だな。」）'
+    ];
+    const todayBrotherStyle = brotherStyles[daySeed % brotherStyles.length];
+
     const promptLines = [
       'あなたはモナコイン情報紙「The Mona Times（モナタイムズ）」の朝刊編集長です。',
       `本日(${jstDate})の実データをもとに、以下の日替わり新聞コーナーをJSONのみで生成してください。`,
       '1) weather: 界隈の活気を表す天気予報（iconは ☀️/⛅/🌤️/🌧️ のいずれか、labelは10字以内、commentは55字以内）',
       '2) column: 朝日新聞「天声人語」風の「天声モナ語」（220〜280字、段落区切りに「▼」を2回使用、季節感＋本日の話題＋余韻のある結び）',
-      '3) sasuga: 2ch発祥のAAキャラ「流石兄弟（左の兄者（ ´_ゝ`）はFMVパソコンを操作するゆるいボケ・知ったかぶり役で「ふーん」「OK、〇〇ゲット」口調、右の弟者（´<_｀ ）は隣から覗き込む相槌役）」の【1コマひとコマ劇場】（panelsは要素1つだけ。first:"a"、moodA/moodBは happy|surprised|smug|excited|sweat から選択。speakerAは本日の話題を絡めた45字以内の脱力ボケ、speakerBは必ず「流石だよな俺ら。」など本家らしい短い締めのオチにする）'
+      `3) sasuga: 2ch発祥のAAキャラ「流石兄弟（左の兄者（ ´_ゝ\`）はFMVパソコンを操作するゆるいボケ・知ったかぶり役で「ふーん」「OK、〇〇ゲット」口調、右の弟者（´<_｀ ）は隣から覗き込むツッコミ兼相槌役）」の【2コマ漫画】（panelsは必ず要素2つ：1コマ目＝本日の話題へのフリと掛け合い、2コマ目＝脱力オチ。firstは "a" または "b"、moodA/moodBは happy|surprised|smug|excited|sweat から1コマ目と2コマ目で表情が変化するよう選ぶ。各セリフは38字以内。重要：弟者のオチを毎回「流石だよな俺ら。」に固定せず、本日は「${todayBrotherStyle}」のノリで自然なバリエーションにする）`
     ];
     if (pickedHist) {
       promptLines.push('4) history: 「今日は何の日（モナコイン史）」記念日限定ミニコラム（下記の史実メモだけを根拠に、創作や嘘の年号を足さず、新聞の回顧録風に温かく120〜160字で綴る）');
-      promptLines.push('形式: {"weather":{"icon":"☀️","label":"","comment":""},"column":{"title":"天声モナ語","body":""},"sasuga":{"title":"「〜の巻」","panels":[{"first":"a","moodA":"smug","moodB":"smug","speakerA":"","speakerB":"流石だよな俺ら。"}]},"history":{"body":""}}');
+      promptLines.push('形式: {"weather":{"icon":"☀️","label":"","comment":""},"column":{"title":"天声モナ語","body":""},"sasuga":{"title":"「〜の巻」","panels":[{"first":"a","moodA":"happy","moodB":"surprised","speakerA":"","speakerB":""},{"first":"a","moodA":"smug","moodB":"sweat","speakerA":"","speakerB":""}]},"history":{"body":""}}');
     } else {
-      promptLines.push('形式: {"weather":{"icon":"☀️","label":"","comment":""},"column":{"title":"天声モナ語","body":""},"sasuga":{"title":"「〜の巻」","panels":[{"first":"a","moodA":"smug","moodB":"smug","speakerA":"","speakerB":"流石だよな俺ら。"}]}}');
+      promptLines.push('形式: {"weather":{"icon":"☀️","label":"","comment":""},"column":{"title":"天声モナ語","body":""},"sasuga":{"title":"「〜の巻」","panels":[{"first":"a","moodA":"happy","moodB":"surprised","speakerA":"","speakerB":""},{"first":"a","moodA":"smug","moodB":"sweat","speakerA":"","speakerB":""}]}}');
     }
     promptLines.push(
       `--- 本日の実データ (${jstDate}) ---`,
@@ -2683,12 +2697,12 @@ function mtGenerateDailyEdition(jstDate, ctx) {
       },
       sasuga: {
         title: String(parsed.sasuga.title || fallback.sasuga.title),
-        panels: parsed.sasuga.panels.slice(0, 1).map(p => ({
+        panels: parsed.sasuga.panels.slice(0, 2).map((p, idx) => ({
           first: p.first === 'b' ? 'b' : 'a',
-          moodA: String(p.moodA || 'smug'),
-          moodB: String(p.moodB || 'smug'),
+          moodA: String(p.moodA || (idx === 0 ? 'happy' : 'smug')),
+          moodB: String(p.moodB || (idx === 0 ? 'surprised' : 'sweat')),
           speakerA: String(p.speakerA || ''),
-          speakerB: String(p.speakerB || '流石だよな俺ら。')
+          speakerB: String(p.speakerB || (idx === 0 ? 'へぇ、それで？' : 'まあ、雰囲気は掴んだしな。'))
         }))
       },
       history: pickedHist
@@ -2797,7 +2811,7 @@ function refreshPortalSnapshot() {
     .concat(chayaData.items, monaledgeArticles, noteJungjungArticles, monadomWikiUpdates, sheetSiteRecent, featuredMonacotto, monacharatRecent.slice(0, 2));
   const clusterResult = mtClusterRelatedArticles(clusterCandidates, prevFront);
 
-  // 日替わり朝刊コーナー（JST日付が変わった1回目だけ生成。同日内でAI執筆済み＋1コマ化済みなら既存を再利用）
+  // 日替わり朝刊コーナー（JST日付が変わった1回目だけ生成。同日内でAI執筆済み＋2コマ化済みなら既存を再利用）
   const prevDaily = mtReadSnapshotFromSheet('daily_edition');
   const hasTodayAnniv = Boolean(mtPickMonacoinHistoryForDate(jstDate));
   const dailyCtx = {
@@ -2815,7 +2829,7 @@ function refreshPortalSnapshot() {
     (!hasTodayAnniv || prevDaily.history) &&
     prevDaily.sasuga &&
     Array.isArray(prevDaily.sasuga.panels) &&
-    prevDaily.sasuga.panels.length === 1
+    prevDaily.sasuga.panels.length === 2
   )
     ? prevDaily
     : mtGenerateDailyEdition(jstDate, dailyCtx);
