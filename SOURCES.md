@@ -1,6 +1,6 @@
 # The Monacoinic Times（モナコイニック・タイムズ）巡回・トラッキング対象一覧
 
-**The Monacoinic Times**（旧称：The Mona Times / https://portal.n-ista.org/）が自動巡回・取得しているモナコイン関連のウェブサイト・サービス・オンチェーンデータの一覧です。
+**The Monacoinic Times**（略称：モナタイムズ / https://portal.n-ista.org/）が自動巡回・取得しているモナコイン関連のウェブサイト・サービス・オンチェーンデータの一覧です。
 
 ---
 
