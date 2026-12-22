@@ -2387,11 +2387,29 @@ function mtPickMonameshiCornerForDate(jstDate, ctx) {
   };
 }
 
+function mtNaturalTopicLabel(rawTitle, maxLen, fallbackPhrase) {
+  const clean = String(rawTitle || '').replace(/（全\d+レス）\s*$/, '').trim();
+  if (!clean) return fallbackPhrase;
+  if (clean.length <= maxLen) return `「${clean}」`;
+  // 長いタイトルは途中でブツ切りにせず、括弧内の自然な固有名詞・見出し語があれば優先抽出
+  const inner = clean.match(/[『「【]([^』」】]{2,20})[』」】]/);
+  if (inner && inner[1] && inner[1].trim().length <= maxLen) {
+    return `「${inner[1].trim()}」`;
+  }
+  return fallbackPhrase;
+}
+
 function mtBuildFallbackDailyEdition(jstDate, ctx) {
-  const topTalk = (ctx.monatalk && ctx.monatalk[0] && ctx.monatalk[0].title) || 'モナコイン界隈の最新トピック';
-  const topChaya = (ctx.monachaya && ctx.monachaya[0] && ctx.monachaya[0].title) || 'モナ茶屋の話題スレ';
-  const topCard = (ctx.monacards && ctx.monacards[0] && ctx.monacards[0].title) || '新着モナカード';
-  const duelTitle = (ctx.duel && ctx.duel.title) || 'モナダムの熱戦';
+  const topTalkRaw = String((ctx.monatalk && ctx.monatalk[0] && ctx.monatalk[0].title) || '').trim();
+  const topChayaRaw = String((ctx.monachaya && ctx.monachaya[0] && ctx.monachaya[0].title) || '').replace(/（全\d+レス）\s*$/, '').trim();
+  const topCardRaw = String((ctx.monacards && ctx.monacards[0] && ctx.monacards[0].title) || '').trim();
+  const duelTitleRaw = String((ctx.duel && ctx.duel.title) || '').trim();
+  const topTalk = topTalkRaw || 'モナコイン界隈の最新トピック';
+  const topCard = topCardRaw || '新着モナカード';
+  const talkInComic = mtNaturalTopicLabel(topTalkRaw, 22, 'もなとーくの新着記事');
+  const chayaInComic = mtNaturalTopicLabel(topChayaRaw, 20, 'モナ茶屋の話題スレ');
+  const cardInComic = mtNaturalTopicLabel(topCardRaw, 20, '新着モナカード');
+  const duelInComic = mtNaturalTopicLabel(duelTitleRaw, 20, 'モナダムの注目戦');
   const blockH = (ctx.network && ctx.network.blockHeight) ? `#${ctx.network.blockHeight}` : '順調稼働中';
   const activeCount = (ctx.monachaya || []).filter(t => Number(t.postCount || 0) >= 1).length;
   const duelCount = (ctx.duels || []).length;
@@ -2415,21 +2433,21 @@ function mtBuildFallbackDailyEdition(jstDate, ctx) {
     {
       title: '「今日もチェーンは回るの巻」',
       panels: [
-        { first: 'a', moodA: 'happy', moodB: 'surprised', speakerA: `ふーん、ブロック ${blockH} か。新着カード「${topCard.slice(0, 12)}」が出てるな。`, speakerB: 'へぇ、もう中身まで見たのか兄者？' },
+        { first: 'a', moodA: 'happy', moodB: 'surprised', speakerA: `ふーん、ブロック ${blockH} か。${cardInComic}が出てるな。`, speakerB: 'へぇ、もう中身まで見たのか兄者？' },
         { first: 'a', moodA: 'smug', moodB: 'sweat', speakerA: 'OK、サムネを3秒眺めて完璧に理解ゲット。', speakerB: '……いや、それ説明文1行も読んでなくね？' }
       ]
     },
     {
       title: '「情報強者の朝刊の巻」',
       panels: [
-        { first: 'b', moodA: 'smug', moodB: 'happy', speakerB: `兄者、もなとーくの「${topTalk.slice(0, 12)}」って話題になってるぞ。`, speakerA: 'ふーん、タイトルだけでだいたい察したわ。' },
+        { first: 'b', moodA: 'smug', moodB: 'happy', speakerB: `兄者、${talkInComic}って話題になってるぞ。`, speakerA: 'ふーん、見出しだけでだいたい察したわ。' },
         { first: 'a', moodA: 'excited', moodB: 'smug', speakerA: 'OK、FMVの画面に映した時点で全容を把握ゲット。', speakerB: 'やっぱ俺らの知性、時代が追いついてないな。' }
       ]
     },
     {
       title: '「モナ茶屋とモナダムの巻」',
       panels: [
-        { first: 'a', moodA: 'happy', moodB: 'happy', speakerA: `おっ、「${topChaya.slice(0, 12)}」も ${duelTitle.slice(0, 12)} も盛り上がってんな。`, speakerB: '兄者も参戦するのか？' },
+        { first: 'a', moodA: 'happy', moodB: 'happy', speakerA: `おっ、${chayaInComic}も${duelInComic}も盛り上がってんな。`, speakerB: '兄者も参戦するのか？' },
         { first: 'a', moodA: 'smug', moodB: 'smug', speakerA: 'OK、朝刊で読んだだけで観戦した気分ゲット。', speakerB: 'まあ、雰囲気だけなら完全にプロだよな俺ら。' }
       ]
     }
@@ -2438,8 +2456,8 @@ function mtBuildFallbackDailyEdition(jstDate, ctx) {
 
   const columnBody = [
     `モナコインのブロックは今朝も静かに、そして着実に ${blockH} を刻んでいる。流行り廃りの激しい暗号資産の世界にあって、変わらぬリズムで動き続ける安心感はどこか懐かしい。`,
-    `▼界隈をのぞけば、もなとーくでは「${topTalk.slice(0, 24)}」が話題を呼び、モナ茶屋のスレッドやモナダムの対戦盤面にも人の温もりが息づいている。`,
-    `▼新着カード「${topCard.slice(0, 18)}」のように、誰かの小さな創作がチェーンに刻まれ続ける限り、この街の朝はきっと晴れやかだ。今日もよいモナコイン日和を。`
+    `▼界隈をのぞけば、もなとーくでは「${topTalk}」が話題を呼び、モナ茶屋のスレッドやモナダムの対戦盤面にも人の温もりが息づいている。`,
+    `▼新着カード「${topCard}」のように、誰かの小さな創作がチェーンに刻まれ続ける限り、この街の朝はきっと晴れやかだ。今日もよいモナコイン日和を。`
   ].join('\n');
 
   const pickedHist = mtPickMonacoinHistoryForDate(jstDate);
@@ -2651,8 +2669,8 @@ function mtGenerateDailyEdition(jstDate, ctx) {
       'あなたはモナコイン情報紙「The Mona Times（モナタイムズ）」の朝刊編集長です。',
       `本日(${jstDate})の実データをもとに、以下の日替わり新聞コーナーをJSONのみで生成してください。`,
       '1) weather: 界隈の活気を表す天気予報（iconは ☀️/⛅/🌤️/🌧️ のいずれか、labelは10字以内、commentは55字以内）',
-      '2) column: 朝日新聞「天声人語」風の「天声モナ語」（220〜280字、段落区切りに「▼」を2回使用、季節感＋本日の話題＋余韻のある結び）',
-      `3) sasuga: 2ch発祥のAAキャラ「流石兄弟（左の兄者（ ´_ゝ\`）はFMVパソコンを操作するゆるいボケ・知ったかぶり役で「ふーん」「OK、〇〇ゲット」口調、右の弟者（´<_｀ ）は隣から覗き込むツッコミ兼相槌役）」の【2コマ漫画】（panelsは必ず要素2つ：1コマ目＝本日の話題へのフリと掛け合い、2コマ目＝脱力オチ。firstは "a" または "b"、moodA/moodBは happy|surprised|smug|excited|sweat から1コマ目と2コマ目で表情が変化するよう選ぶ。各セリフは38字以内。重要：弟者のオチを毎回「流石だよな俺ら。」に固定せず、本日は「${todayBrotherStyle}」のノリで自然なバリエーションにする）`
+      '2) column: 朝日新聞「天声人語」風の「天声モナ語」（220〜280字、段落区切りに「▼」を2回使用、季節感＋本日の話題＋余韻のある結び。記事タイトルやカード名を途中で文字数ブツ切りにせず、全文を自然に収めるか意味の通る自然な言い換えで表現すること）',
+      `3) sasuga: 2ch発祥のAAキャラ「流石兄弟（左の兄者（ ´_ゝ\`）はFMVパソコンを操作するゆるいボケ・知ったかぶり役で「ふーん」「OK、〇〇ゲット」口調、右の弟者（´<_｀ ）は隣から覗き込むツッコミ兼相槌役）」の【2コマ漫画】（panelsは必ず要素2つ：1コマ目＝本日の話題へのフリと掛け合い、2コマ目＝脱力オチ。firstは "a" または "b"、moodA/moodBは happy|surprised|smug|excited|sweat から1コマ目と2コマ目で表情が変化するよう選ぶ。各セリフは40字以内。記事タイトルを途中でブツ切り省略するのは厳禁で、全文または自然な短い言い換えにすること。重要：弟者のオチを毎回「流石だよな俺ら。」に固定せず、本日は「${todayBrotherStyle}」のノリで自然なバリエーションにする）`
     ];
     if (pickedHist) {
       promptLines.push('4) history: 「今日は何の日（モナコイン史）」記念日限定ミニコラム（下記の史実メモだけを根拠に、創作や嘘の年号を足さず、新聞の回顧録風に温かく120〜160字で綴る）');
