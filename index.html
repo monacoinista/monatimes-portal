@@ -2323,7 +2323,7 @@
     const PORTAL_UPDATES = [
       {
         updateId: 'portal-2026-12-21-broadsheet',
-        source: 'モナタイムズ更新',
+        source: 'モナタイムズ（アップデート）',
         title: '紙面を新聞大組みレイアウトに刷新・モナ茶屋短信枠＆『もなめし年代記』日曜先行連載を開始',
         summary: 'ブログ記事の2〜3列ワイド表示、総合面の「モナ茶屋 掲示板短信」枠、4時間ごとの巡回調整、タイトル自動修復に対応しました。',
         publishedAt: '2026-12-21T23:00:00+09:00',
@@ -2450,12 +2450,17 @@
           const ts = getItemTimestamp(item);
           return !ts || (nowMs - ts) <= PORTAL_UPDATE_TTL_DAYS * 86400000;
         })
-        .map(item => ({
-          ...item,
-          updateId: item.updateId || ('monatalk-portal:' + normalizeUpdateUrlKey(item.url || item.title)),
-          source: 'モナタイムズ更新（もなとーく）',
-          isPortalUpdate: true
-        }));
+        .map(item => {
+          const rawTitle = String(item.title || '').trim();
+          const cleanedTitle = rawTitle.replace(/^[【\[]\s*モナタイムズ(?:更新|アップデート|アプデ)\s*[】\]]\s*/, '').trim() || rawTitle;
+          return {
+            ...item,
+            title: cleanedTitle,
+            updateId: item.updateId || ('monatalk-portal:' + normalizeUpdateUrlKey(item.url || item.title)),
+            source: 'モナタイムズ（アップデート）',
+            isPortalUpdate: true
+          };
+        });
 
       const autoUrlSet = new Set(autoPortalFromMonatalk.map(x => normalizeUpdateUrlKey(x.url)).filter(Boolean));
 
