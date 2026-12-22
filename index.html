@@ -1772,6 +1772,103 @@
       white-space: pre-line;
       text-align: justify;
     }
+    .side-digest-section {
+      border: 2px solid var(--rule);
+      border-left: 4px solid var(--ink);
+      background: #fbf9f5;
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .side-digest-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+      border-bottom: 1px solid var(--rule-light);
+      padding-bottom: 6px;
+    }
+    .side-digest-badge {
+      background: var(--ink);
+      color: #fff;
+      font-size: 0.78rem;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      padding: 2px 8px;
+      font-family: system-ui, -apple-system, sans-serif;
+    }
+    .side-digest-more {
+      font-size: 0.72rem;
+      color: var(--accent);
+      text-decoration: none;
+      font-weight: 700;
+      font-family: system-ui, -apple-system, sans-serif;
+      white-space: nowrap;
+    }
+    .side-digest-more:hover { text-decoration: underline; }
+    .side-digest-list {
+      list-style: none;
+      margin: 2px 0 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .side-digest-item {
+      border-top: 1px dotted #d3cabd;
+      padding-top: 7px;
+    }
+    .side-digest-item:first-child {
+      border-top: none;
+      padding-top: 0;
+    }
+    .side-digest-item-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 6px;
+      margin-bottom: 2px;
+    }
+    .side-digest-title {
+      font-size: 0.84rem;
+      font-weight: 700;
+      color: var(--ink);
+      text-decoration: none;
+      line-height: 1.32;
+      overflow-wrap: anywhere;
+      min-width: 0;
+    }
+    .side-digest-title:hover { text-decoration: underline; }
+    .side-digest-meta {
+      font-size: 0.67rem;
+      color: var(--muted);
+      font-family: system-ui, -apple-system, sans-serif;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .side-digest-snip {
+      font-size: 0.75rem;
+      line-height: 1.44;
+      color: #4a433c;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+      overflow-wrap: anywhere;
+    }
+    .side-digest-foot {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+      margin-top: 2px;
+      padding-top: 5px;
+      border-top: 1px solid var(--rule-light);
+      font-size: 0.66rem;
+      color: var(--muted);
+      font-family: system-ui, -apple-system, sans-serif;
+    }
     .history-section {
       border: 2px solid var(--rule);
       border-top: 4px double var(--rule);
@@ -2216,7 +2313,7 @@
           <div class="wallet-perks-box">
             <div class="wallet-perks-title">★ ウォレット連携（ログイン）の特典</div>
             <ul>
-              <li><strong>過去ログ倉庫の解放：</strong>過去の朝刊（天声モナ語・流石兄弟・天気予報）をさかのぼって閲覧できます</li>
+              <li><strong>過去ログ倉庫の解放：</strong>過去の朝刊（流石兄弟・天気予報）をさかのぼって閲覧できます</li>
               <li><strong>勢いヒートマップ＆読者スタンプ：</strong>自分の訪問記録と読者ランク（新参→固定ハンドル級）を可視化できます</li>
               <li><strong>連載小説『もなめし年代記』最新話：</strong>ログイン特典の書き下ろしショート小説を全編お読みいただけます</li>
               <li><strong>マイ履歴照会：</strong>ご自身の MONA 入出金・新規受取モナカード履歴を一覧で確認できます</li>
@@ -2238,7 +2335,7 @@
         </main>
       </div>
 
-      <aside id="side-right" class="side-rail side-right" aria-label="天声モナ語・今日の流石兄弟（固定サイド）"></aside>
+      <aside id="side-right" class="side-rail side-right" aria-label="モナ茶屋 掲示板短信・今日の流石兄弟（固定サイド）"></aside>
     </div>
 
     <footer>
@@ -2307,7 +2404,7 @@
     </footer>
   </div>
 
-  <button id="mobile-daily-fab" class="mobile-daily-fab" type="button" onclick="handleMobileDailyFab()" aria-label="朝刊コラム・流石兄弟へ移動">朝刊コラム・流石兄弟 ↓</button>
+  <button id="mobile-daily-fab" class="mobile-daily-fab" type="button" onclick="handleMobileDailyFab()" aria-label="モナ茶屋・流石兄弟へ移動">モナ茶屋・流石兄弟 ↓</button>
 
   <div id="monameshi-story-modal" class="story-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="story-modal-title" onclick="if (event.target === this) closeMonameshiStoryModal()">
     <article class="story-modal">
@@ -2355,6 +2452,7 @@
     let featuredMonacharat = [];
     let featuredOnchain = [];
     let featuredMonachaya = [];
+    let monachayaUpdatedAt = '';
     let featuredMonatalk = [];
     let featuredMonaledge = [];
     let featuredMonadomWiki = [];
@@ -3250,19 +3348,7 @@
       };
 
       talkPool.slice(0, 5).forEach(pushUnique);
-      // 総合面のモナ茶屋は「掲示板短信」1枠（最新4スレ凝縮）にまとめ、他記事を埋めずに余白を解消
-      if (chayaPool.length) {
-        const chayaTop = chayaPool.slice(0, 4);
-        picked.push({
-          type: 'site',
-          kind: 'monachaya_digest',
-          source: 'モナ茶屋 掲示板短信',
-          title: 'モナ茶屋 掲示板短信',
-          url: 'https://monachaya.party/',
-          threads: chayaTop,
-          publishedAt: getItemDate(chayaTop[0]) || new Date().toISOString()
-        });
-      }
+      // モナ茶屋「掲示板短信」は右サイドバー（スマホは朝刊コーナー）の常設枠へ独立配置したため、総合面グリッドへは重複投入しない
       otherSitePool.slice(0, 5).forEach(pushUnique);
       cardsPool.slice(0, 2).forEach(pushUnique);
       sortByNewest(featuredMonacotto).slice(0, 2).forEach(pushUnique);
@@ -3331,8 +3417,8 @@
         return;
       }
       const parts = buildDailyCornerParts(daily, 'side');
-      // 右サイドバーにモナコイン天気予報、勢い・過去ログ倉庫、天声モナ語、流石兄弟（1コマ）、もなめし新聞/モナコイン史を配置
-      rightEl.innerHTML = (parts.weatherHtml || '') + (parts.headerBar || '') + (parts.tenseiHtml || '') + (parts.sasugaHtml || '') + (parts.historyHtml || '');
+      // 右サイドバーにモナコイン天気予報、勢い・過去ログ倉庫、モナ茶屋 掲示板短信（常設・約10分更新）、流石兄弟（2コマ）、もなめし新聞/モナコイン史を配置
+      rightEl.innerHTML = (parts.weatherHtml || '') + (parts.headerBar || '') + (parts.monachayaDigestHtml || '') + (parts.sasugaHtml || '') + (parts.historyHtml || '');
       updateStickySideOffset();
     }
 
@@ -3494,8 +3580,8 @@
         fab.classList.add('is-top');
       } else {
         fab.dataset.mode = 'daily';
-        fab.textContent = '朝刊コラム・流石兄弟 ↓';
-        fab.setAttribute('aria-label', '朝刊コラム・流石兄弟へ移動');
+        fab.textContent = 'モナ茶屋・流石兄弟 ↓';
+        fab.setAttribute('aria-label', 'モナ茶屋・流石兄弟へ移動');
         fab.classList.remove('is-top');
       }
     }
@@ -3630,8 +3716,53 @@
       return isSeries && isEpisode;
     }
 
+    function buildMonachayaSidebarDigestHtml() {
+      const rawPool = featuredMonachaya.length
+        ? featuredMonachaya
+        : (allItems || []).filter(isMonachayaThread);
+      const sorted = sortByNewest(rawPool);
+      const activeFirst = [
+        ...sorted.filter(i => typeof i.postCount !== 'number' || i.postCount >= 1),
+        ...sorted.filter(i => typeof i.postCount === 'number' && i.postCount < 1)
+      ];
+      const threads = activeFirst.slice(0, 5);
+      if (!threads.length) return '';
+      const rowsHtml = threads.map(th => {
+        const cleanTitle = String(th.title || '').replace(/（全\d+レス）\s*$/, '').trim() || String(th.title || '');
+        const postsLabel = typeof th.postCount === 'number' ? `${th.postCount}レス` : '';
+        const tipVal = Number(th.tipMona || 0);
+        const tipLabel = tipVal > 0 ? `${tipVal.toFixed(tipVal >= 1 ? 2 : 3).replace(/\.?0+$/, '')}M` : '';
+        const dateShort = formatDate(getItemDate(th)).replace(/^\d{4}\//, '');
+        const meta = [postsLabel, tipLabel, dateShort].filter(Boolean).join('・');
+        const snipRaw = String(th.summary || '').replace(/^(?:最新|新しいスレッド)[^／]*／\s*(?:計\s*[\d.]+\s*MONA\s*／\s*)?/, '').trim();
+        return `
+          <li class="side-digest-item">
+            <div class="side-digest-item-head">
+              <a class="side-digest-title" href="${escapeAttr(safeUrl(th.url))}" target="_blank" rel="noopener noreferrer" title="${escapeAttr(th.title || '')}">${escapeHtml(cleanTitle)}</a>
+              ${meta ? `<span class="side-digest-meta">${escapeHtml(meta)}</span>` : ''}
+            </div>
+            ${snipRaw ? `<div class="side-digest-snip" title="${escapeAttr(snipRaw)}">${escapeHtml(snipRaw)}</div>` : ''}
+          </li>
+        `;
+      }).join('');
+      const updatedLabel = monachayaUpdatedAt ? `取得 ${formatDate(monachayaUpdatedAt).replace(/^\d{4}\//, '')}` : '';
+      return `
+        <section class="side-digest-section" aria-label="モナ茶屋 掲示板短信">
+          <div class="side-digest-header">
+            <span class="side-digest-badge">◆ モナ茶屋 掲示板短信</span>
+            <a class="side-digest-more" href="https://monachaya.party/" target="_blank" rel="noopener noreferrer">モナ茶屋 ↗</a>
+          </div>
+          <ul class="side-digest-list">${rowsHtml}</ul>
+          <div class="side-digest-foot">
+            <span>公式RSS（約10分おき更新）</span>
+            <span>${escapeHtml(updatedLabel)}</span>
+          </div>
+        </section>
+      `;
+    }
+
     function buildDailyCornerParts(daily, idPrefix = 'main') {
-      if (!daily) return { weatherHtml: '', headerBar: '', sasugaHtml: '', tenseiHtml: '', historyHtml: '' };
+      if (!daily) return { weatherHtml: '', headerBar: '', sasugaHtml: '', monachayaDigestHtml: '', historyHtml: '' };
       let weatherHtml = '';
       if (daily.weather && (daily.weather.label || daily.weather.comment)) {
         const w = daily.weather;
@@ -3648,7 +3779,7 @@
       }
       let headerBar = buildIkioiAndArchiveHtml(daily, idPrefix);
       let sasugaHtml = '';
-      let tenseiHtml = '';
+      let monachayaDigestHtml = buildMonachayaSidebarDigestHtml();
       let historyHtml = '';
 
       if (daily.sasuga && Array.isArray(daily.sasuga.panels) && daily.sasuga.panels.length) {
@@ -3685,18 +3816,6 @@
               <span class="sasuga-subtitle">${escapeHtml(daily.sasuga.title || '')}</span>
             </div>
             <div class="sasuga-grid${isSingle ? ' is-single' : ''}">${panelsHtml}</div>
-          </section>
-        `;
-      }
-
-      if (daily.column && daily.column.body) {
-        tenseiHtml = `
-          <section class="tensei-section" aria-label="天声モナ語">
-            <div class="tensei-header">
-              <span class="tensei-badge">${escapeHtml(daily.column.title || '天声モナ語')}</span>
-              <span class="tensei-date">${escapeHtml(daily.date || '')} 朝刊</span>
-            </div>
-            <p class="tensei-body">${escapeHtml(daily.column.body)}</p>
           </section>
         `;
       }
@@ -3787,22 +3906,22 @@
         `;
       }
 
-      return { weatherHtml, headerBar, sasugaHtml, tenseiHtml, historyHtml };
+      return { weatherHtml, headerBar, sasugaHtml, monachayaDigestHtml, historyHtml };
     }
 
     function buildDailyCornersHtml(daily) {
       const parts = buildDailyCornerParts(daily, 'main');
-      if (!parts.weatherHtml && !parts.sasugaHtml && !parts.tenseiHtml && !parts.historyHtml) return '';
+      if (!parts.weatherHtml && !parts.sasugaHtml && !parts.monachayaDigestHtml && !parts.historyHtml) return '';
       return `
         <div id="daily-corners" class="daily-corners daily-corners-mobile-only">
           ${parts.weatherHtml ? `<div style="margin-bottom:14px;">${parts.weatherHtml}</div>` : ''}
           ${parts.headerBar}
           <div class="daily-corners-grid">
+            ${parts.monachayaDigestHtml}
             <div style="display:flex; flex-direction:column; gap:14px;">
               ${parts.sasugaHtml}
               ${parts.historyHtml}
             </div>
-            ${parts.tenseiHtml}
           </div>
         </div>
       `;
@@ -4536,6 +4655,7 @@
       featuredMonacharat = Array.isArray(data.featuredMonacharat) ? data.featuredMonacharat : [];
       featuredOnchain = Array.isArray(data.featuredOnchain) ? data.featuredOnchain : [];
       featuredMonachaya = Array.isArray(data.featuredMonachaya) ? data.featuredMonachaya : [];
+      monachayaUpdatedAt = data.monachayaUpdatedAt || data.updatedAt || '';
       featuredMonatalk = Array.isArray(data.featuredMonatalk) ? data.featuredMonatalk : [];
       featuredMonaledge = Array.isArray(data.featuredMonaledge) ? data.featuredMonaledge : [];
       featuredMonadomWiki = Array.isArray(data.featuredMonadomWiki) ? data.featuredMonadomWiki : [];

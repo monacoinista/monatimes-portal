@@ -133,8 +133,10 @@ function doGet(e) {
   const dailyEdition = mtReadSnapshotFromSheet('daily_edition') || frontExtras.dailyEdition || null;
   const backnumberDates = mtListBacknumberSummaries(30);
   const readerHeatmap = mtGetReaderHeatmapCached(84);
+  const liveChaya = mtGetLiveMonachayaThreadsCached(frontExtras);
   return mtJsonResponse({
     updatedAt: frontExtras.updatedAt || new Date().toISOString(),
+    monachayaUpdatedAt: liveChaya.fetchedAt || frontExtras.updatedAt || new Date().toISOString(),
     count: items.length,
     onchainDigest: frontExtras.onchainDigest || null,
     monadomSpotlight: frontExtras.monadomSpotlight || null,
@@ -142,7 +144,7 @@ function doGet(e) {
     featuredMonacotto: frontExtras.featuredMonacotto || [],
     featuredMonacharat: frontExtras.featuredMonacharat || [],
     featuredOnchain: frontExtras.featuredOnchain || [],
-    featuredMonachaya: frontExtras.featuredMonachaya || [],
+    featuredMonachaya: liveChaya.items,
     featuredMonatalk: frontExtras.featuredMonatalk || [],
     featuredMonaledge: frontExtras.featuredMonaledge || [],
     featuredMonadomWiki: frontExtras.featuredMonadomWiki || [],
@@ -3623,6 +3625,39 @@ function mtFetchMonachayaActiveThreads(limit, prevPosMap, prevItems) {
   });
 
   return { items: items.slice(0, limit || 6), posMap };
+}
+
+/**
+ * 閲覧フィード向けにモナ茶屋 /feed/threads.xml だけ高頻度（10分キャッシュ）で鮮度更新する。
+ * モナ茶屋側の公式指針（5分以上あける・応答5分キャッシュ）に余裕を持たせて600秒TTLとし、
+ * 取得失敗時はスナップショットの前回結果へフォールバックする。
+ */
+function mtGetLiveMonachayaThreadsCached(frontExtras) {
+  const fallbackItems = (frontExtras && Array.isArray(frontExtras.featuredMonachaya)) ? frontExtras.featuredMonachaya : [];
+  const fallbackTime = (frontExtras && frontExtras.updatedAt) || new Date().toISOString();
+  const prevPosMap = (frontExtras && frontExtras.monachayaPosMap) || {};
+  const cacheKey = 'mt_monachaya_live_v1';
+  try {
+    const cache = CacheService.getScriptCache();
+    const cachedRaw = cache.get(cacheKey);
+    if (cachedRaw) {
+      const parsed = JSON.parse(cachedRaw);
+      if (parsed && Array.isArray(parsed.items)) {
+        return { items: parsed.items, fetchedAt: parsed.fetchedAt || fallbackTime };
+      }
+    }
+    const fresh = mtFetchMonachayaActiveThreads(8, prevPosMap, []);
+    const gotFresh = fresh && Array.isArray(fresh.items) && fresh.items.length > 0;
+    const result = {
+      items: gotFresh ? fresh.items : fallbackItems,
+      fetchedAt: gotFresh ? new Date().toISOString() : fallbackTime
+    };
+    // 成功時は10分(600秒)、失敗フォールバック時は2分(120秒)キャッシュして過負荷を防ぐ
+    cache.put(cacheKey, JSON.stringify(result), gotFresh ? 600 : 120);
+    return result;
+  } catch (err) {
+    return { items: fallbackItems, fetchedAt: fallbackTime };
+  }
 }
 
 /** モナ茶屋公式 RSS (/feed/news.xml) から運営お知らせを取得（コンテンツ・アプデ速報用） */
