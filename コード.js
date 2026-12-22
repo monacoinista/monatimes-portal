@@ -131,6 +131,17 @@ function doGet(e) {
   const items = mtReadItemsSheet();
   const frontExtras = mtGetSnapshotOrRefresh('front_extras') || {};
   const dailyEdition = mtReadSnapshotFromSheet('daily_edition') || frontExtras.dailyEdition || null;
+  if (dailyEdition && dailyEdition.date && dailyEdition.history) {
+    const latestHist = mtPickMonacoinHistoryForDate(dailyEdition.date);
+    if (latestHist && latestHist.url && dailyEdition.history.url !== latestHist.url) {
+      dailyEdition.history = Object.assign({}, dailyEdition.history, {
+        era: latestHist.era,
+        title: latestHist.title,
+        url: latestHist.url,
+        sourceLabel: latestHist.sourceLabel
+      });
+    }
+  }
   const backnumberDates = mtListBacknumberSummaries(30);
   const readerHeatmap = mtGetReaderHeatmapCached(84);
   const liveChaya = mtGetLiveMonachayaThreadsCached(frontExtras);
@@ -590,36 +601,39 @@ function mtGetJstDateString(dateObj) {
 
 const MT_MONACOIN_HISTORY = [
   { md: '01-01', era: '2014年1月1日', title: 'モナコイン正式リリース＆採掘開始', fact: '2014年元日、モナコインが正式リリースされ採掘が開始。開発者わたなべ氏の「プレマイン＝開発者のチートはNG」という言葉とともに公平なスタートを切った。', url: 'https://blog.n-ista.org/2018/06/201411.html', sourceLabel: 'モナコイン史（秘密結社にすた）' },
-  { md: '01-06', era: '2014年1月6日', title: 'MONA JUNK Parts shop オープン', fact: 'モナコイン誕生からわずか5日後、モナコインで買い物ができるショップ「MONA JUNK Parts shop」が開店し、実利用の第一歩となった。', url: 'https://cc.minkabu.jp/column/1597', sourceLabel: 'みんかぶ暗号資産' },
+  { md: '01-03', era: '2014年1月3日', title: 'Monacoin の夜明け（有志が立ち上がった日）', fact: '初日のトラブルと混乱で漂った「もう終わりかも」という空気を跳ね返し、モナコインを盛り上げようと初期の有志たちが動き出した記念日。', url: 'https://blog.n-ista.org/2018/06/monacoin201413.html', sourceLabel: 'モナコイン史（秘密結社にすた）' },
+  { md: '01-06', era: '2014年1月6日', title: 'MONA JUNK Parts shop オープン', fact: 'モナコイン誕生からわずか5日後、取引所すらない中、電気代レートをもとにモナコインで買い物ができる初のショップが開店し、実利用の第一歩となった。', url: 'https://blog.n-ista.org/2018/12/blog-post_21.html', sourceLabel: 'モナコイン史（秘密結社にすた）' },
   { md: '01-08', era: '2014年1月8日', title: '国内取引所「もなとれ」オープン', fact: '初期のモナコイン取引を支えた取引所「もなとれ」がオープン（2018年6月末に閉鎖）。誕生直後から関連サービスが次々と立ち上がった。', url: 'https://cc.minkabu.jp/column/1597', sourceLabel: 'みんかぶ暗号資産' },
+  { md: '01-09', era: '2014年1月9日', title: '黎明期スレ「脇山珠美ちゃんカワイイ！」', fact: '誕生から1週間余り、黎明期のスレッドに独特の遊び心とコミュニティ文化が芽生え、のちのモナキャラ文化へ繋がる勢いが生まれた日。', url: 'https://blog.n-ista.org/2018/06/201419.html', sourceLabel: 'モナコイン史（秘密結社にすた）' },
+  { md: '01-12', era: '2014年1月12日', title: '「よう、わたなべ」――Mr.Watanabe 誕生の瞬間', fact: '開発者（2chpool ◆bzJIFpVqts）が「Mr.Watanabe」を名乗った瞬間として語り継がれる、モナコイン黎明期の名場面。', url: 'https://blog.n-ista.org/2018/06/blog-post.html', sourceLabel: 'モナコイン史（秘密結社にすた）' },
   { md: '01-17', era: '2014年1月17日', title: '初のウェブウォレット「もな(´∀｀)ばんく」開設', fact: 'モナコイン初のウェブウォレットサービス「もな(´∀｀)ばんく」が開設され、誰でも気軽にモナコインを扱える環境づくりが始まった。', url: 'https://dhpkww12.hatenablog.com/entry/2017/04/20/003432', sourceLabel: 'モナコイン歴史年表' },
   { md: '01-29', era: '2014年1月29日', title: '企業初のモナコイン決済対応（iLabFactory）', fact: 'iLabFactory が iPhone ケース販売でモナコイン決済を導入し、企業として初のモナコイン対応ショップとなった。', url: 'https://dhpkww12.hatenablog.com/entry/2017/04/20/003432', sourceLabel: 'モナコイン歴史年表' },
   { md: '02-07', era: '2020年2月7日', title: 'DMM Bitcoin モナコイン取り扱い発表', fact: '国内取引所 DMM Bitcoin がモナコインのレバレッジ取引開始を発表した日。', url: 'https://cc.minkabu.jp/column/1597', sourceLabel: 'みんかぶ暗号資産' },
   { md: '02-08', era: '2014年2月8日', title: '投げ銭文化の原点「tipmona」オープン', fact: 'チップ感覚で気軽にモナコインを贈り合える「tipmona」が誕生。日本独自の温かい投げ銭コミュニティ文化の礎となった。', url: 'https://cc.minkabu.jp/column/1597', sourceLabel: 'みんかぶ暗号資産' },
-  { md: '02-10', era: '2014年2月10日', title: '第1回モナキャラコンペ優勝「モナコインちゃん」誕生', fact: '脇山P氏主催の第1回モナキャラコンペで、われせんコースター氏の「モナコインちゃん」が優勝。今も界隈で愛され続ける看板キャラが誕生した日。', url: 'https://dhpkww12.hatenablog.com/entry/2017/04/20/003432', sourceLabel: 'モナコイン歴史年表' },
+  { md: '02-10', era: '2014年2月10日', title: '第1回モナキャラコンペ優勝「モナコインちゃん」誕生', fact: '脇山P氏主催の第1回モナキャラコンペで、われせんコースター氏の「モナコインちゃん」が優勝。今も界隈で愛され続ける看板キャラが誕生した日。', url: 'https://blog.n-ista.org/2018/07/blog-post_92.html', sourceLabel: 'モナコイン史（秘密結社にすた）' },
   { md: '02-12', era: '2018年2月12日', title: '純プラチナモナコイン（9995・1オンス）お披露目', fact: 'Stafy 師製作によるメッキではない本物の純プラチナ（9995・31.1g）製モナコインメダルがお披露目され、界隈を驚かせた日。', url: 'https://spotlight.soy/detail?article_id=d09np0ogm', sourceLabel: 'フィジカルコイン名鑑（Spotlight）' },
   { md: '02-19', era: '2014年・2020年2月19日', title: 'ガジェット通信紹介＆DMM Bitcoin 取引開始', fact: '2014年にはガジェット通信でモナコインが紹介され、6年後の2020年同日には DMM Bitcoin でレバレッジ取引が開始された。', url: 'https://dhpkww12.hatenablog.com/entry/2017/04/20/003432', sourceLabel: 'モナコイン歴史年表' },
-  { md: '02-23', era: '2014年2月23日', title: '第2回モナキャラコンペ開催（優勝：もなこ氏）', fact: '第1回に続き第2回モナキャラコンペが開催され、もなこ氏の作品が優勝。モナキャラ創作の熱気が一気に広がった。', url: 'https://dhpkww12.hatenablog.com/entry/2017/04/20/003432', sourceLabel: 'モナコイン歴史年表' },
+  { md: '02-23', era: '2014年2月23日', title: '第2回モナキャラコンペ開催（優勝：もなこ氏）', fact: '第1回に続き第2回モナキャラコンペが開催され、もなこ氏の作品が優勝。モナキャラ創作の熱気が一気に広がった。', url: 'https://blog.n-ista.org/2018/07/blog-post_92.html', sourceLabel: 'モナコイン史（秘密結社にすた）' },
   { md: '03-04', era: '2015年3月4日', title: 'etwings が「Zaif」へリニューアル', fact: 'モナコインを取り扱っていた etwings が買収され、国内取引所 Zaif としてリニューアルオープンした日。', url: 'https://cc.minkabu.jp/column/1597', sourceLabel: 'みんかぶ暗号資産' },
   { md: '03-08', era: '2017年3月8日', title: '世界で初めて SegWit の実装を完了', fact: 'ビットコインやライトコインに先駆け、モナコインが世界で初めて SegWit（セグウィット）の実装を完了した記念日。', url: 'https://cc.minkabu.jp/column/1597', sourceLabel: 'みんかぶ暗号資産' },
-  { md: '03-15', era: '2014年3月15日', title: '初のモナコインオフ会（東京＆大阪）開催', fact: '東京・大阪で初オフ会（モナーコイン・ビットコイン勉強会）が開催され、採掘者や金融関係者、洋菓子店まで多彩な参加者が集まった。', url: 'https://dhpkww12.hatenablog.com/entry/2017/04/20/003432', sourceLabel: 'モナコイン歴史年表' },
+  { md: '03-15', era: '2014年3月15日', title: '初のモナコインオフ会（東京＆大阪）開催', fact: '東京・大阪で初オフ会が開催され、採掘者や洋菓子店（kahon のシフォンケーキのモナ払い等）まで多彩な参加者が集まり交流が生まれた。', url: 'https://blog.n-ista.org/2019/05/kahon.html', sourceLabel: 'モナコイン史（秘密結社にすた）' },
   { md: '03-21', era: '2014年3月21日', title: '「モナオク！」に土地が出品される', fact: 'モナコイン建てオークションサイト「モナオク！」に実際の土地が出品され、国内外から大きな注目を集めた。', url: 'https://cc.minkabu.jp/column/1597', sourceLabel: 'みんかぶ暗号資産' },
-  { md: '03-29', era: '2014年3月29日', title: '投げ銭掲示板「Ask Mona」オープン', fact: 'モナコインを投げ合いながら語り合える名物掲示板「Ask Mona」が開設。現在のモナ茶屋などへ連なる掲示板文化が花開いた。', url: 'https://monaledge.com/article/169', sourceLabel: 'モナレッジ年表' },
+  { md: '03-29', era: '2014年3月29日', title: '投げ銭掲示板「Ask Mona」オープン', fact: 'モナコインを投げ合いながら語り合える名物掲示板「Ask Mona」が開設。現在のモナ茶屋などへ連なる掲示板文化が花開いた。', url: 'https://blog.n-ista.org/2018/07/askmona.html', sourceLabel: 'モナコイン史（秘密結社にすた）' },
   { md: '04-04', era: '2014年・2018年4月4日', title: 'Monacoin麻雀大会＆Exvo.io 上場', fact: '2014年には有志による Monacoin 麻雀大会が開催され、2018年同日には Exvo.io 上場（同月にツイキャス対応も開始）と話題が続いた。', url: 'https://dhpkww12.hatenablog.com/entry/2017/04/20/003432', sourceLabel: 'モナコイン歴史年表' },
-  { md: '04-06', era: '2014年4月6日', title: '第3回モナキャラコンペ優勝「CPU miner さん」', fact: '第3回モナキャラコンペで「CPU miner さん」が優勝し、黎明期のマイニング文化を象徴するキャラクターが誕生した。', url: 'https://dhpkww12.hatenablog.com/entry/2017/04/20/003432', sourceLabel: 'モナコイン歴史年表' },
+  { md: '04-06', era: '2014年4月6日', title: '第3回モナキャラコンペ優勝「CPU miner さん」', fact: '第3回モナキャラコンペで「CPU miner さん」が優勝し、黎明期のマイニング文化を象徴するキャラクターが誕生した。', url: 'https://blog.n-ista.org/2018/07/blog-post_92.html', sourceLabel: 'モナコイン史（秘密結社にすた）' },
   { md: '04-11', era: '2014年4月11日', title: '取引所「もなっくす」オープン', fact: 'MONA/JPY の円建て取引ができる取引所「もなっくす」が開設され、価格形成と取引が一気に活発化した。', url: 'https://cc.minkabu.jp/column/1597', sourceLabel: 'みんかぶ暗号資産' },
   { md: '04-16', era: '2017年4月16日', title: '世界初の SegWit 承認を達成', fact: '3月の実装に続き、世界で初めて SegWit の承認（ロックイン）を達成。コミュニティとマイナーの結束を示した。', url: 'https://cc.minkabu.jp/column/1597', sourceLabel: 'みんかぶ暗号資産' },
   { md: '04-19', era: '2014年4月19日', title: '海外大手取引所 Bittrex に上場', fact: '誕生からわずか3ヶ月半で海外取引所 Bittrex へ上場し、日本発コインとして世界へ知られるきっかけになった。', url: 'https://monaledge.com/article/169', sourceLabel: 'モナレッジ年表' },
   { md: '04-21', era: '2014年4月21日', title: '伝説の「土地 3万2001 MONA 落札」＆日経掲載', fact: 'モナオク！に出品されていた土地が 3万2001 MONA で落札され、日本経済新聞にも紹介される大きな話題となった。', url: 'https://cc.minkabu.jp/column/1597', sourceLabel: 'みんかぶ暗号資産' },
   { md: '04-26', era: '2014年4月26日', title: '初代リアルモナコイン「ごーるどもにゃコイン」誕生', fact: 'ごーるどもにゃー さっくす氏製作の初代物理モナコインが到着。夏コミ合同誌「モナコミ創刊号」へ200枚が寄贈され、豊かな物理コイン文化の幕が開いた。', url: 'https://spotlight.soy/detail?article_id=d09np0ogm', sourceLabel: 'フィジカルコイン名鑑（Spotlight）' },
   { md: '04-27', era: '2017年4月27日', title: '世界初の SegWit アクティベート完了', fact: 'モナコインのメインネットで世界初の SegWit アクティベートが完了。歴史に残る技術的マイルストーンとなった。', url: 'https://cc.minkabu.jp/column/1597', sourceLabel: 'みんかぶ暗号資産' },
-  { md: '04-30', era: '2014年4月30日', title: '「Monappy」オープン', fact: 'モナコインのショッピング・イラスト・チップ文化を一堂に集め、独特の生態系を育んだ伝説のポータル「Monappy」が誕生した日。', url: 'https://blog.n-ista.org/2020/02/monappy.html', sourceLabel: '秘密結社にすた' },
+  { md: '04-30', era: '2014年4月30日', title: '「Monappy」オープン', fact: 'モナコインのショッピング・イラスト・チップ文化を一堂に集め、独特の生態系を育んだ伝説のポータル「Monappy」が誕生した日。', url: 'https://blog.n-ista.org/2020/02/monappy.html', sourceLabel: 'モナコイン史（秘密結社にすた）' },
   { md: '05-12', era: '2014年5月12日', title: 'モナコインちゃん CM 動画公開', fact: 'Ask Mona での声優募集を経て、有志（声：ちゃこ氏・作：rinrin氏）によるモナコインちゃんの CM 動画が完成・公開された日。', url: 'https://dhpkww12.hatenablog.com/entry/2017/04/20/003432', sourceLabel: 'モナコイン歴史年表' },
-  { md: '05-17', era: '2018年5月17日', title: 'ブロックチェーン攻撃（Withholding Attack）の試練', fact: 'モナコインのブロックチェーンが攻撃を受けた日。開発者とコミュニティの迅速な対応と検証により、セキュリティ意識がさらに深まった。', url: 'https://blog.n-ista.org/2019/02/monacoinwithholding-attacklivecoin.html', sourceLabel: '秘密結社にすた' },
+  { md: '05-17', era: '2018年5月17日', title: 'ブロックチェーン攻撃（Withholding Attack）の試練', fact: 'モナコインのブロックチェーンが攻撃を受けた日。開発者とコミュニティの迅速な対応と検証により、セキュリティ意識がさらに深まった。', url: 'https://blog.n-ista.org/2019/02/monacoinwithholding-attacklivecoin.html', sourceLabel: 'モナコイン史（秘密結社にすた）' },
   { md: '05-20', era: '2014年5月20日', title: 'etwings がモナコイン取り扱い開始', fact: 'のちの Zaif となる etwings がモナコインの取り扱いを開始した日。', url: 'https://cc.minkabu.jp/column/1597', sourceLabel: 'みんかぶ暗号資産' },
   { md: '05-27', era: '2014年5月27日', title: '週刊 SPA!・朝日新聞で相次ぎ紹介', fact: '週刊 SPA! でモナコイン特集が掲載され、翌28日には朝日新聞でも紹介されるなど、黎明期のメディア露出が一気に増えた。', url: 'https://dhpkww12.hatenablog.com/entry/2017/04/20/003432', sourceLabel: 'モナコイン歴史年表' },
   { md: '06-04', era: '2019年6月4日', title: 'コインチェックがモナコイン取り扱いを発表', fact: '国内大手取引所コインチェックがモナコインの上場・取り扱い開始を発表し、界隈が大きく沸いた日。', url: 'https://cc.minkabu.jp/column/1597', sourceLabel: 'みんかぶ暗号資産' },
-  { md: '06-08', era: '2014年6月8日', title: 'モナコイン合同誌「モナコミ」企画発足', fact: '夏コミ出展を目指した有志合同誌「モナコミ」の企画が Ask Mona で発足。多数の絵師と寄付が集まる名物プロジェクトとなった。', url: 'https://blog.n-ista.org/2018/12/blog-post.html', sourceLabel: '秘密結社にすた' },
+  { md: '06-08', era: '2014年6月8日', title: 'モナコイン合同誌「モナコミ」企画発足', fact: '夏コミ出展を目指した有志合同誌「モナコミ」の企画が Ask Mona で発足。多数の絵師と寄付が集まる名物プロジェクトとなった。', url: 'https://blog.n-ista.org/2018/12/blog-post.html', sourceLabel: 'モナコイン史（秘密結社にすた）' },
   { md: '06-14', era: '2014年6月14日', title: '「モナコイン神社」の祠を設置＆WATANABEAT 発足', fact: 'モナオクで落札された長野の土地を有志が開拓して「モナコイン神社」の祠を設置。同日コンピアルバム「WATANABEAT」企画も始動した。', url: 'https://dhpkww12.hatenablog.com/entry/2017/04/20/003432', sourceLabel: 'モナコイン歴史年表' },
   { md: '06-26', era: '2014年6月26日', title: '大手同人サイト DiGiket.com がモナコイン対応', fact: '大手同人ダウンロード販売サイト DiGiket.com がモナコイン決済に対応し、創作経済圏との親和性を示した。', url: 'https://dhpkww12.hatenablog.com/entry/2017/04/20/003432', sourceLabel: 'モナコイン歴史年表' },
   { md: '06-27', era: '2017年6月27日', title: 'bitbank がモナコイン取り扱い開始を発表', fact: '国内取引所 bitbank でのモナコイン取り扱い開始が発表された日（同月には秋葉原のパソコンショップアークも決済対応）。', url: 'https://cc.minkabu.jp/column/1597', sourceLabel: 'みんかぶ暗号資産' },
@@ -633,9 +647,11 @@ const MT_MONACOIN_HISTORY = [
   { md: '08-05', era: '2018年8月5日', title: '造幣局＆田中貴金属刻印入り「純金モナメダル」完成', fact: 'cocoそばちょく師による1オンス（31.1g）純金モナメダルが4枚限定で完成。ウィーン金貨と同サイズで造幣局・田中貴金属の純金証明刻印入り。', url: 'https://spotlight.soy/detail?article_id=d09np0ogm', sourceLabel: 'フィジカルコイン名鑑（Spotlight）' },
   { md: '08-06', era: '2017年8月6日', title: '秋葉原「モナ・クマ祭り」物理メダル無料配布', fact: 'cocoそばちょく師の企画で秋葉原にてリアルモナコインとクマコインの無料配布イベントが開催され、多くのモナコイナーが行列を作った。', url: 'https://spotlight.soy/detail?article_id=d09np0ogm', sourceLabel: 'フィジカルコイン名鑑（Spotlight）' },
   { md: '08-08', era: '2018年8月8日', title: '東京マイスター彫刻「SAKAMOTO 純銀モナコイン」', fact: '東京マイスターの金型職人によるレリーフ彫刻と磨き仕上げが施された純銀製（SILVER1000）モナコインが登場した日。', url: 'https://spotlight.soy/detail?article_id=d09np0ogm', sourceLabel: 'フィジカルコイン名鑑（Spotlight）' },
-  { md: '08-17', era: '2014年8月17日', title: '夏コミ（C86）で合同誌「モナコミ」創刊号を出展', fact: '絵師17名・寄付46名の協力で作られた合同誌「モナコミ」が夏コミで300部無料配布（＋30 MONA＆リアルモナコイン付）された伝説の日。', url: 'https://blog.n-ista.org/2018/12/blog-post.html', sourceLabel: '秘密結社にすた' },
+  { md: '08-17', era: '2014年8月17日', title: '夏コミ（C86）で合同誌「モナコミ」創刊号を出展', fact: '絵師17名・寄付46名の協力で作られた合同誌「モナコミ」が夏コミで300部無料配布（＋30 MONA＆リアルモナコイン付）された伝説の日。', url: 'https://blog.n-ista.org/2018/12/blog-post.html', sourceLabel: 'モナコイン史（秘密結社にすた）' },
   { md: '08-19', era: '2014年8月19日', title: 'コンピアルバム「WATANABEAT」販売開始', fact: '開発者わたなべ氏にちなんだ有志コンピレーションアルバム「WATANABEAT」が自由価格方式（1 MONA〜）で販売開始された。', url: 'https://dhpkww12.hatenablog.com/entry/2017/04/20/003432', sourceLabel: 'モナコイン歴史年表' },
-  { md: '09-01', era: '2018年9月1日', title: 'Monappy ギフトコードハッキング事件', fact: 'Monappy がハッキング被害を受けた日。セルフカストディやセキュリティの大切さを界隈全体で再認識する教訓となった。', url: 'https://blog.n-ista.org/2018/09/monappy.html', sourceLabel: '秘密結社にすた' },
+  { md: '09-01', era: '2018年9月1日', title: 'Monappy ギフトコードハッキング事件', fact: 'Monappy がハッキング被害（約9万3078 MONA 流出）を受けた日。セルフカストディやセキュリティの大切さを界隈全体で再認識する教訓となった。', url: 'https://blog.n-ista.org/2018/09/monappy.html', sourceLabel: 'モナコイン史（秘密結社にすた）' },
+  { md: '09-20', era: '2018年9月20日', title: 'Zaif 仮想通貨盗取事件の公表', fact: 'テックビューロ社が取引所 Zaif からの仮想通貨（モナコイン含む）盗取被害を公表。取引所リスクとセルフカストディの教訓を深く刻んだ日。', url: 'https://blog.n-ista.org/2018/09/zaif.html', sourceLabel: 'モナコイン史（秘密結社にすた）' },
+  { md: '09-30', era: '2019年9月30日', title: '「Monappy サービス再開のお知らせ」発表', fact: 'ハッキング事件から約1年越しに Monappy 復活のアナウンスが行われ、当時の界隈が大きく反応した日。', url: 'https://blog.n-ista.org/2019/10/monappy.html', sourceLabel: 'モナコイン史（秘密結社にすた）' },
   { md: '10-02', era: '2017年10月2日', title: 'bitFlyer にモナコイン上場', fact: '国内最大手取引所 bitFlyer にモナコインが上場し、2017年秋の大相場とコミュニティ拡大の起爆剤となった。', url: 'https://cc.minkabu.jp/column/1597', sourceLabel: 'みんかぶ暗号資産' },
   { md: '10-11', era: '2017年10月11日', title: 'モナコインが再び 100 円を突破', fact: 'bitFlyer 上場後の勢いに乗り、モナコインが 2014 年以来となる 100 円台を再び突破した日。', url: 'https://cc.minkabu.jp/column/1597', sourceLabel: 'みんかぶ暗号資産' },
   { md: '10-25', era: '2017年10月25日', title: '秋葉原 UDX「モナコイン広告ジャック」開始', fact: '2017年10月25日〜31日、コミュニティ有志の熱量によって秋葉原 UDX にモナコインの広告が登場し大きな話題を呼んだ。', url: 'https://monaledge.com/article/169', sourceLabel: 'モナレッジ年表' },
@@ -645,15 +661,17 @@ const MT_MONACOIN_HISTORY = [
   { md: '11-25', era: '2017年11月25日', title: 'アルトさん作「真鍮無垢・賽銭用リアルモナコイン」誕生', fact: 'メッキではなく真鍮無垢で気兼ねなく投げられる「リアル投げ用」モナコインが誕生し、オフ会や布教の定番アイテムとなった。', url: 'https://spotlight.soy/detail?article_id=d09np0ogm', sourceLabel: 'フィジカルコイン名鑑（Spotlight）' },
   { md: '12-05', era: '2017年12月5日', title: 'モナコインが 1000 円を突破', fact: '2017年末の暗号資産ブームの中、モナコインが 1000 円の大台を突破した伝説の一日。', url: 'https://cc.minkabu.jp/column/1597', sourceLabel: 'みんかぶ暗号資産' },
   { md: '12-13', era: '2014年・2017年12月13日', title: 'MonacoinMiner 公開＆UPbit 上場', fact: '2014年には「MonacoinMiner」がリリースされ、3年後の2017年同日には韓国の大手取引所 UPbit へ上場した記念日。', url: 'https://cc.minkabu.jp/column/1597', sourceLabel: 'みんかぶ暗号資産' },
-  { md: '12-23', era: '2013年12月23日', title: 'Monacoin β版リリース・誕生前夜', fact: '2ch の開発者わたなべ氏が β 版を公開（直後にリセット）し、元日の正式誕生へ向けたカウントダウンが始まった日。', url: 'https://cc.minkabu.jp/column/1597', sourceLabel: 'みんかぶ暗号資産' },
+  { md: '12-23', era: '2013年12月23日', title: 'Monacoin 誕生前夜（β版リリース）', fact: '2ch にて開発者わたなべ氏が Monacoin プロジェクトと β 版を公開。元日の正式誕生へ向けたカウントダウンが始まった伝説の夜。', url: 'https://blog.n-ista.org/2018/06/monacoin20131223.html', sourceLabel: 'モナコイン史（秘密結社にすた）' },
   { md: '12-28', era: '2019年12月28日', title: '「純銀モナコインゴールド（24金仕上げ）」受注開始', fact: '株式会社 SAKAMOTO から純銀製・24金仕上げ・造幣局刻印入りの限定受注モデル「純銀モナコインゴールド」の受付が始まった日。', url: 'https://spotlight.soy/detail?article_id=d09np0ogm', sourceLabel: 'フィジカルコイン名鑑（Spotlight）' },
-  { md: '12-30', era: '2013年12月30日', title: '新 Monacoin の公式アナウンス', fact: '正式リリース 2 日前、新生 Monacoin の公式アナウンスが行われ、年明けの採掘開始を前に掲示板が期待で沸いた日。', url: 'https://cc.minkabu.jp/column/1597', sourceLabel: 'みんかぶ暗号資産' }
+  { md: '12-30', era: '2013年12月30日', title: '新 Monacoin の公式アナウンス', fact: '正式リリース 2 日前、新生 Monacoin の公式アナウンスが行われ、年明けの採掘開始を前に掲示板が期待で沸いた日。', url: 'https://blog.n-ista.org/2018/06/monacoin20131223.html', sourceLabel: 'モナコイン史（秘密結社にすた）' }
 ];
 
 function mtPickMonacoinHistoryForDate(jstDate) {
-  // 記念日（MM-DD一致）がある日だけ表示するレアコンテンツ扱い
+  // 記念日（MM-DD一致）がある日だけ表示するレアコンテンツ扱い。同日に複数ある場合は秘密結社にすたブログのモナコイン史を最優先
   const md = String(jstDate || '').slice(5, 10);
-  return MT_MONACOIN_HISTORY.find(h => h.md === md) || null;
+  const matches = MT_MONACOIN_HISTORY.filter(h => h.md === md);
+  if (!matches.length) return null;
+  return matches.find(h => /blog\.n-ista\.org/i.test(String(h.url || ''))) || matches[0];
 }
 
 const MT_MONAMESHI_LORE_URL = 'https://github.com/monacoinista/monatimes-portal/blob/main/LORE_MONAMESHI.md';
