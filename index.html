@@ -3598,6 +3598,18 @@
       `;
     }
 
+    function isMonameshiNovelArchiveItem(a) {
+      if (!a || !a.url || safeUrl(a.url) === '#') return false;
+      const ep = String(a.ep || '').trim();
+      if (ep && ep !== 'もなとーく') return true;
+      const t = String(a.title || '').trim();
+      if (!t) return false;
+      if (/モナタイムズ更新|アップデート|アプデ|機能追加|レイアウト対応|お知らせ/i.test(t)) return false;
+      const isSeries = /(もなめし年代記|常夏群島物語)/.test(t);
+      const isEpisode = /(第[0-9０-９]+話|第[0-9０-９]+編|プロローグ|エピローグ|外伝|番外編)/.test(t);
+      return isSeries && isEpisode;
+    }
+
     function buildDailyCornerParts(daily, idPrefix = 'main') {
       if (!daily) return { weatherHtml: '', headerBar: '', sasugaHtml: '', tenseiHtml: '', historyHtml: '' };
       let weatherHtml = '';
@@ -3696,12 +3708,12 @@
           : '';
         const noTag = m.noLabel || (m.no ? ('No.' + String(m.no).padStart(3, '0')) : '');
         const metaParts = [noTag, m.category, m.era].filter(Boolean).join(' ｜ ');
-        const storyHtml = (m.storyFeature && m.storyFeature.url && safeUrl(m.storyFeature.url) !== '#')
+        const storyHtml = (m.storyFeature && isMonameshiNovelArchiveItem(m.storyFeature))
           ? `<div class="monameshi-story-box">📖 もなとーく連載：<a href="${escapeAttr(safeUrl(m.storyFeature.url))}" target="_blank" rel="noopener noreferrer">${escapeHtml(m.storyFeature.title || 'もなめし年代記を読む')}</a></div>`
           : '';
         const teaser = m.storyTeaser;
         const loggedInAddr = getSavedWalletAddress();
-        const archives = Array.isArray(m.storyArchives) ? m.storyArchives.filter(a => a && a.url && safeUrl(a.url) !== '#') : [];
+        const archives = Array.isArray(m.storyArchives) ? m.storyArchives.filter(isMonameshiNovelArchiveItem) : [];
         const archivesHtml = archives.length
           ? `<div class="monameshi-archives"><span class="monameshi-archives-label">📚 過去回アーカイブ（もなとーく）</span>${archives.map(a => `<a href="${escapeAttr(safeUrl(a.url))}" target="_blank" rel="noopener noreferrer">${escapeHtml((a.ep ? a.ep + ' ' : '') + (a.title || ''))}</a>`).join('')}</div>`
           : '';
@@ -4355,7 +4367,7 @@
         : '';
       const paras = String(latest.body || '').split(/\n{2,}/).map(p => p.trim()).filter(Boolean)
         .map(p => `<p>${escapeHtml(p).replace(/\n/g, '<br>')}</p>`).join('');
-      const archives = Array.isArray(data.archiveList) ? data.archiveList.filter(a => a && a.url && safeUrl(a.url) !== '#') : [];
+      const archives = Array.isArray(data.archiveList) ? data.archiveList.filter(isMonameshiNovelArchiveItem) : [];
       const archHtml = archives.length
         ? `<div class="monameshi-archives"><span class="monameshi-archives-label">📚 過去回アーカイブ（もなとーく）</span>${archives.map(a => `<a href="${escapeAttr(safeUrl(a.url))}" target="_blank" rel="noopener noreferrer">${escapeHtml((a.ep ? a.ep + ' ' : '') + (a.title || ''))}</a>`).join('')}</div>`
         : '';
