@@ -2665,7 +2665,7 @@
         const tipVal = Number(th.tipMona || 0);
         const tipLabel = tipVal > 0 ? `${tipVal.toFixed(tipVal >= 1 ? 2 : 3).replace(/\.?0+$/, '')}M` : '';
         const meta = [postsLabel, tipLabel].filter(Boolean).join('・');
-        const snipRaw = String(th.summary || '').replace(/^最新\s*>>\d+\s*／\s*(?:計\s*[\d.]+\s*MONA\s*／\s*)?/, '').trim();
+        const snipRaw = String(th.summary || '').replace(/^(?:最新|新しいスレッド)[^／]*／\s*(?:計\s*[\d.]+\s*MONA\s*／\s*)?/, '').trim();
         return `
           <li class="digest-item">
             <div class="digest-item-head">
@@ -3030,7 +3030,8 @@
     }
 
     function isMonachayaThread(item) {
-      const u = String((item && item.url) || '');
+      if (!item || item.kind === 'update') return false;
+      const u = String(item.url || '');
       return /monachaya\.party\/thread\//i.test(u);
     }
 
@@ -3044,7 +3045,11 @@
         const s = String((item && item.source) || '').trim();
         if (/^https?:\/\/(?:www\.)?monaledge\.com(?:\/|$)/i.test(u)) return false;
         if (/^https?:\/\/(?:www\.)?monatalk\.com(?:\/|$)/i.test(u) && !/monatalk\.com\/(?:article\.php\?id=\d+|news\.php)/i.test(u)) return false;
-        if (/^https?:\/\/(?:www\.)?monachaya\.party(?:\/|$)/i.test(u) && s !== 'モナ茶屋（スレッド更新）') return false;
+        // 最新RSS(featuredMonachaya)があるときは items シート上の旧モナ茶屋行を使わず、非表示・削除の即時反映を保証
+        if (/^https?:\/\/(?:www\.)?monachaya\.party(?:\/|$)/i.test(u)) {
+          if (featuredMonachaya.length > 0) return false;
+          if (s !== 'モナ茶屋（スレッド更新）') return false;
+        }
         return true;
       });
 

@@ -223,18 +223,12 @@ function runCrawlAndSummarize() {
     }
   }
 
-  // 1b. モナ茶屋スレッドの新着書き込みを専用APIから検知して追記（同一スレッドも新レス番号ごとに反映）
+  // 1b. モナ茶屋は公式RSSスナップショット(front_extras.featuredMonachaya)で常に最新状態へ同期する。
+  // 非表示・削除投稿が items シートへ残留するのを防ぐため、シート上の旧モナ茶屋行を自動整理する
   try {
-    const prevFront = mtReadSnapshotFromSheet('front_extras');
-    const prevPosMap = (prevFront && prevFront.monachayaPosMap) || {};
-    const chaya = mtFetchMonachayaActiveThreads(5, prevPosMap);
-    for (const th of chaya.items) {
-      if (!th.url || existingUrls.has(th.url)) continue;
-      existingUrls.add(th.url);
-      newEntries.push(th);
-    }
+    mtRemoveLegacyMonachayaSheetRows(sheet);
   } catch (err) {
-    mtAppendLog('monachaya_error', String(err.message || err));
+    mtAppendLog('monachaya_cleanup_error', String(err.message || err));
   }
 
   // 1c. もなとーくの個別記事を公式RSS＋トップ画像から取得して追記
@@ -344,7 +338,7 @@ function runCrawlAndSummarize() {
   }
 }
 
-const MT_SNAPSHOT_VERSION = 20;
+const MT_SNAPSHOT_VERSION = 21;
 
 // 既存の items シートに「無題」で保存された最新サイト記事があり、元サイト/RSSで後から正式タイトルが付いた場合に自動修復する（最大5件・高速実行）
 function mtRepairUntitledSheetRows() {
@@ -1930,7 +1924,7 @@ const MT_MONAMESHI_DEFAULT_STORIES = [
       '西港の桟橋に、横殴りの雨が叩きつけていた。',
       '季節外れの低気圧が群島を覆い、港湾局の掲示板には朝から真っ赤な『全定期船・欠航』の札がぶら下がっている。通り向かいの公営郵便局のシャッターはとっくに下りていた。もともとこの島の公営郵便は慢性的な予算と人手不足で、晴れた日ですら工場街や離島への荷物が何日も遅れたり、途中で行方不明や水濡れになったりすることが珍しくない。ましてやこんな嵐の日に動くはずもない。',
       'けれど、港の倉庫街の一角にある木造の事務所――『老舗・にすた商會』の灯りだけは、早朝から赤々と点っていた。',
-      '机の上には、一週間前に預かっていた一通の小さな包みがある。伝票の備考欄には赤インクで『本日必着・指定日配達／東の離島・波見島／決済：モナコイン受領済』と記されていた。',
+      '机の上には、一週間前に預かっていた一通の小さな包みがある。伝票の備考欄には赤インクで『本日必着・指定日配達／西沖の離島・波見島／決済：モナコイン受領済』と記されていた。',
       '「……よし、出航の準備はできたな」',
       '革の伝票挟みへ宛先を控え、雨合羽の襟を立てた俺――ジンへ、奥の梱包棚から若い事務員が目を丸くして飛び出してきた。齢はもう四十五になるが、現場の足だけは誰にも負ける気がない。',
       '「おい、ジンさん！ 正気かよ！ 今日は定期船も全便欠航だぜ？ さすがに『本日指定日』だって、この大嵐じゃ先方だって分かってくれるよ！ 電話して明日へ延期させてもらおうぜ、中身は手榴弾でも薬でもねえ、たかが絶版モナカード一枚なんだから！」',
@@ -2249,8 +2243,7 @@ function mtBuildMonameshiStoryBundle(monatalkArticles, jstDateInput) {
   const talkList = Array.isArray(monatalkArticles) ? monatalkArticles : [];
   for (const a of talkList) {
     if (!a || !a.url || seenUrl[a.url]) continue;
-    const hay = `${a.title || ''} ${a.summary || ''}`;
-    if (/もなめし年代記|もなめし新聞|もなめし架空企業|名もなきモナー/i.test(hay) || (/もなめし/.test(hay) && /第\d+話|連載|小説/.test(hay))) {
+    if (mtIsMonameshiNovelArticle(a)) {
       seenUrl[a.url] = true;
       archiveList.push({
         ep: 'もなとーく',
@@ -2263,18 +2256,25 @@ function mtBuildMonameshiStoryBundle(monatalkArticles, jstDateInput) {
   return { latest, publishedStories, teaser, nextSchedule, archiveList: archiveList.slice(0, 12) };
 }
 
+function mtIsMonameshiNovelArticle(a) {
+  if (!a || !a.url) return false;
+  const title = String(a.title || '').trim();
+  if (!title) return false;
+  if (/モナタイムズ更新|アップデート|アプデ|機能追加|レイアウト対応|お知らせ/i.test(title)) return false;
+  const isSeries = /(もなめし年代記|常夏群島物語)/.test(title);
+  const isEpisode = /(第[0-9０-９]+話|第[0-9０-９]+編|プロローグ|エピローグ|外伝|番外編)/.test(title);
+  return isSeries && isEpisode;
+}
+
 function mtFindMonameshiMonatalkFeature(monatalkArticles) {
   const list = Array.isArray(monatalkArticles) ? monatalkArticles : [];
   for (const a of list) {
-    if (!a || !a.url) continue;
-    const hay = `${a.title || ''} ${a.summary || ''}`;
-    if (/もなめし年代記|もなめし新聞|もなめし架空企業|名もなきモナー/i.test(hay) || (/もなめし/.test(hay) && /第\d+話|連載|小説/.test(hay))) {
-      return {
-        title: String(a.title || '').trim(),
-        url: String(a.url || '').trim(),
-        publishedAt: String(a.publishedAt || '').trim()
-      };
-    }
+    if (!mtIsMonameshiNovelArticle(a)) continue;
+    return {
+      title: String(a.title || '').trim(),
+      url: String(a.url || '').trim(),
+      publishedAt: String(a.publishedAt || '').trim()
+    };
   }
   return null;
 }
@@ -2748,6 +2748,11 @@ function refreshPortalSnapshot() {
   } catch (err) {
     mtAppendLog('repair_untitled_error', String(err.message || err));
   }
+  try {
+    mtRemoveLegacyMonachayaSheetRows();
+  } catch (err) {
+    mtAppendLog('monachaya_cleanup_error', String(err.message || err));
+  }
   const nowIso = new Date().toISOString();
   const jstDate = mtGetJstDateString(new Date());
   const network = mtFetchMpchainNetwork();
@@ -2800,11 +2805,13 @@ function refreshPortalSnapshot() {
   const monacharatRecent = mtFetchMonacharatRecent(6);
   const chronicleNews = mtFetchChronicleNews(30);
   const monatalkNews = mtFetchMonatalkNews(30);
-  const featuredUpdates = monatalkNews.concat(chronicleNews)
+  const monachayaNews = mtFetchMonachayaNews(30);
+  const featuredUpdates = monatalkNews.concat(chronicleNews, monachayaNews)
     .sort((a, b) => new Date(b.publishedAt || 0).getTime() - new Date(a.publishedAt || 0).getTime())
     .slice(0, 6);
   const prevPosMap = (prevFront && prevFront.monachayaPosMap) || {};
-  const chayaData = mtFetchMonachayaActiveThreads(6, prevPosMap);
+  const prevChayaItems = (prevFront && Array.isArray(prevFront.featuredMonachaya)) ? prevFront.featuredMonachaya : [];
+  const chayaData = mtFetchMonachayaActiveThreads(8, prevPosMap, prevChayaItems);
   const monatalkArticles = mtFetchMonatalkArticles(6);
   const monaledgeArticles = mtFetchMonaledgeArticles(6);
   const monadomWikiUpdates = mtFetchMonadomWikiUpdates(6);
@@ -3500,86 +3507,145 @@ function mtFetchRecentMonacards(limit) {
     });
 }
 
-function mtFetchMonachayaActiveThreads(limit, prevPosMap) {
-  const maxItems = limit || 5;
-  const posMap = {};
-  const items = [];
+const MT_CHAYA_NS = 'urn:deaskmona-ext-ui:feed:1';
 
-  try {
-    const res = UrlFetchApp.fetch('https://monachaya.party/api/v1/threads?limit=' + Math.max(maxItems, 8), {
-      muteHttpExceptions: true,
-      headers: { 'User-Agent': 'MonaTimesBot/1.0 (+https://portal.n-ista.org/)' }
-    });
-    if (res.getResponseCode() !== 200) return { items, posMap };
-    const json = JSON.parse(res.getContentText() || '{}');
-    const threads = Array.isArray(json.threads) ? json.threads.slice(0, maxItems) : [];
-    if (!threads.length) return { items, posMap };
+/** モナ茶屋の公式 RSS を取得してパースする。通信/HTTPエラー時は null を返す（0件の [] と区別） */
+function mtFetchMonachayaFeed(path) {
+  const res = UrlFetchApp.fetch('https://monachaya.party' + path, {
+    muteHttpExceptions: true,
+    headers: { 'User-Agent': 'MonaTimesBot/1.0 (+https://portal.n-ista.org/)' }
+  });
+  if (res.getResponseCode() !== 200) {
+    mtAppendLog('monachaya_feed_error', `${path}: HTTP ${res.getResponseCode()}`);
+    return null;
+  }
+  const ns = XmlService.getNamespace(MT_CHAYA_NS);
+  const root = XmlService.parse(res.getContentText('UTF-8')).getRootElement();
+  const channel = root ? root.getChild('channel') : null;
+  if (!channel) return [];
+  return channel.getChildren('item').map(item => {
+    const std = name => {
+      const el = item.getChild(name);
+      return el ? String(el.getText() || '') : '';
+    };
+    const ext = name => {
+      const el = item.getChild(name, ns);
+      return el ? String(el.getText() || '') : '';
+    };
+    const rawPub = std('pubDate');
+    const pubObj = rawPub ? new Date(rawPub) : new Date();
+    const publishedAt = !isNaN(pubObj.getTime()) ? pubObj.toISOString() : new Date().toISOString();
+    return {
+      title: std('title').replace(/[\u0000-\u001f]+/g, ' ').trim(),
+      url: std('link').trim(),
+      guid: std('guid').trim(),
+      publishedAt,
+      ext
+    };
+  });
+}
 
-    // 各スレッドの最新レス情報を並列取得
-    const postReqs = threads.map(th => ({
-      url: 'https://monachaya.party/api/v1/thread/' + encodeURIComponent(String(th.thread_id)) + '/posts',
-      muteHttpExceptions: true,
-      headers: { 'User-Agent': 'MonaTimesBot/1.0 (+https://portal.n-ista.org/)' }
-    }));
-    const postResList = UrlFetchApp.fetchAll(postReqs);
-
-    for (let i = 0; i < threads.length; i++) {
-      const th = threads[i];
-      const tid = String(th.thread_id || '');
-      if (!tid) continue;
-
-      const postCount = Number(th.post_count || 0);
-      const lastPos = Number(th.last_pos || 0);
-      posMap[tid] = { lastPos, postCount };
-
-      const prev = prevPosMap && prevPosMap[tid];
-      const deltaPosts = prev ? Math.max(0, postCount - Number(prev.postCount || 0)) : 0;
-      const isUpdated = Boolean(prev && (lastPos > Number(prev.lastPos || 0) || deltaPosts > 0));
-
-      let lastPost = null;
-      try {
-        const pr = postResList[i];
-        if (pr && pr.getResponseCode() === 200) {
-          const pj = JSON.parse(pr.getContentText() || '{}');
-          const posts = Array.isArray(pj.posts) ? pj.posts : [];
-          if (posts.length) lastPost = posts[posts.length - 1];
-        }
-      } catch (_) {}
-
-      const lastNo = (lastPost && lastPost.no) || postCount || 0;
-      const tsSec = Number((lastPost && lastPost.timestamp) || th.created_at || 0);
-      const publishedAt = tsSec ? new Date(tsSec * 1000).toISOString() : new Date().toISOString();
-      const tipMona = th.tip_total ? (Number(th.tip_total) / 1e8).toFixed(4).replace(/\.?0+$/, '') : '';
-      const lastBody = (lastPost && lastPost.body)
-        ? String(lastPost.body).replace(/\s+/g, ' ').trim().slice(0, 75)
-        : String(th.description || '').replace(/\s+/g, ' ').trim().slice(0, 75);
-
-      const newBadge = isUpdated
-        ? (deltaPosts > 0 ? `【+${deltaPosts}新着】` : '【新着更新】')
-        : '';
-      const titleText = `${newBadge}${th.title || 'モナ茶屋スレッド'}（全${postCount}レス）`;
-      const summaryParts = [];
-      if (lastNo > 0) summaryParts.push(`最新 >>${lastNo}`);
-      if (tipMona && Number(tipMona) > 0) summaryParts.push(`計 ${tipMona} MONA`);
-      if (lastBody) summaryParts.push(`「${lastBody}」`);
-
-      items.push({
-        type: 'site',
-        source: 'モナ茶屋（スレッド更新）',
-        title: titleText,
-        url: `https://monachaya.party/thread/${encodeURIComponent(tid)}${lastNo ? '#post-' + lastNo : ''}`,
-        image: '',
-        postCount,
-        tipMona: tipMona ? Number(tipMona) : 0,
-        deltaPosts,
-        isUpdated,
-        summary: summaryParts.join(' ／ ') || 'モナ茶屋のアクティブスレッドです。',
-        publishedAt
-      });
+/** items シートに残留している旧モナ茶屋行を除去（非表示・削除投稿が残り続けないようにする） */
+function mtRemoveLegacyMonachayaSheetRows(itemsSheet) {
+  const sheet = itemsSheet || SpreadsheetApp.getActiveSpreadsheet().getSheetByName(MT_SHEETS.items);
+  if (!sheet || sheet.getLastRow() < 2) return 0;
+  const rows = sheet.getDataRange().getValues();
+  const headers = rows[0].map(h => String(h || '').trim());
+  const urlCol = headers.indexOf('url');
+  if (urlCol < 0) return 0;
+  const deleteRows = [];
+  for (let r = 1; r < rows.length; r++) {
+    const u = String(rows[r][urlCol] || '').trim();
+    if (/^https?:\/\/(?:www\.)?monachaya\.party(?:\/|$)/i.test(u)) {
+      deleteRows.push(r + 1);
     }
-  } catch (_) {}
+  }
+  for (let i = deleteRows.length - 1; i >= 0; i--) {
+    sheet.deleteRow(deleteRows[i]);
+  }
+  return deleteRows.length;
+}
 
-  return { items, posMap };
+/** モナ茶屋公式 RSS (/feed/threads.xml) からアクティブスレッド一覧を取得（Guest投稿・非表示反映対応） */
+function mtFetchMonachayaActiveThreads(limit, prevPosMap, prevItems) {
+  const prevMap = prevPosMap || {};
+  const fallbackItems = Array.isArray(prevItems) ? prevItems : [];
+  let feed = null;
+  try {
+    feed = mtFetchMonachayaFeed('/feed/threads.xml');
+  } catch (err) {
+    mtAppendLog('monachaya_feed_error', String(err.message || err));
+  }
+  // 取得失敗時は公式APIへ戻さず（非表示投稿の復活防止）、前回のRSS結果と差分記録を維持する
+  if (!feed) return { items: fallbackItems, posMap: prevMap };
+
+  const posMap = {};
+  const items = feed.map(f => {
+    const tid = f.ext('threadId');
+    const postCount = Number(f.ext('postCount') || 0);
+    const chainCount = Number(f.ext('chainCount') || 0);
+    const guestCount = Number(f.ext('guestCount') || 0);
+    const tipRaw = f.ext('tipMona');
+    const tipMona = Number(tipRaw || 0);
+    const latestKind = f.ext('latestKind') || 'none';
+    const createdAt = f.ext('createdAt') || '';
+    const lastPos = new Date(f.publishedAt).getTime();
+    if (tid) posMap[tid] = { feed: 1, lastPos, postCount };
+
+    // feed: 1 の無い旧API時代の記録は Guest 投稿を数えていないため差分計算に使わない
+    const prev = (tid && prevMap[tid] && prevMap[tid].feed === 1) ? prevMap[tid] : null;
+    const deltaPosts = prev ? Math.max(0, postCount - Number(prev.postCount || 0)) : 0;
+    const isUpdated = Boolean(prev && (lastPos > Number(prev.lastPos || 0) || deltaPosts > 0));
+    const newBadge = isUpdated ? (deltaPosts > 0 ? `【+${deltaPosts}新着】` : '【新着更新】') : '';
+
+    const text = f.ext('text').replace(/[\u0000-\u001f\s]+/g, ' ').trim().slice(0, 75);
+    const summaryParts = [latestKind === 'none' ? '新しいスレッド' : '最新'];
+    if (tipMona > 0) summaryParts.push(`計 ${tipRaw} MONA`);
+    if (text) summaryParts.push(`「${text}」`);
+
+    return {
+      type: 'site',
+      source: 'モナ茶屋（スレッド更新）',
+      title: `${newBadge}${f.title || 'モナ茶屋スレッド'}（全${postCount}レス）`,
+      url: f.url,
+      image: '',
+      postCount,
+      chainCount,
+      guestCount,
+      tipMona,
+      latestKind,
+      createdAt,
+      deltaPosts,
+      isUpdated,
+      summary: summaryParts.join(' ／ ') || 'モナ茶屋のアクティブスレッドです。',
+      publishedAt: f.publishedAt
+    };
+  });
+
+  return { items: items.slice(0, limit || 6), posMap };
+}
+
+/** モナ茶屋公式 RSS (/feed/news.xml) から運営お知らせを取得（コンテンツ・アプデ速報用） */
+function mtFetchMonachayaNews(daysWindow) {
+  const cutoffMs = Math.max(MT_MIN_PUBLISHED_MS, Date.now() - (daysWindow || 30) * 86400 * 1000);
+  try {
+    return (mtFetchMonachayaFeed('/feed/news.xml') || [])
+      .filter(f => new Date(f.publishedAt).getTime() >= cutoffMs)
+      .map(f => ({
+        type: 'site',
+        kind: 'update',
+        updateId: `monachaya_${f.guid}`,
+        source: 'モナ茶屋（アップデート）',
+        title: f.title,
+        url: f.url,
+        image: '',
+        summary: f.ext('text').replace(/[\u0000-\u001f\s]+/g, ' ').trim().slice(0, 95) || 'モナ茶屋からのお知らせ',
+        publishedAt: f.publishedAt
+      }));
+  } catch (err) {
+    mtAppendLog('monachaya_feed_error', String(err.message || err));
+    return [];
+  }
 }
 
 function mtFetchMonatalkArticles(limit) {
