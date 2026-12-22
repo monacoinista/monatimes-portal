@@ -3,12 +3,12 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>The Mona Times | モナタイムズ</title>
-  <meta name="description" content="モナコイン界隈のブログ・掲示板・モナカード・もなこっと・モナダム・オンチェーン動向を毎朝1紙面にまとめる非公式日刊情報紙。" />
+  <title>The Monacoinic Times | モナコイニック・タイムズ</title>
+  <meta name="description" content="モナコイン界隈のブログ・掲示板・モナカード・もなこっと・モナダム・オンチェーン動向を毎朝1紙面にまとめる非公式日刊情報紙。In electione libertas." />
   <meta name="theme-color" content="#f8f5ef" />
-  <meta property="og:site_name" content="The Mona Times" />
-  <meta property="og:title" content="The Mona Times | モナタイムズ" />
-  <meta property="og:description" content="非公式モナコイン日刊情報紙 — コミュニティ・モナカード・モナダム・オンチェーン・日替わり朝刊コーナー" />
+  <meta property="og:site_name" content="The Monacoinic Times" />
+  <meta property="og:title" content="The Monacoinic Times | モナコイニック・タイムズ" />
+  <meta property="og:description" content="非公式モナコイン日刊情報紙（In electione libertas.）— コミュニティ・モナカード・モナダム・オンチェーン・日替わり朝刊コーナー" />
   <meta property="og:type" content="website" />
   <meta property="og:url" content="https://portal.n-ista.org/" />
   <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
@@ -18,7 +18,7 @@
           crossorigin="anonymous"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=UnifrakturMaguntia&family=Playfair+Display:wght@700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=UnifrakturMaguntia&family=Playfair+Display:ital,wght@0,700;1,400&display=swap" rel="stylesheet" />
   <style>
     @font-face {
       font-family: "MonaAA";
@@ -169,13 +169,13 @@
       .masthead-top > span:nth-child(2) { padding-left: 0; }
     }
     .masthead h1 {
-      margin: 2px 0 4px;
+      margin: 2px 0 3px;
       font-family: "UnifrakturMaguntia", "Playfair Display", Georgia, "Times New Roman", serif;
       font-weight: 400;
-      font-size: clamp(2rem, 5.5vw, 3.3rem);
-      letter-spacing: 0.03em;
-      padding-left: 0.03em;
-      line-height: 1.05;
+      font-size: clamp(1.55rem, 5.2vw, 3.25rem);
+      letter-spacing: 0.025em;
+      padding-left: 0.025em;
+      line-height: 1.06;
       color: var(--ink);
     }
     .masthead h1 a {
@@ -186,6 +186,15 @@
     .masthead h1 a:hover {
       text-decoration: none;
       opacity: 0.85;
+    }
+    .masthead-motto {
+      font-family: "Playfair Display", Georgia, "Times New Roman", serif;
+      font-style: italic;
+      font-size: 0.78rem;
+      letter-spacing: 0.14em;
+      padding-left: 0.14em;
+      color: var(--accent);
+      margin-bottom: 3px;
     }
     .masthead-sub {
       font-size: 0.72rem;
@@ -2174,15 +2183,16 @@
           <span>MONACOIN COMMUNITY DIGEST</span>
           <span>PORTAL.N-ISTA.ORG</span>
         </div>
-        <h1><a href="#top" onclick="goHomeFrontPage(event)">The Mona Times</a></h1>
-        <div class="masthead-sub">モナタイムズ — 非公式モナコイン日刊情報紙</div>
+        <h1><a href="#top" onclick="goHomeFrontPage(event)">The Monacoinic Times</a></h1>
+        <div class="masthead-motto" title="選択のうちに、自由あり — Libertas est posse eligere.">— In electione libertas. —</div>
+        <div class="masthead-sub">モナコイニック・タイムズ — 非公式モナコイン日刊情報紙</div>
       </header>
 
       <div class="meta-bar">
         <span id="edition-date">発行日: 読み込み中...</span>
         <span class="meta-bar-right">
           <span id="edition-count">配信中</span>
-          <a href="./about.html" class="footer-link" style="margin-left:0;">モナタイムズについて</a>
+          <a href="./about.html" class="footer-link" style="margin-left:0;">この新聞について</a>
           <button type="button" id="header-wallet-btn" class="header-wallet-btn" onclick="openWalletSettings()">⚙ ウォレット連携（特典あり）</button>
         </span>
       </div>
@@ -2288,8 +2298,8 @@
           参考: <a href="https://gist.github.com/namuyan/b06b67294bc71eaa0c4b2da7a2620e84" target="_blank" rel="noopener noreferrer">Monacoin関連リンク集 (namuyan)</a>
         </div>
       </section>
-      The Mona Times（モナタイムズ）— 自動巡回＋AIひと言解説による非公式モナコイン情報紙
-      <a class="footer-link" href="./about.html">モナタイムズについて</a>
+      The Monacoinic Times（モナコイニック・タイムズ）— 自動巡回＋AIひと言解説による非公式モナコイン情報紙
+      <a class="footer-link" href="./about.html">この新聞について</a>
       <button type="button" class="footer-link" onclick="openWalletSettings()">ウォレット連携・特典</button>
       <a class="footer-link" href="https://github.com/monacoinista/monatimes-portal/blob/main/SOURCES.md" target="_blank" rel="noopener noreferrer">巡回ソース一覧（GitHub）</a>
       <a class="footer-link" href="https://github.com/monacoinista/monatimes-portal/blob/main/LORE_MONAMESHI.md" target="_blank" rel="noopener noreferrer">もなめし正史年表（GitHub）</a>
@@ -2318,12 +2328,12 @@
     const FEED_CACHE_KEY = 'monatimes_feed_cache_v1';
     const DISMISSED_UPDATES_KEY = 'monatimes_dismissed_updates_v1';
     const PORTAL_UPDATE_TTL_DAYS = 14;
-    // モナタイムズ本体のアップデート通知（publishedAt から ttlDays 日間バナーに表示）
-    // もなとーくに「モナタイムズ更新」タグまたは更新タイトルの記事を公開すると自動検知してバナー昇格します
+    // モナコイニック・タイムズ本体のアップデート通知（publishedAt から ttlDays 日間バナーに表示）
+    // もなとーくに「モナコイニック・タイムズ更新」または旧「モナタイムズ更新」タグ・タイトルの記事を公開すると自動検知してバナー昇格します
     const PORTAL_UPDATES = [
       {
         updateId: 'portal-2026-12-21-broadsheet',
-        source: 'モナタイムズ（アップデート）',
+        source: 'モナコイニック・タイムズ（アップデート）',
         title: '紙面を新聞大組みレイアウトに刷新・モナ茶屋短信枠＆『もなめし年代記』日曜先行連載を開始',
         summary: 'ブログ記事の2〜3列ワイド表示、総合面の「モナ茶屋 掲示板短信」枠、4時間ごとの巡回調整、タイトル自動修復に対応しました。',
         publishedAt: '2026-12-21T23:00:00+09:00',
@@ -2436,9 +2446,9 @@
       if (!item) return false;
       const title = String(item.title || '');
       const summary = String(item.summary || '');
-      if (/モナタイムズ更新/.test(title) || /モナタイムズ更新/.test(summary)) return true;
-      const mentionsPortal = /(モナタイムズ|Mona\s*Times)/i.test(title);
-      const isUpdateTopic = /(更新|アプデ|アップデート|機能追加|新機能|改修|刷新)/.test(title);
+      if (/(?:モナコイニック[・\s]?タイムズ|モナタイムズ)更新/.test(title) || /(?:モナコイニック[・\s]?タイムズ|モナタイムズ)更新/.test(summary)) return true;
+      const mentionsPortal = /(モナコイニック[・\s]?タイムズ|Monacoinic\s*Times|モナタイムズ|Mona\s*Times)/i.test(title);
+      const isUpdateTopic = /(更新|アプデ|アップデート|機能追加|新機能|改修|刷新|改名)/.test(title);
       return mentionsPortal && isUpdateTopic;
     }
 
@@ -2452,12 +2462,12 @@
         })
         .map(item => {
           const rawTitle = String(item.title || '').trim();
-          const cleanedTitle = rawTitle.replace(/^[【\[]\s*モナタイムズ(?:更新|アップデート|アプデ)\s*[】\]]\s*/, '').trim() || rawTitle;
+          const cleanedTitle = rawTitle.replace(/^[【\[]\s*(?:モナコイニック[・\s]?タイムズ|モナタイムズ)(?:更新|アップデート|アプデ)\s*[】\]]\s*/, '').trim() || rawTitle;
           return {
             ...item,
             title: cleanedTitle,
             updateId: item.updateId || ('monatalk-portal:' + normalizeUpdateUrlKey(item.url || item.title)),
-            source: 'モナタイムズ（アップデート）',
+            source: 'モナコイニック・タイムズ（アップデート）',
             isPortalUpdate: true
           };
         });
@@ -3614,7 +3624,7 @@
       if (ep && ep !== 'もなとーく') return true;
       const t = String(a.title || '').trim();
       if (!t) return false;
-      if (/モナタイムズ更新|アップデート|アプデ|機能追加|レイアウト対応|お知らせ/i.test(t)) return false;
+      if (/モナコイニック[・\s]?タイムズ更新|モナタイムズ更新|アップデート|アプデ|機能追加|レイアウト対応|お知らせ/i.test(t)) return false;
       const isSeries = /(もなめし年代記|常夏群島物語)/.test(t);
       const isEpisode = /(第[0-9０-９]+話|第[0-9０-９]+編|プロローグ|エピローグ|外伝|番外編)/.test(t);
       return isSeries && isEpisode;
@@ -4404,7 +4414,7 @@
           <div class="monameshi-shop-box">
             <span class="monameshi-shop-kicker">売店案内</span>モナカード「もなめしシリーズ」は<a href="https://monacotto.monatoka.com/redirect?mainaddress=MVNkntjWCTEWJYyjZaLfztopgC6mMxjTyW&amp;mainimageno=0" target="_blank" rel="noopener noreferrer">もなこっと売店</a>にて頒布中（お支払いはモナコインにて）
           </div>
-          <div style="font-size:0.72rem; color:#7c6f62;">※最新話はモナタイムズ・ログイン特典として先行公開し、過去回は順次もなとーくへアーカイブされます。</div>
+          <div style="font-size:0.72rem; color:#7c6f62;">※最新話はモナコイニック・タイムズ・ログイン特典として先行公開し、過去回は順次もなとーくへアーカイブされます。</div>
         </div>
       `;
       modal.classList.add('is-open');

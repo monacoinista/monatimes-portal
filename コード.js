@@ -2260,7 +2260,7 @@ function mtIsMonameshiNovelArticle(a) {
   if (!a || !a.url) return false;
   const title = String(a.title || '').trim();
   if (!title) return false;
-  if (/モナタイムズ更新|アップデート|アプデ|機能追加|レイアウト対応|お知らせ/i.test(title)) return false;
+  if (/モナコイニック[・\s]?タイムズ更新|モナタイムズ更新|アップデート|アプデ|機能追加|レイアウト対応|お知らせ/i.test(title)) return false;
   const isSeries = /(もなめし年代記|常夏群島物語)/.test(title);
   const isEpisode = /(第[0-9０-９]+話|第[0-9０-９]+編|プロローグ|エピローグ|外伝|番外編)/.test(title);
   return isSeries && isEpisode;
@@ -2606,7 +2606,7 @@ function mtClusterRelatedArticles(rawCandidates, prevFront) {
       summary: it.summary
     }));
     const prompt = [
-      'あなたはモナコイン情報紙「モナタイムズ」の整理部デスクです。',
+      'あなたはモナコイン情報紙「モナコイニック・タイムズ」の整理部デスクです。',
       '以下の記事一覧から、複数のサイト・情報源で「同じ出来事・同じサービス発表・同趣旨の話題」を報じている組だけを見つけてJSONのみで返してください。',
       '厳守ルール:',
       '- 単に「どちらもモナコイン関連」「どちらもモナカード新着」「どちらもモナダム話題」というだけでは絶対にまとめないこと。',
@@ -2666,7 +2666,7 @@ function mtGenerateDailyEdition(jstDate, ctx) {
     const todayBrotherStyle = brotherStyles[daySeed % brotherStyles.length];
 
     const promptLines = [
-      'あなたはモナコイン情報紙「The Mona Times（モナタイムズ）」の朝刊編集長です。',
+      'あなたはモナコイン情報紙「The Monacoinic Times（モナコイニック・タイムズ）」の朝刊編集長です。',
       `本日(${jstDate})の実データをもとに、以下の日替わり新聞コーナーをJSONのみで生成してください。`,
       '1) weather: 界隈の活気を表す天気予報（iconは ☀️/⛅/🌤️/🌧️ のいずれか、labelは10字以内、commentは55字以内）',
       '2) column: 朝日新聞「天声人語」風の「天声モナ語」（220〜280字、段落区切りに「▼」を2回使用、季節感＋本日の話題＋余韻のある結び。記事タイトルやカード名を途中で文字数ブツ切りにせず、全文を自然に収めるか意味の通る自然な言い換えで表現すること）',
@@ -3037,7 +3037,7 @@ function mtUpdateAdminSummarySheet() {
   const sortedDates = Object.keys(allDatesSet).sort((a, b) => b.localeCompare(a)).slice(0, 30);
 
   const output = [];
-  output.push(['The Mona Times 管理者サマリー（非公開シート）', '最終更新: ' + nowStr, '', '', '', '']);
+  output.push(['The Monacoinic Times 管理者サマリー（非公開シート）', '最終更新: ' + nowStr, '', '', '', '']);
   output.push(['指標', '数値', 'メモ', '', '', '']);
   output.push(['累計ログイン読者数（匿名UU）', totalUniqueReaders, '生アドレスは非保存・匿名ハッシュで一意集計', '', '', '']);
   output.push(['リピーター読者数（2日以上訪問）', repeatReaders, '複数日にまたがってログイン訪問した読者', '', '', '']);
@@ -4745,7 +4745,7 @@ function mtSummarizeOnchainWithGemini(network, txs) {
 
   try {
     const prompt = [
-      'あなたはモナコイン情報紙「モナタイムズ」の編集者です。',
+      'あなたはモナコイン情報紙「モナコイニック・タイムズ」の編集者です。',
       '次のブロックチェーン実データをもとに、読者向けの「本日のオンチェーン概況」を日本語で2〜3文（130文字以内、見出し・記号装飾なし）で簡潔に要約してください。',
       `ネットワーク: ${blockText} / 最新TX #${(network && network.txIndex) || '-'} / ${unconfText}`,
       `直近イベント内訳: ${breakdown || 'なし'}`,
@@ -4767,7 +4767,7 @@ function mtWriteSportsArticleForDuel(duel) {
 
   try {
     const prompt = [
-      'あなたはモナコイン新聞「モナタイムズ」のスポーツ面記者です。',
+      'あなたはモナコイン新聞「モナコイニック・タイムズ」のスポーツ面記者です。',
       '次のモナダム対戦結果をもとに、スポーツ新聞の観戦記風に JSON のみで出力してください。',
       '形式: {"headline":"30文字以内の熱い見出し","body":"日本語2〜3文・130文字以内の観戦記"}',
       `試合: ${duel.title}`,
@@ -5132,14 +5132,14 @@ function mtFetchWalletTransactionsCached(address) {
 }
 
 function mtSummarizeWithGemini(title, url, sourceName) {
-  const prompt = `モナコイン系ニュース紙「モナタイムズ」向けに、次の項目を日本語で1〜2文（80文字以内）で簡潔に要約してください。\n掲載元: ${sourceName}\n見出し: ${title}\nURL: ${url}`;
+  const prompt = `モナコイン系ニュース紙「モナコイニック・タイムズ」向けに、次の項目を日本語で1〜2文（80文字以内）で簡潔に要約してください。\n掲載元: ${sourceName}\n見出し: ${title}\nURL: ${url}`;
   const text = mtCallGeminiText(prompt, { logTag: 'gemini_item_error' });
   return (text || `${sourceName}の新着項目です。`).trim();
 }
 
 function mtPlanSourceChangeWithAI(instruction, currentSources) {
   const prompt = [
-    'あなたはモナタイムズの監視ソース管理アシスタントです。JSONのみを返してください。',
+    'あなたはモナコイニック・タイムズの監視ソース管理アシスタントです。JSONのみを返してください。',
     '形式: {"op":"add|enable|disable","name":"","url":"","type":"site|monacard|monadom","mode":"rss|html","priority":"high|normal","enabled":true}',
     '既存sources: ' + JSON.stringify(currentSources.slice(0, 30)),
     '指示: ' + instruction
