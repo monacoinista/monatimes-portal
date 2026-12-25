@@ -204,6 +204,7 @@
       font-family: system-ui, -apple-system, sans-serif;
     }
     .meta-bar {
+      position: relative;
       display: flex;
       justify-content: space-between;
       align-items: center;
@@ -215,6 +216,71 @@
       padding-bottom: 5px;
       margin-bottom: 8px;
       font-family: system-ui, -apple-system, sans-serif;
+    }
+    .feed-sync-pill {
+      display: none;
+      align-items: center;
+      gap: 5px;
+      font-family: system-ui, -apple-system, sans-serif;
+      font-size: 0.7rem;
+      font-weight: 700;
+      padding: 1px 8px;
+      border-radius: 999px;
+      border: 1px solid #d6b69d;
+      background: #fdf3ea;
+      color: #8b3a2b;
+      white-space: nowrap;
+    }
+    .feed-sync-pill.is-loading { display: inline-flex; }
+    .feed-sync-pill.is-done {
+      display: inline-flex;
+      border-color: #9ec5ab;
+      background: #eef8f1;
+      color: #205c34;
+    }
+    .feed-sync-pill.is-error {
+      display: inline-flex;
+      border-color: #d6a4a4;
+      background: #fdf0f0;
+      color: #8b2626;
+    }
+    .feed-sync-spinner {
+      width: 10px;
+      height: 10px;
+      border: 2px solid rgba(139, 58, 43, 0.25);
+      border-top-color: #8b3a2b;
+      border-radius: 50%;
+      animation: feedSpin 0.8s linear infinite;
+      flex-shrink: 0;
+    }
+    @keyframes feedSpin {
+      to { transform: rotate(360deg); }
+    }
+    .header-sync-bar {
+      position: relative;
+      height: 2px;
+      width: 100%;
+      margin-top: -2px;
+      margin-bottom: 4px;
+      overflow: hidden;
+      background: transparent;
+      display: none;
+    }
+    .header-sync-bar.is-active {
+      display: block;
+      background: rgba(139, 58, 43, 0.14);
+    }
+    .header-sync-bar::after {
+      content: '';
+      position: absolute;
+      inset: 0 auto 0 0;
+      width: 38%;
+      background: var(--accent);
+      animation: headerSyncSlide 1.15s ease-in-out infinite;
+    }
+    @keyframes headerSyncSlide {
+      0% { transform: translateX(-110%); }
+      100% { transform: translateX(300%); }
     }
     .meta-bar-right {
       display: inline-flex;
@@ -2312,13 +2378,17 @@
       </header>
 
       <div class="meta-bar">
-        <span id="edition-date">発行日: 読み込み中...</span>
+        <span style="display:inline-flex; align-items:center; flex-wrap:wrap; gap:6px 8px;">
+          <span id="edition-date">発行日: 読み込み中...</span>
+          <span id="feed-sync-pill" class="feed-sync-pill" role="status" aria-live="polite"></span>
+        </span>
         <span class="meta-bar-right">
           <span id="edition-count">配信中</span>
           <a href="./about.html" class="footer-link" style="margin-left:0;">この新聞について</a>
           <button type="button" id="header-wallet-btn" class="header-wallet-btn" onclick="openWalletSettings()">⚙ ウォレット連携（特典あり）</button>
         </span>
       </div>
+      <div id="header-sync-bar" class="header-sync-bar" aria-hidden="true"></div>
 
       <nav class="tabs" id="tabs">
         <button class="tab active" data-type="all">総合面</button>
@@ -4744,6 +4814,35 @@
       }
     }
 
+    let feedSyncFadeTimer = null;
+    function setFeedSyncState(state, message) {
+      const pill = document.getElementById('feed-sync-pill');
+      const bar = document.getElementById('header-sync-bar');
+      if (feedSyncFadeTimer) {
+        clearTimeout(feedSyncFadeTimer);
+        feedSyncFadeTimer = null;
+      }
+      if (bar) bar.classList.toggle('is-active', state === 'loading');
+      if (!pill) return;
+      pill.className = 'feed-sync-pill';
+      if (state === 'loading') {
+        pill.classList.add('is-loading');
+        pill.innerHTML = `<span class="feed-sync-spinner" aria-hidden="true"></span><span>${escapeHtml(message || '最新情報に更新中…')}</span>`;
+      } else if (state === 'done') {
+        pill.classList.add('is-done');
+        pill.textContent = message || '✓ 最新に更新しました';
+        feedSyncFadeTimer = setTimeout(() => {
+          pill.className = 'feed-sync-pill';
+          pill.textContent = '';
+        }, 3500);
+      } else if (state === 'error') {
+        pill.classList.add('is-error');
+        pill.textContent = message || '更新に失敗（前回キャッシュ表示中）';
+      } else {
+        pill.textContent = '';
+      }
+    }
+
     initWalletEvents();
 
     const isPreviewMaint = new URLSearchParams(location.search).get('preview') === 'maintenance';
@@ -4758,10 +4857,14 @@
           const cachedData = JSON.parse(cachedRaw);
           if (cachedData && Array.isArray(cachedData.items)) {
             applyFeedData(cachedData);
+            const edEl = document.getElementById('edition-date');
+            if (edEl) edEl.textContent = `最終更新: ${formatDate(cachedData.updatedAt)}（前回表示）`;
             renderedFromCache = true;
           }
         }
       } catch (_) {}
+
+      setFeedSyncState('loading', renderedFromCache ? '最新情報に更新中…' : '紙面を読み込み中…');
 
       const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
       const timer = ctrl ? setTimeout(() => ctrl.abort(), 15000) : null;
@@ -4774,6 +4877,7 @@
         .then(data => {
           if (timer) clearTimeout(timer);
           if (data && data.maintenance) {
+            setFeedSyncState('idle');
             renderMaintenanceScreen(data.message);
             return;
           }
@@ -4781,11 +4885,15 @@
             localStorage.setItem(FEED_CACHE_KEY, JSON.stringify(data));
           } catch (_) {}
           applyFeedData(data);
+          setFeedSyncState('done', renderedFromCache ? '✓ 最新に更新しました' : '✓ 読み込み完了');
         })
         .catch(() => {
           if (timer) clearTimeout(timer);
           if (!renderedFromCache && currentType !== 'wallet') {
+            setFeedSyncState('idle');
             renderMaintenanceScreen('現在メンテナンス中、またはサーバーとの通信が不安定です。しばらくしてから再読み込みしてください。');
+          } else {
+            setFeedSyncState('error', '更新失敗（前回キャッシュ表示中）');
           }
         });
     }
