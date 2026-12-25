@@ -4506,14 +4506,14 @@
       const mArc = epText.match(/第([1-5１-５])編/);
       if (mArc) {
         const n = mArc[1].replace(/[１-５]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xFEE0));
-        return `./assets/monameshi_cover_arc${n}.jpg`;
+        return `./assets/monameshi_cover_arc${n}.jpg?v=photo1`;
       }
       const mId = String(story.id || '').match(/^ep(\d+)$/i);
       if (mId) {
         const epNum = Number(mId[1]);
         if (epNum >= 1 && epNum <= 25) {
           const arcNum = Math.ceil(epNum / 5);
-          return `./assets/monameshi_cover_arc${arcNum}.jpg`;
+          return `./assets/monameshi_cover_arc${arcNum}.jpg?v=photo1`;
         }
       }
       return '';
