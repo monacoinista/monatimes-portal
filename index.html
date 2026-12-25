@@ -2068,6 +2068,19 @@
       flex-direction: column;
       gap: 6px;
     }
+    .monameshi-novel-cover {
+      margin: 2px 0;
+      border: 1px solid #b8a388;
+      background: #ece5d8;
+      overflow: hidden;
+      line-height: 0;
+    }
+    .monameshi-novel-cover img {
+      display: block;
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      object-fit: cover;
+    }
     .monameshi-novel-head {
       display: flex;
       align-items: center;
@@ -2213,6 +2226,19 @@
       margin-bottom: 16px;
       padding-bottom: 12px;
       border-bottom: 1px solid var(--rule-light);
+    }
+    .story-modal-cover {
+      margin: 0 0 14px;
+      border: 1px solid var(--rule-light);
+      background: #ece5d8;
+      overflow: hidden;
+      line-height: 0;
+    }
+    .story-modal-cover img {
+      display: block;
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      object-fit: cover;
     }
     .story-modal-body p {
       margin: 0 0 1.05em;
@@ -3859,6 +3885,10 @@
         const nextSchedHtml = (teaser && teaser.nextSchedule && teaser.nextSchedule.publishDate)
           ? `<div class="monameshi-next-schedule">次回予約：${escapeHtml(teaser.nextSchedule.ep || '次回')}（${escapeHtml(teaser.nextSchedule.publishDate)} 公開予定）</div>`
           : '';
+        const teaserCoverSrc = teaser ? getMonameshiCoverImage(teaser) : '';
+        const teaserCoverHtml = teaserCoverSrc
+          ? `<div class="monameshi-novel-cover"><img src="${escapeAttr(teaserCoverSrc)}" alt="${escapeAttr((teaser.ep ? teaser.ep + ' ' : '') + (teaser.title || 'もなめし年代記'))}" loading="lazy" onerror="this.closest('.monameshi-novel-cover').style.display='none'" /></div>`
+          : '';
         const novelBoxHtml = teaser
           ? `<div class="monameshi-novel-box">
                <div class="monameshi-novel-head">
@@ -3866,6 +3896,7 @@
                  <span class="monameshi-novel-ep">もなめし年代記 ${escapeHtml(teaser.ep || '')}</span>
                </div>
                <div class="monameshi-novel-title">『${escapeHtml(teaser.title || '')}』${teaser.company ? `（${escapeHtml(teaser.company)}）` : ''}</div>
+               ${teaserCoverHtml}
                ${teaser.excerpt ? `<p class="monameshi-novel-excerpt">${escapeHtml(teaser.excerpt)}</p>` : ''}
                ${loggedInAddr
                  ? `<button type="button" class="monameshi-novel-btn is-unlocked" onclick="openMonameshiLatestStory(false)">📖 最新話を読む${teaser.publishedCount > 1 ? `（${teaser.publishedCount}話公開中）` : ''}</button>`
@@ -4469,6 +4500,25 @@
       if (e.key === 'Escape') closeMonameshiStoryModal();
     });
 
+    function getMonameshiCoverImage(story) {
+      if (!story) return '';
+      const epText = String(story.ep || '');
+      const mArc = epText.match(/第([1-5１-５])編/);
+      if (mArc) {
+        const n = mArc[1].replace(/[１-５]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xFEE0));
+        return `./assets/monameshi_cover_arc${n}.jpg`;
+      }
+      const mId = String(story.id || '').match(/^ep(\d+)$/i);
+      if (mId) {
+        const epNum = Number(mId[1]);
+        if (epNum >= 1 && epNum <= 25) {
+          const arcNum = Math.ceil(epNum / 5);
+          return `./assets/monameshi_cover_arc${arcNum}.jpg`;
+        }
+      }
+      return '';
+    }
+
     function selectMonameshiStoryInModal(storyId) {
       if (!monameshiStoryCache || !monameshiStoryCache.data) return;
       renderMonameshiStoryModal(monameshiStoryCache.data, storyId);
@@ -4513,8 +4563,13 @@
       const nextSched = data && data.nextSchedule && data.nextSchedule.publishDate
         ? `<div>次回公開予定：${escapeHtml(data.nextSchedule.ep || '次回')}${data.nextSchedule.title ? `『${escapeHtml(data.nextSchedule.title)}』` : ''}（${escapeHtml(data.nextSchedule.publishDate)} 公開予定）</div>`
         : '';
+      const coverSrc = getMonameshiCoverImage(latest);
+      const coverHtml = coverSrc
+        ? `<div class="story-modal-cover"><img src="${escapeAttr(coverSrc)}" alt="${escapeAttr((latest.ep ? latest.ep + ' ' : '') + (latest.title || 'もなめし年代記'))}" onerror="this.closest('.story-modal-cover').style.display='none'" /></div>`
+        : '';
       contentEl.innerHTML = `
         ${epSwitcherHtml}
+        ${coverHtml}
         <div class="story-modal-meta">
           ${thumbHtml}
           <div style="font-family:system-ui,-apple-system,sans-serif; font-size:0.78rem; color:#5c4632; line-height:1.6;">
