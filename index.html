@@ -2558,6 +2558,7 @@
               <a href="https://monachaya.party/" target="_blank" rel="noopener noreferrer">モナ茶屋</a>
               <a href="https://monaledge.com/" target="_blank" rel="noopener noreferrer">monaledge</a>
               <a href="https://note.com/jungjung" target="_blank" rel="noopener noreferrer">じゅんじゅん(note)</a>
+              <a href="https://www.youtube.com/@ch0meji11" target="_blank" rel="noopener noreferrer">ちょめじ(YouTube)</a>
               <a href="https://blog.n-ista.org/2018/06/201411.html" target="_blank" rel="noopener noreferrer">モナコイン史</a>
             </div>
           </div>
@@ -2656,6 +2657,7 @@
     let featuredMonaledge = [];
     let featuredMonadomWiki = [];
     let featuredNoteJungjung = [];
+    let featuredYoutube = [];
     let featuredChronicle = [];
     let featuredUpdates = [];
     let topicClusters = [];
@@ -3389,7 +3391,7 @@
 
       const merged = [];
       const seenBaseUrl = new Set();
-      const all = sortByNewest([...featuredMonatalk, ...featuredMonachaya, ...featuredMonaledge, ...featuredMonadomWiki, ...featuredNoteJungjung, ...featuredUpdates, ...featuredChronicle, ...cleanBaseSite]);
+      const all = sortByNewest([...featuredMonatalk, ...featuredMonachaya, ...featuredMonaledge, ...featuredMonadomWiki, ...featuredNoteJungjung, ...featuredYoutube, ...featuredUpdates, ...featuredChronicle, ...cleanBaseSite]);
       for (const item of all) {
         const rawUrl = String(item.url || '').trim();
         const baseKey = item.kind === 'update' && item.updateId
@@ -4980,6 +4982,7 @@
       featuredMonaledge = Array.isArray(data.featuredMonaledge) ? data.featuredMonaledge : [];
       featuredMonadomWiki = Array.isArray(data.featuredMonadomWiki) ? data.featuredMonadomWiki : [];
       featuredNoteJungjung = Array.isArray(data.featuredNoteJungjung) ? data.featuredNoteJungjung : [];
+      featuredYoutube = Array.isArray(data.featuredYoutube) ? data.featuredYoutube : [];
       featuredChronicle = Array.isArray(data.featuredChronicle) ? data.featuredChronicle : [];
       featuredUpdates = Array.isArray(data.featuredUpdates) ? data.featuredUpdates : [];
       topicClusters = Array.isArray(data.topicClusters) ? data.topicClusters : [];

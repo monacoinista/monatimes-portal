@@ -160,6 +160,7 @@ function doGet(e) {
     featuredMonaledge: frontExtras.featuredMonaledge || [],
     featuredMonadomWiki: frontExtras.featuredMonadomWiki || [],
     featuredNoteJungjung: frontExtras.featuredNoteJungjung || [],
+    featuredYoutube: frontExtras.featuredYoutube || [],
     featuredChronicle: frontExtras.featuredChronicle || [],
     featuredUpdates: frontExtras.featuredUpdates || [],
     topicClusters: frontExtras.topicClusters || [],
@@ -2842,6 +2843,7 @@ function refreshPortalSnapshot() {
   const monaledgeArticles = mtFetchMonaledgeArticles(6);
   const monadomWikiUpdates = mtFetchMonadomWikiUpdates(6);
   const noteJungjungArticles = mtFetchNoteJungjungArticles(6);
+  const youtubeVideos = mtFetchYoutubeChannelVideos('UCiRq9yOXxVYyIIHmSojDJMw', 'ちょめじ（YouTube）', 5);
 
   // 総合面向けもなこっとピックアップ（販売中1件＋最新もう1件/完売ニュース優先で最大2件）
   const onSaleFirst = monacottoListings.filter(x => !x.soldOut).slice(0, 1);
@@ -2859,7 +2861,7 @@ function refreshPortalSnapshot() {
   // 複数サイトにまたがる同趣旨の記事を話題クラスタリング（AI＋ルール併用・前回同一候補ならキャッシュ再利用）
   const sheetSiteRecent = mtReadItemsSheet().filter(i => i.type === 'site').slice(0, 8);
   const clusterCandidates = monatalkArticles
-    .concat(chayaData.items, monaledgeArticles, noteJungjungArticles, monadomWikiUpdates, sheetSiteRecent, featuredMonacotto, monacharatRecent.slice(0, 2));
+    .concat(chayaData.items, monaledgeArticles, noteJungjungArticles, youtubeVideos, monadomWikiUpdates, sheetSiteRecent, featuredMonacotto, monacharatRecent.slice(0, 2));
   const clusterResult = mtClusterRelatedArticles(clusterCandidates, prevFront);
 
   // 日替わり朝刊コーナー（JST日付が変わった1回目だけ生成。同日内でAI執筆済み＋2コマ化済みなら既存を再利用）
@@ -2909,6 +2911,7 @@ function refreshPortalSnapshot() {
       featuredMonaledge: monaledgeArticles,
       featuredMonadomWiki: monadomWikiUpdates,
       featuredNoteJungjung: noteJungjungArticles,
+      featuredYoutube: youtubeVideos,
       featuredChronicle: chronicleNews.slice(0, 3),
       featuredUpdates,
       topicClusters: clusterResult.clusters,
@@ -4112,6 +4115,63 @@ function mtFetchNoteJungjungArticles(limit) {
       if (results.length >= maxItems) break;
     }
   } catch (_) {}
+  return results.sort((a, b) => new Date(b.publishedAt).getTime() - new Date(a.publishedAt).getTime());
+}
+
+function mtFetchYoutubeChannelVideos(channelId, sourceName, limit) {
+  const maxItems = limit || 5;
+  const cid = String(channelId || '').trim();
+  if (!/^UC[A-Za-z0-9_-]{22}$/.test(cid)) return [];
+  const results = [];
+  try {
+    const feedUrl = 'https://www.youtube.com/feeds/videos.xml?channel_id=' + encodeURIComponent(cid);
+    const res = UrlFetchApp.fetch(feedUrl, {
+      muteHttpExceptions: true,
+      headers: { 'User-Agent': 'Mozilla/5.0 (compatible; MonaTimesBot/1.0; +https://portal.n-ista.org/)' }
+    });
+    if (res.getResponseCode() !== 200) return [];
+    const xml = XmlService.parse(res.getContentText());
+    const root = xml.getRootElement();
+    const atomNs = XmlService.getNamespace('http://www.w3.org/2005/Atom');
+    const mediaNs = XmlService.getNamespace('media', 'http://search.yahoo.com/mrss/');
+    const entries = root.getChildren('entry', atomNs) || [];
+    for (const entry of entries) {
+      const title = mtStripTags(mtChildText(entry, 'title', atomNs) || '').replace(/\s+/g, ' ').trim();
+      const linkEl = entry.getChild('link', atomNs);
+      const url = linkEl && linkEl.getAttribute('href') ? String(linkEl.getAttribute('href').getValue() || '').trim() : '';
+      const pub = mtChildText(entry, 'published', atomNs) || mtChildText(entry, 'updated', atomNs);
+      const parsedDate = pub ? new Date(pub) : null;
+      if (!title || !mtIsSafeHttpUrl(url) || !parsedDate || isNaN(parsedDate.getTime())) continue;
+      const publishedAt = parsedDate.toISOString();
+      if (!mtIsFrom2026(publishedAt)) continue;
+
+      const mediaGroup = entry.getChild('group', mediaNs);
+      let image = '';
+      let rawDesc = '';
+      if (mediaGroup) {
+        const thumbEl = mediaGroup.getChild('thumbnail', mediaNs);
+        const rawThumb = thumbEl && thumbEl.getAttribute('url') ? String(thumbEl.getAttribute('url').getValue() || '').trim() : '';
+        if (mtIsSafeHttpUrl(rawThumb)) image = rawThumb;
+        const descEl = mediaGroup.getChild('description', mediaNs);
+        if (descEl) {
+          rawDesc = mtStripTags(descEl.getText() || '').replace(/\s+/g, ' ').trim().slice(0, 95);
+        }
+      }
+
+      results.push({
+        type: 'site',
+        source: sourceName || 'YouTube',
+        title,
+        url,
+        image,
+        summary: rawDesc || `${sourceName || 'YouTube'}の新着動画です。`,
+        publishedAt
+      });
+      if (results.length >= maxItems) break;
+    }
+  } catch (err) {
+    mtAppendLog('youtube_feed_error', String(err.message || err));
+  }
   return results.sort((a, b) => new Date(b.publishedAt).getTime() - new Date(a.publishedAt).getTime());
 }
 

@@ -13,6 +13,7 @@
 | **モナ茶屋（スレッド・お知らせ）** | https://monachaya.party/ | 公式 RSS（`/feed/threads.xml`・`/feed/news.xml`）によるアクティブスレッド（Guest 投稿・投げ銭額・新着差分・直リンク対応）および運営お知らせ | 総合面（掲示板短信・アプデ速報） / Webサイト面 |
 | **モナレッジ** | https://monaledge.com/ | 2026年以降の新着記事（ボット疎通・非記事ポリシー・宣伝スパム等を自動除外） | 総合面 / Webサイト面 |
 | **じゅんじゅん（note）** | https://note.com/jungjung | 公式 RSS による新着記事・サムネイル画像（株式会社モナトカ代表取締役） | 総合面 / Webサイト面 |
+| **ちょめじ（YouTube）** | https://www.youtube.com/@ch0meji11 | 公式 Atom RSS（`videos.xml`）による新着動画・サムネイル画像・説明文 | 総合面 / Webサイト面 |
 | **モナダム Wiki\*** | https://wikiwiki.jp/monadom/ | 公式 RSS（`?cmd=rss`）による 2026年以降のページ更新（システムページ除外） | 総合面 / Webサイト面 / モナダム面 |
 | **Monacard chronicle（お知らせ）** | https://chronicle.coin-yomoyama.site/_news.php | 直近 30 日以内の公式お知らせ・更新情報 | 総合面最上部「アプデ速報」（既読非表示対応） / Webサイト面 |
 | **秘密結社にすた ほか登録サイト** | Google スプレッドシート `sources` 管理 | 登録済みモナコイン関連サイトの 2026年以降の新着記事 | 総合面 / Webサイト面 |
