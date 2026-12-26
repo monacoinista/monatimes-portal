@@ -202,6 +202,17 @@
       padding-left: 0.16em;
       color: var(--muted);
       font-family: system-ui, -apple-system, sans-serif;
+      line-height: 1.5;
+    }
+    .masthead-sub .sub-sep { display: inline; }
+    @media (max-width: 640px) {
+      .masthead-sub {
+        font-size: 0.69rem;
+        letter-spacing: 0.06em;
+        padding-left: 0;
+      }
+      .masthead-sub .sub-sep { display: none; }
+      .masthead-sub .sub-part { display: block; }
     }
     .meta-bar {
       position: relative;
@@ -2466,7 +2477,7 @@
         </div>
         <h1><a href="#top" onclick="goHomeFrontPage(event)">The Monacoinic Times</a></h1>
         <div class="masthead-motto" title="選択のうちに、自由あり — Libertas est posse eligere.">— In electione libertas. —</div>
-        <div class="masthead-sub">モナコイニック・タイムズ（略称：モナタイムズ）— 非公式モナコイン日刊情報紙</div>
+        <div class="masthead-sub"><span class="sub-part">モナコイニック・タイムズ（略称：モナタイムズ）</span><span class="sub-sep"> — </span><span class="sub-part">非公式モナコイン日刊情報紙</span></div>
       </header>
 
       <div class="meta-bar">
