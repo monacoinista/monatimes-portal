@@ -190,6 +190,12 @@ function runCrawlAndSummarize() {
   } catch (err) {
     mtAppendLog('repair_untitled_error', String(err.message || err));
   }
+  // 0b. 既存の「〜の新着項目です。」固定文サマリーを RSS 抜粋または AI 要約で自動修復
+  try {
+    mtRepairBoilerplateSummaries();
+  } catch (err) {
+    mtAppendLog('repair_summary_error', String(err.message || err));
+  }
 
   const sources = mtReadSourcesSheet().filter(s => mtIsEnabled(s.enabled) && !mtIsExcludedSource(s));
   const sortedSources = sources.sort((a, b) => mtPriorityScore(b) - mtPriorityScore(a));
@@ -220,7 +226,7 @@ function runCrawlAndSummarize() {
         if (!cand.url || existingUrls.has(cand.url)) continue;
         if (!mtIsFrom2026(cand.publishedAt)) continue;
         existingUrls.add(cand.url);
-        const summary = mtSummarizeWithGemini(cand.title, cand.url, name);
+        const summary = mtSummarizeWithGemini(cand.title, cand.url, name, cand.summary || '');
         newEntries.push({
           type: cand.type || type || 'site',
           source: name,
@@ -3455,6 +3461,12 @@ function mtFetchRssCandidates(feedUrl, sourceName, type) {
     const title = mtChildText(item, 'title', itemNs) || '無題';
     const linkEl = item.getChild('link', itemNs) || item.getChild('link');
     const url = (linkEl && (linkEl.getAttribute('href') ? linkEl.getAttribute('href').getValue() : linkEl.getText())) || feedUrl;
+    const rawDesc = mtChildText(item, 'description', itemNs)
+      || mtChildText(item, 'summary', itemNs)
+      || mtChildText(item, 'content', itemNs)
+      || '';
+    const cleanDesc = mtStripTags(rawDesc).replace(/\s+/g, ' ').trim();
+    const summary = cleanDesc.length > 120 ? cleanDesc.slice(0, 120).trim() + '…' : cleanDesc;
     const pub = mtChildText(item, 'pubDate', itemNs) || mtChildText(item, 'updated', itemNs) || mtChildText(item, 'published', itemNs);
     const parsedDate = pub ? new Date(pub) : new Date();
     const publishedAt = isNaN(parsedDate.getTime()) ? new Date().toISOString() : parsedDate.toISOString();
@@ -3470,6 +3482,7 @@ function mtFetchRssCandidates(feedUrl, sourceName, type) {
       title: mtStripTags(title).trim(),
       url: mtResolveUrl(feedUrl, url.trim()),
       image,
+      summary,
       publishedAt
     };
   })
@@ -5184,10 +5197,107 @@ function mtFetchWalletTransactionsCached(address) {
   return payload;
 }
 
-function mtSummarizeWithGemini(title, url, sourceName) {
-  const prompt = `モナコイン系ニュース紙「モナコイニック・タイムズ」向けに、次の項目を日本語で1〜2文（80文字以内）で簡潔に要約してください。\n掲載元: ${sourceName}\n見出し: ${title}\nURL: ${url}`;
-  const text = mtCallGeminiText(prompt, { logTag: 'gemini_item_error' });
-  return (text || `${sourceName}の新着項目です。`).trim();
+function mtRepairBoilerplateSummaries() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  if (!ss) return 0;
+  const itemsSheet = ss.getSheetByName(MT_SHEETS.items);
+  if (!itemsSheet) return 0;
+  const values = itemsSheet.getDataRange().getValues();
+  if (values.length < 2) return 0;
+
+  const headers = values[0].map(h => String(h || '').trim().toLowerCase());
+  const urlIdx = headers.indexOf('url');
+  const titleIdx = headers.indexOf('title');
+  const sourceIdx = headers.indexOf('source');
+  const summaryIdx = headers.indexOf('summary');
+  if (urlIdx < 0 || summaryIdx < 0) return 0;
+
+  const targets = [];
+  for (let r = 1; r < values.length; r++) {
+    const rawUrl = String(values[r][urlIdx] || '').trim();
+    const rawSum = String(values[r][summaryIdx] || '').trim();
+    if (!rawUrl || !mtIsSafeHttpUrl(rawUrl)) continue;
+    if (!rawSum || /の新着項目です。$/.test(rawSum)) {
+      targets.push({
+        rowNum: r + 1,
+        url: rawUrl,
+        title: titleIdx >= 0 ? String(values[r][titleIdx] || '').trim() : '',
+        source: sourceIdx >= 0 ? String(values[r][sourceIdx] || '').trim() : ''
+      });
+    }
+  }
+  if (!targets.length) return 0;
+
+  const descByUrl = {};
+  const checkedRssHosts = new Set();
+  const sources = mtReadSourcesSheet().filter(s => mtIsEnabled(s.enabled) && !mtIsExcludedSource(s));
+  for (const src of sources) {
+    const srcUrl = String(src.url || '').trim();
+    if (!srcUrl || String(src.mode || '').toLowerCase() !== 'rss') continue;
+    const hostMatch = srcUrl.match(/^https?:\/\/([^\/?#]+)/i);
+    const host = hostMatch ? hostMatch[1].toLowerCase() : srcUrl;
+    if (checkedRssHosts.has(host)) continue;
+    checkedRssHosts.add(host);
+    try {
+      const cands = mtFetchRssCandidates(srcUrl, String(src.name || srcUrl), String(src.type || 'site'));
+      for (const c of cands) {
+        const u = String((c && c.url) || '').trim();
+        const s = String((c && c.summary) || '').trim();
+        if (u && s) {
+          descByUrl[u] = s;
+          descByUrl[u.replace(/^https?:\/\//i, '')] = s;
+        }
+      }
+    } catch (_) {}
+  }
+
+  let repaired = 0;
+  for (const item of targets.slice(0, 8)) {
+    let excerpt = descByUrl[item.url] || descByUrl[item.url.replace(/^https?:\/\//i, '')] || '';
+    if (!excerpt) {
+      try {
+        const res = UrlFetchApp.fetch(item.url, { muteHttpExceptions: true, followRedirects: true });
+        if (res.getResponseCode() >= 200 && res.getResponseCode() < 300) {
+          const html = res.getContentText().slice(0, 40000);
+          const og = html.match(/<meta[^>]+(?:property=["']og:description["']|name=["']description["'])[^>]+content=["']([^"']+)["']/i)
+            || html.match(/<meta[^>]+content=["']([^"']+)["'][^>]+(?:property=["']og:description["']|name=["']description["'])/i);
+          if (og && og[1]) {
+            const clean = mtStripTags(og[1]).replace(/\s+/g, ' ').trim();
+            excerpt = clean.length > 120 ? clean.slice(0, 120).trim() + '…' : clean;
+          }
+        }
+      } catch (_) {}
+    }
+    if (!excerpt) continue;
+    const fixedSummary = mtSummarizeWithGemini(item.title, item.url, item.source, excerpt);
+    if (fixedSummary && !/の新着項目です。$/.test(fixedSummary)) {
+      itemsSheet.getRange(item.rowNum, summaryIdx + 1).setValue(mtSanitizeCell(fixedSummary));
+      repaired++;
+    }
+  }
+  if (repaired > 0) {
+    mtAppendLog('repair_summary', `repaired=${repaired}`);
+  }
+  return repaired;
+}
+
+function mtSummarizeWithGemini(title, url, sourceName, excerpt) {
+  const cleanExcerpt = mtStripTags(String(excerpt || '')).replace(/\s+/g, ' ').trim();
+  const promptParts = [
+    'モナコイン系ニュース紙「モナコイニック・タイムズ」向けに、次の項目を日本語で1〜2文（80文字以内）で簡潔に要約してください。',
+    `掲載元: ${sourceName}`,
+    `見出し: ${title}`,
+    `URL: ${url}`
+  ];
+  if (cleanExcerpt) {
+    promptParts.push(`本文抜粋: ${cleanExcerpt.slice(0, 200)}`);
+  }
+  const text = mtCallGeminiText(promptParts.join('\n'), { logTag: 'gemini_item_error' });
+  if (text && String(text).trim()) return String(text).trim();
+  if (cleanExcerpt) {
+    return cleanExcerpt.length > 105 ? cleanExcerpt.slice(0, 105).trim() + '…' : cleanExcerpt;
+  }
+  return `${sourceName}の新着項目です。`;
 }
 
 function mtPlanSourceChangeWithAI(instruction, currentSources) {
