@@ -1,0 +1,42 @@
+name: "もなめし年代記 設定更新"
+description: "Gemini の壁打ちで出力された変更パッチJSONを貼って、LORE_MONAMESHI.md の Pull Request を自動作成します。"
+title: "[LORE] 設定更新"
+labels:
+  - "lore-update"
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Gemini の「もなめし年代記 正史編集官」Gem から出力された **` ```json ... ``` ` の変更パッチ** をそのまま下に貼り付けて送信してください。
+        送信すると GitHub Actions が自動で検証し、**Pull Request** を作成して差分リンクをコメントします（リポジトリオーナー本人のみ実行されます）。
+
+  - type: textarea
+    id: patch
+    attributes:
+      label: "変更パッチ JSON"
+      description: "```json から ``` まで含めて貼り付けてください（JSON本体のみでも可）。"
+      placeholder: |
+        ```json
+        {
+          "title": "PRタイトル",
+          "summary": "壁打ちで決めた変更概要",
+          "edits": [
+            {
+              "op": "replace",
+              "find": "原文と完全一致する文字列",
+              "replace": "置換後の文字列",
+              "reason": "変更理由"
+            }
+          ]
+        }
+        ```
+    validations:
+      required: true
+
+  - type: textarea
+    id: memo
+    attributes:
+      label: "メモ（任意）"
+      description: "補足事項や次回確認したい点があれば自由に記入してください。"
+    validations:
+      required: false

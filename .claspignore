@@ -15,3 +15,5 @@ SOURCES.md
 LORE_MONAMESHI.md
 HANDOFF.md
 AGENTS.md
+.github/**
+docs/**
