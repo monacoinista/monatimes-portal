@@ -2147,6 +2147,98 @@
       aspect-ratio: 16 / 9;
       object-fit: cover;
     }
+    /* もなめし年代記：黒塗り（#0B0C0E）＆連携解除スライド演出 */
+    .monameshi-redaction-wrap {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      padding: 6px 0 4px;
+    }
+    .monameshi-redaction-line {
+      position: relative;
+      height: 11px;
+      border-radius: 1px;
+      background: #ece5d8;
+      overflow: hidden;
+    }
+    .monameshi-redaction-line.is-short { width: 68%; }
+    .monameshi-redaction-line.is-mid { width: 88%; }
+    .monameshi-redaction-line::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: #0B0C0E;
+      transform-origin: left center;
+      transform: scaleX(1);
+      animation: monameshiRedactIn 0.85s cubic-bezier(0.22, 1, 0.36, 1) both;
+      transition: transform 0.65s cubic-bezier(0.65, 0, 0.35, 1), opacity 0.45s ease;
+    }
+    .monameshi-redaction-line:nth-child(2)::after { animation-delay: 0.1s; transition-delay: 0.06s; }
+    .monameshi-redaction-line:nth-child(3)::after { animation-delay: 0.2s; transition-delay: 0.12s; }
+    .monameshi-redaction-line:nth-child(4)::after { animation-delay: 0.3s; transition-delay: 0.18s; }
+    @keyframes monameshiRedactIn {
+      from { transform: scaleX(0); }
+      to { transform: scaleX(1); }
+    }
+    body.is-mpurse-verified .monameshi-redaction-line::after {
+      animation: none;
+      transform-origin: right center;
+      transform: scaleX(0);
+      opacity: 0;
+    }
+    body.is-mpurse-verified .monameshi-redaction-wrap {
+      display: none;
+    }
+    .monameshi-redaction-notice {
+      font-family: system-ui, -apple-system, sans-serif;
+      font-size: 0.72rem;
+      line-height: 1.55;
+      color: #4a3f34;
+      background: #f5efe4;
+      border-left: 2px solid #0B0C0E;
+      padding: 6px 8px;
+    }
+    .monameshi-redaction-notice a {
+      color: var(--accent);
+      font-weight: 700;
+      text-decoration: underline;
+    }
+    body.is-mpurse-verified .monameshi-redaction-notice {
+      display: none;
+    }
+    /* にすた史料編纂局（n-ista.org）由来記事限定：自局記録 / 検閲済み 角印 */
+    .nista-bureau-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      margin: 0 0 5px;
+      font-family: system-ui, -apple-system, sans-serif;
+      font-size: 0.68rem;
+      color: #7a2626;
+      line-height: 1.1;
+    }
+    .nista-bureau-label {
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      color: #5c4632;
+    }
+    .nista-bureau-stamp {
+      display: inline-block;
+      border: 1.5px solid #9e2a2b;
+      color: #9e2a2b;
+      background: rgba(158, 42, 43, 0.04);
+      font-family: "Playfair Display", Georgia, serif;
+      font-weight: 700;
+      font-size: 0.66rem;
+      letter-spacing: 0.1em;
+      padding: 2px 5px;
+      transform: rotate(-2.5deg);
+      box-shadow: inset 0 0 0 1px rgba(158, 42, 43, 0.18);
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .monameshi-redaction-line::after { animation: none; transition: none; }
+    }
     .monameshi-novel-head {
       display: flex;
       align-items: center;
@@ -2385,7 +2477,7 @@
         <span class="meta-bar-right">
           <span id="edition-count">配信中</span>
           <a href="./about.html" class="footer-link" style="margin-left:0;">この新聞について</a>
-          <button type="button" id="header-wallet-btn" class="header-wallet-btn" onclick="openWalletSettings()">⚙ ウォレット連携（特典あり）</button>
+          <button type="button" id="header-wallet-btn" class="header-wallet-btn" onclick="openWalletSettings()">ウォレット連携</button>
         </span>
       </div>
       <div id="header-sync-bar" class="header-sync-bar" aria-hidden="true"></div>
@@ -2422,7 +2514,7 @@
             <button id="clear-wallet" class="wallet-btn-clear" type="button">解除</button>
           </div>
           <div id="wallet-status" class="wallet-status">
-            Mpurse 拡張機能・Monakeys（ブラウザウォレット）の両方に対応。アドレスはこの端末のみに保存し、シートには保存しません（照会時のみ GAS プロキシ経由でブロックチェーン API に問い合わせ、最大120秒一時キャッシュします）。
+            Mpurse・Monakeys の両方に対応し、n-ista.org と共通のセッション Cookie（<code>mms_wallet</code>）で連携状態を共有します。<strong>※世界観を楽しむための演出（ジョーク）であり、送金・秘密鍵の取得・サーバー保存は一切行いません</strong>（履歴照会時のみ公開アドレスを使ってブロックチェーン API に問い合わせ、最大120秒一時キャッシュします）。
           </div>
         </section>
 
@@ -2518,6 +2610,7 @@
   <script>
     const GAS_API_URL = 'https://script.google.com/macros/s/AKfycbz3mA7vy5xVjY6789870DnpZhR0-IfaOujjy19RN7fzN3JYSYLB_65zSuY9Gy68P-iHOg/exec';
     const WALLET_STORAGE_KEY = 'monatimes_wallet_address';
+    const MMS_WALLET_COOKIE = 'mms_wallet';
     const FEED_CACHE_KEY = 'monatimes_feed_cache_v1';
     const DISMISSED_UPDATES_KEY = 'monatimes_dismissed_updates_v1';
     const PORTAL_UPDATE_TTL_DAYS = 14;
@@ -2804,9 +2897,14 @@
       const btn = document.getElementById('header-wallet-btn');
       if (!btn) return;
       const connected = Boolean(getSavedWalletAddress());
+      document.body.classList.toggle('is-mpurse-verified', connected);
       btn.classList.toggle('is-connected', connected);
       btn.classList.toggle('is-active', currentType === 'wallet');
-      btn.textContent = connected ? '● ウォレット連携済' : '⚙ ウォレット連携（特典あり）';
+      btn.textContent = connected ? 'ウォレット連携済' : 'ウォレット連携';
+      const connectBtn = document.getElementById('connect-mpurse');
+      if (connectBtn) {
+        connectBtn.textContent = connected ? 'ウォレット連携済' : 'ウォレット連携';
+      }
     }
 
     function openWalletSettings() {
@@ -2896,6 +2994,21 @@
       `;
     }
 
+    function isNistaBureauArticle(item) {
+      if (!item || !item.url) return false;
+      try {
+        const host = new URL(String(item.url), location.href).hostname.toLowerCase();
+        return host === 'n-ista.org' || host === 'blog.n-ista.org';
+      } catch (_) {
+        return false;
+      }
+    }
+
+    function buildNistaBureauSealHtml(item) {
+      if (!isNistaBureauArticle(item)) return '';
+      return `<div class="nista-bureau-badge" aria-label="自局記録・検閲済み"><span class="nista-bureau-label">自局記録</span><span class="nista-bureau-stamp">検閲済み</span></div>`;
+    }
+
     function buildArticleCardHtml(item, forcedShape = null) {
       if (item && item.kind === 'monachaya_digest') {
         return buildMonachayaDigestCardHtml(item);
@@ -2906,7 +3019,9 @@
       const photoHtml = img
         ? `<div class="article-photo"><a href="${escapeAttr(safeUrl(item.url))}" target="_blank" rel="noopener noreferrer"><img src="${escapeAttr(img)}" alt="${escapeAttr(item.title || '')}" loading="lazy" referrerpolicy="no-referrer" onerror="var p=this.closest('.article-photo');if(p)p.style.display='none';" /></a></div>`
         : '';
+      const bureauSealHtml = buildNistaBureauSealHtml(item);
       const headingAndSummary = `
+        ${bureauSealHtml}
         <h3 title="${escapeAttr(item.title || '')}"><a href="${escapeAttr(safeUrl(item.url))}" target="_blank" rel="noopener noreferrer">${escapeHtml(item.title)}</a></h3>
         <p title="${escapeAttr(item.summary || '')}">${escapeHtml(item.summary || '')}</p>
       `;
@@ -3532,7 +3647,46 @@
       { label: '祭り開催中！！', aa: 'ﾜｯｼｮｲヽ(ﾟ∀ﾟ)メ(ﾟ∀ﾟ)メ(ﾟ∀ﾟ)ノﾜｯｼｮｲ' }
     ];
 
+    function isNistaSharedDomain() {
+      return /(^|\.)n-ista\.org$/i.test(String(location.hostname || ''));
+    }
+
+    function readMmsWalletCookie() {
+      try {
+        const m = document.cookie.match(/(?:^|;\s*)mms_wallet=([^;]+)/);
+        if (m && m[1]) return decodeURIComponent(m[1]).trim();
+      } catch (_) {}
+      return '';
+    }
+
+    function setMmsWalletCookie(address) {
+      const addr = String(address || '').trim();
+      if (!addr) return;
+      if (isNistaSharedDomain()) {
+        document.cookie = `${MMS_WALLET_COOKIE}=${encodeURIComponent(addr)}; domain=.n-ista.org; path=/; SameSite=Lax; Secure`;
+      } else {
+        try { sessionStorage.setItem(MMS_WALLET_COOKIE, addr); } catch (_) {}
+      }
+      try { localStorage.setItem(WALLET_STORAGE_KEY, addr); } catch (_) {}
+      document.body.classList.add('is-mpurse-verified');
+    }
+
+    function clearMmsWalletCookie() {
+      if (isNistaSharedDomain()) {
+        document.cookie = `${MMS_WALLET_COOKIE}=; domain=.n-ista.org; path=/; Max-Age=0; SameSite=Lax; Secure`;
+      }
+      try { sessionStorage.removeItem(MMS_WALLET_COOKIE); } catch (_) {}
+      try { localStorage.removeItem(WALLET_STORAGE_KEY); } catch (_) {}
+      document.body.classList.remove('is-mpurse-verified');
+    }
+
     function getSavedWalletAddress() {
+      const fromCookie = readMmsWalletCookie();
+      if (fromCookie) return fromCookie;
+      try {
+        const fromSession = String(sessionStorage.getItem(MMS_WALLET_COOKIE) || '').trim();
+        if (fromSession) return fromSession;
+      } catch (_) {}
       try {
         return String(localStorage.getItem(WALLET_STORAGE_KEY) || '').trim();
       } catch (_) {
@@ -3586,7 +3740,7 @@
       try {
         const addr = String((await requestMpurseAddress()) || '').trim();
         if (!addr) throw new Error('アドレスを取得できませんでした。');
-        localStorage.setItem(WALLET_STORAGE_KEY, addr);
+        setMmsWalletCookie(addr);
         const inputEl = document.getElementById('wallet-address');
         if (inputEl) inputEl.value = addr;
         archiveGateMessage = '';
@@ -3968,6 +4122,16 @@
                <div class="monameshi-novel-title">『${escapeHtml(teaser.title || '')}』${teaser.company ? `（${escapeHtml(teaser.company)}）` : ''}</div>
                ${teaserCoverHtml}
                ${teaser.excerpt ? `<p class="monameshi-novel-excerpt">${escapeHtml(teaser.excerpt)}</p>` : ''}
+               <div class="monameshi-redaction-wrap" aria-hidden="true">
+                 <div class="monameshi-redaction-line"></div>
+                 <div class="monameshi-redaction-line is-mid"></div>
+                 <div class="monameshi-redaction-line"></div>
+                 <div class="monameshi-redaction-line is-short"></div>
+               </div>
+               <div class="monameshi-redaction-notice">
+                 本編はウォレット連携（Mpurse / Monakeys）の先行公開として黒塗りにしています。ログインなしで全文を読む場合は<a href="https://monatalk.com/article.php?id=49" target="_blank" rel="noopener noreferrer">モナトーク</a>をご覧ください。<br>
+                 <span style="color:#6b5a49;">※世界観を楽しむための演出（ジョーク）であり、送金・秘密鍵の取得・サーバー保存は一切行いません。</span>
+               </div>
                ${loggedInAddr
                  ? `<button type="button" class="monameshi-novel-btn is-unlocked" onclick="openMonameshiLatestStory(false)">📖 最新話を読む${teaser.publishedCount > 1 ? `（${teaser.publishedCount}話公開中）` : ''}</button>`
                  : `<button type="button" class="monameshi-novel-btn" onclick="openMonameshiLatestStory(true)">🔐 ウォレット接続で最新話を読む</button>`
@@ -4034,6 +4198,7 @@
       const leadBodyHtml = `
         <div>
           <span class="tag">${escapeHtml(LABELS[lead.type] || lead.type)}</span>
+          ${buildNistaBureauSealHtml(lead)}
           <h2><a href="${escapeAttr(safeUrl(lead.url))}" target="_blank" rel="noopener noreferrer">${escapeHtml(lead.title)}</a></h2>
           <p>${escapeHtml(lead.summary || '')}</p>
           <div class="byline">${escapeHtml(normalizeSourceLabel(lead))} ｜ ${formatDate(getItemDate(lead))}</div>
@@ -4256,7 +4421,7 @@
 
       if (currentType === 'wallet') {
         walletPanel.style.display = 'block';
-        const saved = (localStorage.getItem(WALLET_STORAGE_KEY) || '').trim();
+        const saved = getSavedWalletAddress();
         if (saved) {
           document.getElementById('wallet-address').value = saved;
           setWalletStatus(`照会対象: ${saved}`);
@@ -4310,6 +4475,22 @@
     }
 
     async function requestMpurseAddress() {
+      const mpurseProvider = window.mpurse;
+      if (mpurseProvider && typeof mpurseProvider.getAddress === 'function') {
+        return await mpurseProvider.getAddress();
+      }
+      const monakeysProvider = window.monakeys;
+      if (monakeysProvider) {
+        if (typeof monakeysProvider.getAddress === 'function') {
+          return await monakeysProvider.getAddress();
+        }
+        if (typeof monakeysProvider.enable === 'function') {
+          const res = await monakeysProvider.enable();
+          if (typeof res === 'string') return res;
+          if (Array.isArray(res) && res[0]) return res[0];
+          if (res && res.address) return res.address;
+        }
+      }
       const provider = window.mpurse || window.pseudoMpurse;
       if (!provider) {
         throw new Error('Mpurse / Monakeys が読み込まれていません。アドレスを手動入力してください。');
@@ -4510,8 +4691,9 @@
 
     function initWalletEvents() {
       const input = document.getElementById('wallet-address');
-      const saved = (localStorage.getItem(WALLET_STORAGE_KEY) || '').trim();
+      const saved = getSavedWalletAddress();
       if (saved) input.value = saved;
+      document.body.classList.toggle('is-mpurse-verified', Boolean(saved));
       updateHeaderWalletButton();
 
       document.getElementById('connect-mpurse').addEventListener('click', async () => {
@@ -4519,9 +4701,10 @@
           const addr = (await requestMpurseAddress() || '').trim();
           if (!addr) throw new Error('アドレスが空でした。');
           input.value = addr;
-          localStorage.setItem(WALLET_STORAGE_KEY, addr);
-          setWalletStatus(`連携済み: ${addr}`);
+          setMmsWalletCookie(addr);
+          setWalletStatus(`ウォレット連携済: ${addr}（演出用セッションCookieを保存／送金・秘密鍵取得は行いません）`);
           updateHeaderWalletButton();
+          rerenderDailyWidgets();
           performReaderCheckin(addr);
           fetchWalletHistory(addr);
         } catch (err) {
@@ -4535,13 +4718,15 @@
           setWalletStatus('Monacoinアドレスを入力してください。', true);
           return;
         }
-        localStorage.setItem(WALLET_STORAGE_KEY, addr);
+        setMmsWalletCookie(addr);
         setWalletStatus(`照会対象: ${addr}`);
+        updateHeaderWalletButton();
+        rerenderDailyWidgets();
         fetchWalletHistory(addr);
       });
 
       document.getElementById('clear-wallet').addEventListener('click', async () => {
-        localStorage.removeItem(WALLET_STORAGE_KEY);
+        clearMmsWalletCookie();
         backnumberCache = null;
         monameshiStoryCache = null;
         monameshiStoryError = '';
@@ -4671,7 +4856,7 @@
         try {
           addr = String((await requestMpurseAddress()) || '').trim();
           if (!addr) throw new Error('ウォレットアドレスを取得できませんでした。');
-          localStorage.setItem(WALLET_STORAGE_KEY, addr);
+          setMmsWalletCookie(addr);
           const inputEl = document.getElementById('wallet-address');
           if (inputEl) inputEl.value = addr;
           archiveGateMessage = '';
