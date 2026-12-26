@@ -3171,11 +3171,24 @@ function mtRecordReaderVisit(address) {
   return anonId;
 }
 
-function mtComputeActivityLevel(uniqueReaders, totalHits) {
+function mtComputeActivityScore(uniqueReaders, totalHits) {
   const u = Number(uniqueReaders || 0);
   const h = Number(totalHits || 0);
   if (u <= 0 && h <= 0) return 0;
-  const score = u * 2 + Math.min(u * 4, h);
+  return u * 2 + Math.min(u * 4, h);
+}
+
+function mtComputeActivityLevel(uniqueReaders, totalHits, baseline) {
+  const score = mtComputeActivityScore(uniqueReaders, totalHits);
+  if (score <= 0) return 0;
+  const base = Number(baseline || 0);
+  // 読者数が伸びて直近30日稼働平均が下限(17)を超えたら相対スケールへ自動移行
+  if (base > 17) {
+    if (score <= base * 0.30) return 1;
+    if (score <= base * 0.80) return 2;
+    if (score <= base * 1.65) return 3;
+    return 4;
+  }
   if (score <= 4) return 1;
   if (score <= 12) return 2;
   if (score <= 28) return 3;
@@ -3206,8 +3219,23 @@ function mtBuildReaderHeatmap(daysCount, viewerAnonId) {
   }
 
   // JST基準で過去 totalDays 日分の配列を生成（古い→新しい順）
+  // 直近30日の稼働日平均スコアから基準値(baseline)を自動算出し、レベル4飽和を防止
   const now = new Date();
   const todayStr = mtGetJstDateString(now);
+  const recentWindow = Math.min(30, totalDays);
+  const recentScores = [];
+  for (let i = recentWindow - 1; i >= 0; i--) {
+    const dt = new Date(now.getTime() - i * 86400 * 1000);
+    const stat = byDate[mtGetJstDateString(dt)];
+    if (!stat) continue;
+    const sc = mtComputeActivityScore(stat.u, stat.h);
+    if (sc > 0) recentScores.push(sc);
+  }
+  const avgRecentScore = recentScores.length
+    ? recentScores.reduce((acc, v) => acc + v, 0) / recentScores.length
+    : 0;
+  const baseline = recentScores.length >= 5 ? Math.max(17, avgRecentScore) : 17;
+
   const days = [];
   for (let i = totalDays - 1; i >= 0; i--) {
     const dt = new Date(now.getTime() - i * 86400 * 1000);
@@ -3215,12 +3243,12 @@ function mtBuildReaderHeatmap(daysCount, viewerAnonId) {
     const stat = byDate[key];
     days.push({
       date: key,
-      level: stat ? mtComputeActivityLevel(stat.u, stat.h) : 0
+      level: stat ? mtComputeActivityLevel(stat.u, stat.h, baseline) : 0
     });
   }
 
   const todayStat = byDate[todayStr];
-  const todayLevel = todayStat ? mtComputeActivityLevel(todayStat.u, todayStat.h) : 0;
+  const todayLevel = todayStat ? mtComputeActivityLevel(todayStat.u, todayStat.h, baseline) : 0;
   const myDates = Object.keys(myDateSet).sort();
   const myDaysCount = myDates.length;
   let rankLabel = '';
