@@ -1,0 +1,253 @@
+name: Apply Lore Patch
+
+on:
+  issues:
+    types: [opened, edited]
+  workflow_dispatch:
+    inputs:
+      issue_number:
+        description: "適用対象の Issue 番号（例: 12）"
+        required: true
+        type: string
+
+permissions:
+  contents: write
+  pull-requests: write
+  issues: write
+
+concurrency:
+  group: lore-patch-${{ github.event.issue.number || inputs.issue_number || github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+  apply-patch:
+    if: >-
+      (github.event_name == 'issues' &&
+       github.actor == github.repository_owner &&
+       github.event.issue.user.login == github.repository_owner &&
+       (contains(github.event.issue.labels.*.name, 'lore-update') ||
+        startsWith(github.event.issue.title, '[LORE]'))) ||
+      (github.event_name == 'workflow_dispatch' &&
+       github.actor == github.repository_owner)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout default branch
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          token: ${{ github.token }}
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Fetch issue body safely via API
+        id: fetch_issue
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require('node:fs');
+            const rawNum =
+              context.eventName === 'issues'
+                ? context.payload.issue.number
+                : context.payload.inputs.issue_number;
+            const issueNumber = Number.parseInt(String(rawNum || '').trim(), 10);
+            if (!Number.isInteger(issueNumber) || issueNumber <= 0) {
+              throw new Error(`Invalid issue_number: "${rawNum}"`);
+            }
+
+            const { data: issue } = await github.rest.issues.get({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: issueNumber,
+            });
+
+            if (issue.pull_request) {
+              throw new Error(`#${issueNumber} は Issue ではなく Pull Request です。`);
+            }
+            if (issue.user?.login !== context.repo.owner) {
+              throw new Error(
+                `セキュリティのため、リポジトリオーナー（${context.repo.owner}）が作成した Issue のみ処理できます。`
+              );
+            }
+
+            fs.writeFileSync('/tmp/lore_issue_body.txt', String(issue.body || ''), 'utf8');
+            core.setOutput('issue_number', String(issueNumber));
+            core.setOutput('issue_url', issue.html_url);
+
+      - name: Apply lore patch to LORE_MONAMESHI.md
+        id: apply_patch
+        continue-on-error: true
+        run: |
+          node .github/scripts/apply_lore_patch.mjs \
+            --input /tmp/lore_issue_body.txt \
+            --target LORE_MONAMESHI.md \
+            --result-json /tmp/lore_patch_result.json
+
+      - name: Comment error details on issue when patch fails
+        if: steps.apply_patch.outcome == 'failure'
+        uses: actions/github-script@v7
+        env:
+          ISSUE_NUMBER: ${{ steps.fetch_issue.outputs.issue_number }}
+        with:
+          script: |
+            const fs = require('node:fs');
+            const issueNumber = Number.parseInt(process.env.ISSUE_NUMBER, 10);
+            let result = {
+              error: 'パッチ適用スクリプトが予期せず失敗しました。Actionsログを確認してください。',
+              retryPrompt: '',
+            };
+            try {
+              result = JSON.parse(fs.readFileSync('/tmp/lore_patch_result.json', 'utf8'));
+            } catch (_) {}
+
+            const runUrl = `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`;
+            const bodyLines = [
+              '### ⚠️ パッチの自動適用に失敗しました',
+              '',
+              `**エラー内容:**`,
+              `> ${result.error}`,
+              '',
+            ];
+            if (result.retryPrompt) {
+              bodyLines.push(
+                '**そのまま Gemini に貼って修正させる用プロンプト:**',
+                '```text',
+                result.retryPrompt,
+                '```',
+                ''
+              );
+            }
+            bodyLines.push(
+              'この Issue を編集して修正後の JSON を貼り付けて保存すると、自動で再実行されます。',
+              `（[Actions ログを確認](${runUrl})）`
+            );
+
+            await github.rest.issues.createComment({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: issueNumber,
+              body: bodyLines.join('\n'),
+            });
+
+            core.setFailed(result.error);
+
+      - name: Commit and push patch branch
+        if: steps.apply_patch.outcome == 'success'
+        id: git_push
+        env:
+          ISSUE_NUMBER: ${{ steps.fetch_issue.outputs.issue_number }}
+        run: |
+          BRANCH_NAME="lore/issue-${ISSUE_NUMBER}"
+          PR_TITLE="$(node -e "const r = require('/tmp/lore_patch_result.json'); console.log(r.title);")"
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git checkout -B "$BRANCH_NAME"
+          git add -- LORE_MONAMESHI.md
+
+          if git diff --cached --quiet; then
+            echo "No staged changes in LORE_MONAMESHI.md"
+            exit 1
+          fi
+
+          git commit -m "[LORE] ${PR_TITLE} (#${ISSUE_NUMBER})"
+          git push origin "HEAD:refs/heads/${BRANCH_NAME}" --force
+          echo "branch_name=${BRANCH_NAME}" >> "$GITHUB_OUTPUT"
+
+      - name: Create or update Pull Request and comment on issue
+        if: steps.apply_patch.outcome == 'success'
+        uses: actions/github-script@v7
+        env:
+          ISSUE_NUMBER: ${{ steps.fetch_issue.outputs.issue_number }}
+          BRANCH_NAME: ${{ steps.git_push.outputs.branch_name }}
+          BASE_BRANCH: ${{ github.event.repository.default_branch }}
+        with:
+          script: |
+            const fs = require('node:fs');
+            const issueNumber = Number.parseInt(process.env.ISSUE_NUMBER, 10);
+            const branchName = process.env.BRANCH_NAME;
+            const baseBranch = process.env.BASE_BRANCH || 'main';
+            const result = JSON.parse(fs.readFileSync('/tmp/lore_patch_result.json', 'utf8'));
+
+            const delta = result.stats.deltaLines >= 0
+              ? `+${result.stats.deltaLines}`
+              : String(result.stats.deltaLines);
+
+            const editsList = result.appliedEdits
+              .map((e) => {
+                const reasonText = e.reason ? ` — ${e.reason}` : '';
+                return `- \`${e.op}\` (\`${e.targetPreview}\`)${reasonText}`;
+              })
+              .join('\n');
+
+            const prTitle = `[LORE] ${result.title}`;
+            const prBody = [
+              '## 概要',
+              result.summary || '（記載なし）',
+              '',
+              '## 適用した変更',
+              editsList,
+              '',
+              '## 統計',
+              `- 対象ファイル: \`LORE_MONAMESHI.md\``,
+              `- 行数: ${result.stats.beforeLines} → ${result.stats.afterLines} (${delta})`,
+              `- サイズ: ${result.stats.beforeBytes} → ${result.stats.afterBytes} bytes`,
+              '',
+              `Closes #${issueNumber}`,
+            ].join('\n');
+
+            const { data: existingPrs } = await github.rest.pulls.list({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              state: 'open',
+              head: `${context.repo.owner}:${branchName}`,
+              base: baseBranch,
+            });
+
+            let pr;
+            let actionLabel;
+            if (existingPrs.length > 0) {
+              const { data: updated } = await github.rest.pulls.update({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                pull_number: existingPrs[0].number,
+                title: prTitle,
+                body: prBody,
+              });
+              pr = updated;
+              actionLabel = '更新';
+            } else {
+              const { data: created } = await github.rest.pulls.create({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                title: prTitle,
+                head: branchName,
+                base: baseBranch,
+                body: prBody,
+              });
+              pr = created;
+              actionLabel = '作成';
+            }
+
+            const diffUrl = `${pr.html_url}/files`;
+            const commentBody = [
+              `### ✅ Pull Request を${actionLabel}しました`,
+              '',
+              `- **PR:** #${pr.number} ${pr.title}`,
+              `- **差分確認（Files changed）:** ${diffUrl}`,
+              `- **適用件数:** ${result.appliedEdits.length} 件（行数差分: ${delta}）`,
+              '',
+              '差分を確認して問題なければ **Merge** を押してください。',
+              'マージ後、この Issue は自動でクローズされ、Google ドキュメント同期（GAS）も次回トリガーで最新化されます。',
+            ].join('\n');
+
+            await github.rest.issues.createComment({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: issueNumber,
+              body: commentBody,
+            });
