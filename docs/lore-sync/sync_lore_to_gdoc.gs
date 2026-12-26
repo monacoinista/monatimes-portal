@@ -8,9 +8,9 @@
  *    （権限承認後、Google ドライブに専用ドキュメントが自動生成され、ログに URL が表示されます）
  * 4. 定期同期用に `install15MinTrigger`（または `installHourlyTrigger`）を 1 回実行
  *
- * ※公開リポジトリから読み取るため、GitHub トークンは不要です（API 利用量も 15 分おきで 4 回/時のみ）。
- * ※既存ドキュメントをそのまま使いたい場合は、スクリプトプロパティ `LORE_DOC_ID` にドキュメント ID を設定してから
- *   `forceSyncLoreToGoogleDoc` を実行してください。
+ * ※GAS の共有 IP からの api.github.com レート制限（HTTP 403）を避けるため、
+ *   raw.githubusercontent.com から直接取得し、本文の SHA-256 ハッシュで差分判定します。
+ *   公開リポジトリのため GitHub トークンは不要です。
  */
 
 const LORE_SYNC_CONFIG = {
@@ -139,14 +139,6 @@ function syncLoreInternal_(force) {
       throw new Error('LORE_DOC_ID が未設定です。先に setupLoreSyncDoc() を実行してください。');
     }
 
-    const latestSha = fetchLatestCommitSha_();
-    const lastSha = props.getProperty(LORE_SYNC_CONFIG.propLastSha) || '';
-
-    if (!force && latestSha && latestSha === lastSha) {
-      Logger.log('変更なしのためスキップしました (sha=' + latestSha.slice(0, 7) + ')');
-      return { ok: true, updated: false, sha: latestSha };
-    }
-
     const rawMarkdown = fetchRawLoreMarkdown_();
     if (!rawMarkdown || rawMarkdown.trim().length === 0) {
       throw new Error('GitHub から取得した LORE_MONAMESHI.md が空でした。');
@@ -154,21 +146,27 @@ function syncLoreInternal_(force) {
 
     // 本文を GitHub 原文と 1:1 に保つため、メタヘッダーは入れず純粋な Markdown 本文のみを書き込む
     const normalizedText = rawMarkdown.replace(/\r\n/g, '\n').replace(/\r/g, '\n');
+    const contentHash = computeSha256Hex_(normalizedText);
+    const lastHash = props.getProperty(LORE_SYNC_CONFIG.propLastSha) || '';
+
+    if (!force && contentHash === lastHash) {
+      Logger.log('変更なしのためスキップしました (sha256=' + contentHash.slice(0, 12) + ')');
+      return { ok: true, updated: false, sha256: contentHash };
+    }
+
     const doc = DocumentApp.openById(docId);
     const body = doc.getBody();
     body.setText(normalizedText);
     doc.saveAndClose();
 
     const nowIso = new Date().toISOString();
-    if (latestSha) {
-      props.setProperty(LORE_SYNC_CONFIG.propLastSha, latestSha);
-    }
+    props.setProperty(LORE_SYNC_CONFIG.propLastSha, contentHash);
     props.setProperty(LORE_SYNC_CONFIG.propLastSyncedAt, nowIso);
 
     const result = {
       ok: true,
       updated: true,
-      sha: latestSha,
+      sha256: contentHash.slice(0, 12),
       chars: normalizedText.length,
       syncedAt: nowIso,
     };
@@ -179,34 +177,18 @@ function syncLoreInternal_(force) {
   }
 }
 
-function fetchLatestCommitSha_() {
-  const url =
-    'https://api.github.com/repos/' +
-    encodeURIComponent(LORE_SYNC_CONFIG.owner) +
-    '/' +
-    encodeURIComponent(LORE_SYNC_CONFIG.repo) +
-    '/commits?path=' +
-    encodeURIComponent(LORE_SYNC_CONFIG.filePath) +
-    '&sha=' +
-    encodeURIComponent(LORE_SYNC_CONFIG.branch) +
-    '&per_page=1';
-
-  const res = UrlFetchApp.fetch(url, {
-    method: 'get',
-    headers: {
-      Accept: 'application/vnd.github+json',
-      'User-Agent': 'monatimes-lore-sync-gas',
-    },
-    muteHttpExceptions: true,
-  });
-
-  const code = res.getResponseCode();
-  if (code !== 200) {
-    throw new Error('GitHub API commits 取得失敗 (HTTP ' + code + '): ' + res.getContentText().slice(0, 200));
-  }
-
-  const json = JSON.parse(res.getContentText() || '[]');
-  return Array.isArray(json) && json[0] && json[0].sha ? String(json[0].sha) : '';
+function computeSha256Hex_(text) {
+  const bytes = Utilities.computeDigest(
+    Utilities.DigestAlgorithm.SHA_256,
+    text,
+    Utilities.Charset.UTF_8
+  );
+  return bytes
+    .map(function (b) {
+      const v = b < 0 ? b + 256 : b;
+      return (v < 16 ? '0' : '') + v.toString(16);
+    })
+    .join('');
 }
 
 function fetchRawLoreMarkdown_() {
