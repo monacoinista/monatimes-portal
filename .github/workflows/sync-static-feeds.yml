@@ -1,0 +1,138 @@
+name: Sync Static Feeds
+
+on:
+  schedule:
+    # 混雑しやすい0分・30分を避けて毎時17分・47分に同期
+    - cron: "17,47 * * * *"
+  workflow_dispatch:
+    inputs:
+      force_deploy:
+        description: "差分がなくても GitHub Pages を再デプロイする"
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages-deploy
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    outputs:
+      changed: ${{ steps.sync_feeds.outputs.changed }}
+      should_deploy: ${{ steps.sync_feeds.outputs.should_deploy }}
+
+    steps:
+      - name: Checkout default branch
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          path: site
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Checkout data branch
+        id: checkout_data
+        continue-on-error: true
+        uses: actions/checkout@v4
+        with:
+          ref: data
+          path: data-branch
+          token: ${{ github.token }}
+
+      - name: Initialize orphan data branch if missing
+        if: steps.checkout_data.outcome == 'failure'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          rm -rf data-branch
+          mkdir -p data-branch
+          git -C data-branch init -b data
+          git -C data-branch remote add origin "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+
+      - name: Sync public JSON feeds from GAS
+        id: sync_feeds
+        env:
+          GAS_API_URL: ${{ vars.GAS_API_URL }}
+          FORCE_DEPLOY: ${{ inputs.force_deploy || 'false' }}
+        run: |
+          node site/.github/scripts/sync_static_feeds.mjs \
+            --out-dir data-branch \
+            --result-json /tmp/sync_result.json
+
+          CHANGED="$(node -e "const r = require('/tmp/sync_result.json'); console.log(String(Boolean(r.changed)));")"
+          echo "changed=${CHANGED}" >> "$GITHUB_OUTPUT"
+
+          if [ "$CHANGED" = "true" ] || [ "$FORCE_DEPLOY" = "true" ]; then
+            echo "should_deploy=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "should_deploy=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Commit and push data branch if changed
+        run: |
+          if [ -z "$(git -C data-branch status --porcelain)" ]; then
+            echo "No changes in data branch."
+            exit 0
+          fi
+
+          git -C data-branch config user.name "github-actions[bot]"
+          git -C data-branch config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git -C data-branch add -- feed.json onchain.json monadom.json monacard.json meta.json
+          git -C data-branch commit -m "chore(data): sync static portal feeds"
+          git -C data-branch push origin HEAD:refs/heads/data
+
+  deploy:
+    needs: sync
+    if: needs.sync.outputs.should_deploy == 'true'
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+
+    steps:
+      - name: Checkout default branch
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          path: site
+
+      - name: Checkout data branch
+        continue-on-error: true
+        uses: actions/checkout@v4
+        with:
+          ref: data
+          path: data-branch
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Assemble GitHub Pages artifact
+        run: |
+          node site/.github/scripts/assemble_pages.mjs \
+            --site-dir site \
+            --data-dir data-branch \
+            --out-dir _site
+
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

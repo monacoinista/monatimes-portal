@@ -2609,6 +2609,57 @@
 
   <script>
     const GAS_API_URL = 'https://script.google.com/macros/s/AKfycbz3mA7vy5xVjY6789870DnpZhR0-IfaOujjy19RN7fzN3JYSYLB_65zSuY9Gy68P-iHOg/exec';
+    const STATIC_DATA_BASE = './data';
+    const RAW_DATA_BASE = 'https://raw.githubusercontent.com/monacoinista/monatimes-portal/data';
+    const STATIC_FEED_MAX_AGE_MS = 12 * 60 * 60 * 1000;
+
+    async function fetchPublicJsonWithFallback(name, gasUrl, validateFn) {
+      const candidates = [];
+      if (typeof location !== 'undefined' && location.protocol !== 'file:') {
+        candidates.push({ url: `${STATIC_DATA_BASE}/${name}.json`, timeoutMs: 5000, isStatic: true, source: 'pages' });
+      }
+      candidates.push({
+        url: `${RAW_DATA_BASE}/${name}.json?t=${Math.floor(Date.now() / 60000)}`,
+        timeoutMs: 6000,
+        isStatic: true,
+        source: 'raw'
+      });
+      candidates.push({ url: gasUrl, timeoutMs: 15000, isStatic: false, source: 'gas' });
+
+      let staleBackup = null;
+      let lastError = null;
+      for (const cand of candidates) {
+        const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+        const timer = ctrl ? setTimeout(() => ctrl.abort(), cand.timeoutMs) : null;
+        try {
+          const opts = { cache: 'no-cache' };
+          if (ctrl) opts.signal = ctrl.signal;
+          const res = await fetch(cand.url, opts);
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          const data = await res.json();
+          if (data && data.maintenance === true) {
+            return { data, source: cand.source };
+          }
+          if (!validateFn(data)) {
+            throw new Error(`invalid ${name} payload`);
+          }
+          if (cand.isStatic && data.updatedAt) {
+            const ts = Date.parse(data.updatedAt);
+            if (!isNaN(ts) && Date.now() - ts > STATIC_FEED_MAX_AGE_MS) {
+              if (!staleBackup) staleBackup = { data, source: cand.source };
+              continue;
+            }
+          }
+          return { data, source: cand.source };
+        } catch (err) {
+          lastError = err;
+        } finally {
+          if (timer) clearTimeout(timer);
+        }
+      }
+      if (staleBackup) return staleBackup;
+      throw lastError || new Error(`failed to load ${name}`);
+    }
     const WALLET_STORAGE_KEY = 'monatimes_wallet_address';
     const MMS_WALLET_COOKIE = 'mms_wallet';
     const FEED_CACHE_KEY = 'monatimes_feed_cache_v1';
@@ -4309,9 +4360,11 @@
       }
       container.innerHTML = '<p style="text-align:center; color:#5c564f;">モナダムの対戦速報・公式カードを取得中...</p>';
       try {
-        const res = await fetch(`${GAS_API_URL}?action=monadom`);
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const data = await res.json();
+        const { data } = await fetchPublicJsonWithFallback(
+          'monadom',
+          `${GAS_API_URL}?action=monadom`,
+          d => d && (Array.isArray(d.duels) || Array.isArray(d.cards))
+        );
         liveMonadomData = {
           duels: Array.isArray(data.duels) ? data.duels : [],
           cards: Array.isArray(data.cards) ? data.cards : [],
@@ -4362,9 +4415,11 @@
       }
       container.innerHTML = '<p style="text-align:center; color:#5c564f;">新着モナカード・もなこっと出品・モナキャラットを読み込み中...</p>';
       try {
-        const res = await fetch(`${GAS_API_URL}?action=monacard`);
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const data = await res.json();
+        const { data } = await fetchPublicJsonWithFallback(
+          'monacard',
+          `${GAS_API_URL}?action=monacard`,
+          d => d && Array.isArray(d.items)
+        );
         liveMonacardData = {
           items: Array.isArray(data.items) ? data.items : [],
           monacotto: Array.isArray(data.monacotto) ? data.monacotto : [],
@@ -4402,9 +4457,11 @@
       }
       container.innerHTML = '<p style="text-align:center; color:#5c564f;">ブロックチェーン上の最新状況・イベントを取得中...</p>';
       try {
-        const res = await fetch(`${GAS_API_URL}?action=onchain`);
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const data = await res.json();
+        const { data } = await fetchPublicJsonWithFallback(
+          'onchain',
+          `${GAS_API_URL}?action=onchain`,
+          d => d && Array.isArray(d.items)
+        );
         liveOnchainData = {
           network: data.network || null,
           aiSummary: data.aiSummary || '',
@@ -5061,16 +5118,8 @@
 
       setFeedSyncState('loading', renderedFromCache ? '最新情報に更新中…' : '紙面を読み込み中…');
 
-      const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
-      const timer = ctrl ? setTimeout(() => ctrl.abort(), 15000) : null;
-
-      fetch(GAS_API_URL, ctrl ? { signal: ctrl.signal } : undefined)
-        .then(r => {
-          if (!r.ok) throw new Error(`HTTP ${r.status}`);
-          return r.json();
-        })
-        .then(data => {
-          if (timer) clearTimeout(timer);
+      fetchPublicJsonWithFallback('feed', GAS_API_URL, d => d && Array.isArray(d.items))
+        .then(({ data }) => {
           if (data && data.maintenance) {
             setFeedSyncState('idle');
             renderMaintenanceScreen(data.message);
@@ -5083,7 +5132,6 @@
           setFeedSyncState('done', renderedFromCache ? '✓ 最新に更新しました' : '✓ 読み込み完了');
         })
         .catch(() => {
-          if (timer) clearTimeout(timer);
           if (!renderedFromCache && currentType !== 'wallet') {
             setFeedSyncState('idle');
             renderMaintenanceScreen('現在メンテナンス中、またはサーバーとの通信が不安定です。しばらくしてから再読み込みしてください。');

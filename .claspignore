@@ -17,3 +17,5 @@ HANDOFF.md
 AGENTS.md
 .github/**
 docs/**
+_site/**
+data/**
