@@ -2464,6 +2464,331 @@
       .story-modal { padding: 16px 15px 20px; max-height: 92vh; }
       .story-modal-title { font-size: 1.12rem; }
     }
+
+    /* モナ番組表（モナダム試合・ライブ配信予定） */
+    .schedule-empty-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      border: 1px solid var(--rule-light);
+      border-left: 4px solid #2b4c6f;
+      background: #faf8f4;
+      padding: 7px 12px;
+      margin-bottom: 14px;
+      font-family: system-ui, -apple-system, sans-serif;
+      font-size: 0.78rem;
+      color: #3f3a35;
+    }
+    .schedule-empty-label {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+      min-width: 0;
+    }
+    .schedule-empty-title {
+      font-weight: 700;
+      color: #1f3a52;
+      letter-spacing: 0.04em;
+    }
+    .schedule-box {
+      border: 2px solid #2b4c6f;
+      background: #fcfaf6;
+      padding: 10px 12px;
+      margin-bottom: 16px;
+      font-family: system-ui, -apple-system, sans-serif;
+    }
+    .schedule-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      padding-bottom: 6px;
+      margin-bottom: 8px;
+      border-bottom: 1px solid var(--rule-light);
+    }
+    .schedule-header-title {
+      font-size: 0.8rem;
+      font-weight: 700;
+      color: #1f3a52;
+      letter-spacing: 0.06em;
+    }
+    .schedule-header-sub {
+      font-size: 0.7rem;
+      color: var(--muted);
+      font-weight: 400;
+      margin-left: 6px;
+    }
+    .schedule-add-btn {
+      background: #1f3a52;
+      color: #fff;
+      border: 1px solid #1f3a52;
+      font-size: 0.73rem;
+      font-weight: 700;
+      padding: 4px 10px;
+      cursor: pointer;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .schedule-add-btn:hover {
+      background: #162a3c;
+    }
+    .schedule-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .schedule-item {
+      display: grid;
+      grid-template-columns: 148px 1fr;
+      gap: 10px;
+      padding-top: 8px;
+      border-top: 1px dotted var(--rule-light);
+      align-items: start;
+    }
+    .schedule-item:first-child {
+      padding-top: 0;
+      border-top: none;
+    }
+    .schedule-time-col {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      font-size: 0.76rem;
+      color: var(--ink);
+      font-variant-numeric: tabular-nums;
+      background: #f2ede4;
+      border-left: 3px solid #2b4c6f;
+      padding: 5px 8px;
+    }
+    .schedule-time-range {
+      font-weight: 700;
+      line-height: 1.3;
+    }
+    .schedule-live-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      background: #b02a2a;
+      color: #fff;
+      font-size: 0.66rem;
+      font-weight: 700;
+      padding: 1px 6px;
+      width: fit-content;
+      animation: schedulePulse 1.8s ease-in-out infinite;
+    }
+    @keyframes schedulePulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.65; }
+    }
+    .schedule-countdown {
+      font-size: 0.68rem;
+      color: #1f3a52;
+      font-weight: 700;
+    }
+    .schedule-main-col {
+      min-width: 0;
+    }
+    .schedule-meta-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+      margin-bottom: 3px;
+      font-size: 0.7rem;
+      color: var(--muted);
+    }
+    .schedule-cat-badge {
+      display: inline-block;
+      color: #fff;
+      font-size: 0.66rem;
+      font-weight: 700;
+      padding: 1px 6px;
+    }
+    .schedule-cat-badge.is-monadom { background: #8b2635; }
+    .schedule-cat-badge.is-live { background: #1f5c2e; }
+    .schedule-cat-badge.is-event { background: #7a5219; }
+    .schedule-item-title {
+      font-size: 0.9rem;
+      font-weight: 700;
+      color: var(--ink);
+      line-height: 1.35;
+      overflow-wrap: anywhere;
+      margin: 0;
+    }
+    .schedule-item-title a {
+      color: var(--ink);
+      text-decoration: none;
+    }
+    .schedule-item-title a:hover {
+      text-decoration: underline;
+    }
+    .schedule-item-note {
+      font-size: 0.75rem;
+      color: #3f3a35;
+      line-height: 1.4;
+      margin: 3px 0 0;
+      overflow-wrap: anywhere;
+    }
+    .schedule-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      margin-top: 5px;
+    }
+    .schedule-action-link,
+    .schedule-cancel-btn {
+      font-size: 0.69rem;
+      padding: 2px 7px;
+      border: 1px solid var(--rule-light);
+      background: #fff;
+      color: #3f3a35;
+      text-decoration: none;
+      cursor: pointer;
+    }
+    .schedule-action-link:hover {
+      border-color: #1f3a52;
+      color: #1f3a52;
+    }
+    .schedule-cancel-btn {
+      border-color: #d4b2b6;
+      color: #8b2635;
+    }
+    .schedule-cancel-btn:hover {
+      background: #fdf2f3;
+      border-color: #8b2635;
+    }
+    .schedule-pending-box {
+      margin-top: 10px;
+      padding: 8px 10px;
+      border: 1px dashed #b88a32;
+      background: #fffaf0;
+      font-size: 0.74rem;
+    }
+    .schedule-pending-head {
+      font-weight: 700;
+      color: #7a5219;
+      margin-bottom: 5px;
+    }
+    .schedule-pending-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+      padding-top: 4px;
+      border-top: 1px dotted #e2c992;
+    }
+    .schedule-pending-row:first-of-type {
+      padding-top: 0;
+      border-top: none;
+    }
+    .event-trust-pill {
+      font-family: system-ui, -apple-system, sans-serif;
+      font-size: 0.76rem;
+      line-height: 1.5;
+      padding: 8px 10px;
+      margin-bottom: 12px;
+      border: 1px solid var(--rule-light);
+      background: #f6f2ea;
+      color: #3f3a35;
+    }
+    .event-trust-pill.is-trusted {
+      border-color: #8ec47e;
+      background: #f2f9ef;
+      color: #1f5c2e;
+    }
+    .event-trust-pill.is-pending {
+      border-color: #d8b46e;
+      background: #fffaf0;
+      color: #6b4a14;
+    }
+    .event-form {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      font-family: system-ui, -apple-system, sans-serif;
+    }
+    .event-form-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+    .event-form-row {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      min-width: 0;
+    }
+    .event-form-row label {
+      font-size: 0.76rem;
+      font-weight: 700;
+      color: var(--ink);
+    }
+    .event-form-row input,
+    .event-form-row select,
+    .event-form-row textarea {
+      width: 100%;
+      max-width: 100%;
+      box-sizing: border-box;
+      border: 1px solid #bdb2a3;
+      background: #fff;
+      color: var(--ink);
+      font-size: 0.85rem;
+      padding: 7px 9px;
+      font-family: inherit;
+    }
+    .event-form-row textarea {
+      min-height: 60px;
+      resize: vertical;
+    }
+    .event-form-hint {
+      font-size: 0.69rem;
+      color: var(--muted);
+      line-height: 1.4;
+    }
+    .event-form-msg {
+      font-size: 0.78rem;
+      padding: 8px 10px;
+      border: 1px solid transparent;
+      line-height: 1.5;
+    }
+    .event-form-msg.is-error {
+      border-color: #d4b2b6;
+      background: #fdf2f3;
+      color: #8b2635;
+    }
+    .event-form-msg.is-ok {
+      border-color: #8ec47e;
+      background: #f2f9ef;
+      color: #1f5c2e;
+    }
+    .event-form-submit-row {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-top: 4px;
+    }
+    @media (max-width: 640px) {
+      .schedule-item {
+        grid-template-columns: 1fr;
+        gap: 6px;
+      }
+      .schedule-time-col {
+        flex-direction: row;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 6px;
+      }
+      .event-form-grid {
+        grid-template-columns: 1fr;
+      }
+    }
   </style>
 </head>
 <body>
@@ -2619,6 +2944,19 @@
     </article>
   </div>
 
+  <div id="event-register-modal" class="story-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="event-modal-title" onclick="if (event.target === this) closeEventRegisterModal()">
+    <article class="story-modal">
+      <div class="story-modal-top">
+        <div>
+          <div class="story-modal-kicker">モナコイニック・タイムズ ラテ欄</div>
+          <h2 id="event-modal-title" class="story-modal-title">◆ モナ番組表 — 予定を登録</h2>
+        </div>
+        <button type="button" class="story-modal-close" onclick="closeEventRegisterModal()">× 閉じる</button>
+      </div>
+      <div id="event-modal-content"></div>
+    </article>
+  </div>
+
   <script>
     const GAS_API_URL = 'https://script.google.com/macros/s/AKfycbz3mA7vy5xVjY6789870DnpZhR0-IfaOujjy19RN7fzN3JYSYLB_65zSuY9Gy68P-iHOg/exec';
     const WALLET_STORAGE_KEY = 'monatimes_wallet_address';
@@ -2681,6 +3019,14 @@
     let featuredYoutube = [];
     let featuredChronicle = [];
     let featuredUpdates = [];
+    let featuredEvents = [];
+    let myReaderAnonId = '';
+    let myLoginDays = 0;
+    let myEventTrusted = false;
+    let myPendingEvents = [];
+    let eventFormSubmitting = false;
+    let eventModalMessage = '';
+    let eventModalMessageType = '';
     let topicClusters = [];
     let dailyEdition = null;
     let selectedDailyDate = '';
@@ -3756,9 +4102,14 @@
         const res = await fetch(`${GAS_API_URL}?action=reader_checkin&address=${encodeURIComponent(addr)}`);
         if (res.ok) {
           const data = await res.json();
-          if (data && data.ok && data.heatmap) {
-            readerHeatmap = data.heatmap;
+          if (data && data.ok) {
+            if (data.heatmap) readerHeatmap = data.heatmap;
+            if (typeof data.anonId === 'string') myReaderAnonId = data.anonId;
+            if (typeof data.loginDays === 'number') myLoginDays = data.loginDays;
+            if (typeof data.eventTrusted === 'boolean') myEventTrusted = data.eventTrusted;
+            if (Array.isArray(data.myPendingEvents)) myPendingEvents = data.myPendingEvents;
             rerenderDailyWidgets();
+            refreshScheduleWidgetIfVisible();
           }
         }
       } catch (_) {}
@@ -4477,7 +4828,7 @@
 
       if (currentType === 'all') {
         const balanced = buildBalancedFrontPageItems();
-        const topHeaderHtml = buildUpdateBannerHtml() + buildOnchainDigestBoxHtml(onchainDigest, true);
+        const topHeaderHtml = buildUpdateBannerHtml() + buildEventScheduleHtml() + buildOnchainDigestBoxHtml(onchainDigest, true);
         const sportsHtml = buildMonadomSpotlightHtml(monadomSpotlight);
         const dailyFooterHtml = buildDailyCornersHtml(dailyEdition);
         if (!balanced.length) {
@@ -4763,6 +5114,10 @@
         backnumberCache = null;
         monameshiStoryCache = null;
         monameshiStoryError = '';
+        myReaderAnonId = '';
+        myLoginDays = 0;
+        myEventTrusted = false;
+        myPendingEvents = [];
         selectedDailyDate = '';
         archiveGateMessage = '';
         input.value = '';
@@ -4785,8 +5140,475 @@
     }
 
     document.addEventListener('keydown', e => {
-      if (e.key === 'Escape') closeMonameshiStoryModal();
+      if (e.key === 'Escape') {
+        closeMonameshiStoryModal();
+        closeEventRegisterModal();
+      }
     });
+
+    // ============================================================
+    // モナ番組表（モナダム試合・ライブ配信の予定表示・登録・取り消し）
+    // ============================================================
+    const EVENT_CATEGORY_META = {
+      monadom: { label: '⚔️ モナダム', cls: 'is-monadom' },
+      live: { label: '📺 ライブ配信', cls: 'is-live' },
+      event: { label: '🎉 イベント', cls: 'is-event' }
+    };
+
+    function toGcalUtcStamp(dateObj) {
+      const p = (n) => String(n).padStart(2, '0');
+      return dateObj.getUTCFullYear()
+        + p(dateObj.getUTCMonth() + 1)
+        + p(dateObj.getUTCDate())
+        + 'T'
+        + p(dateObj.getUTCHours())
+        + p(dateObj.getUTCMinutes())
+        + p(dateObj.getUTCSeconds())
+        + 'Z';
+    }
+
+    function buildGoogleCalendarUrl(ev) {
+      const start = new Date(ev.startAt);
+      let end = ev.endAt ? new Date(ev.endAt) : new Date(start.getTime() + 3 * 3600 * 1000);
+      if (isNaN(start.getTime())) return '#';
+      if (isNaN(end.getTime()) || end.getTime() <= start.getTime()) {
+        end = new Date(start.getTime() + 3 * 3600 * 1000);
+      }
+      const detailsParts = [];
+      if (ev.organizer) detailsParts.push(`主催・配信: ${ev.organizer}`);
+      if (ev.note) detailsParts.push(ev.note);
+      if (ev.url) detailsParts.push(ev.url);
+      detailsParts.push('出典: The Monacoinic Times モナ番組表');
+      const params = new URLSearchParams({
+        action: 'TEMPLATE',
+        text: ev.title || 'モナコイン予定',
+        dates: `${toGcalUtcStamp(start)}/${toGcalUtcStamp(end)}`,
+        details: detailsParts.join('\n')
+      });
+      if (ev.url) params.set('location', ev.url);
+      return `https://calendar.google.com/calendar/render?${params.toString()}`;
+    }
+
+    function formatEventTimeInfo(startIso, endIso, nowMs = Date.now()) {
+      const start = new Date(startIso);
+      const startMs = start.getTime();
+      if (isNaN(startMs)) return { rangeText: '', statusHtml: '' };
+      let endMs = endIso ? new Date(endIso).getTime() : NaN;
+      if (isNaN(endMs) || endMs <= startMs) {
+        endMs = startMs + 3 * 3600 * 1000;
+      }
+      const jstStart = new Date(startMs + 9 * 3600 * 1000);
+      const jstEnd = new Date(endMs + 9 * 3600 * 1000);
+      const wd = ['日', '月', '火', '水', '木', '金', '土'][jstStart.getUTCDay()];
+      const hhmm = (d) => `${String(d.getUTCHours()).padStart(2, '0')}:${String(d.getUTCMinutes()).padStart(2, '0')}`;
+      const rangeText = `${jstStart.getUTCMonth() + 1}/${jstStart.getUTCDate()}(${wd}) ${hhmm(jstStart)}〜${hhmm(jstEnd)}`;
+
+      let statusHtml = '';
+      if (nowMs >= startMs && nowMs < endMs) {
+        statusHtml = '<span class="schedule-live-badge">● 開催中</span>';
+      } else if (startMs > nowMs) {
+        const diffMin = Math.ceil((startMs - nowMs) / 60000);
+        if (diffMin <= 60) {
+          statusHtml = `<span class="schedule-countdown">あと${diffMin}分</span>`;
+        } else if (diffMin < 24 * 60) {
+          const hrs = Math.floor(diffMin / 60);
+          const mins = diffMin % 60;
+          statusHtml = `<span class="schedule-countdown">あと${hrs}時間${mins ? mins + '分' : ''}</span>`;
+        } else {
+          const days = Math.floor(diffMin / (24 * 60));
+          statusHtml = `<span class="schedule-countdown">あと${days}日</span>`;
+        }
+      }
+      return { rangeText, statusHtml };
+    }
+
+    function filterActiveEvents(list, nowMs = Date.now()) {
+      return (Array.isArray(list) ? list : []).filter(ev => {
+        if (!ev || !ev.id || !ev.title || !ev.startAt) return false;
+        const startMs = new Date(ev.startAt).getTime();
+        if (isNaN(startMs)) return false;
+        let endMs = ev.endAt ? new Date(ev.endAt).getTime() : NaN;
+        if (isNaN(endMs) || endMs <= startMs) endMs = startMs + 3 * 3600 * 1000;
+        return endMs > nowMs;
+      }).sort((a, b) => new Date(a.startAt).getTime() - new Date(b.startAt).getTime());
+    }
+
+    function buildEventScheduleHtml() {
+      const nowMs = Date.now();
+      const pubList = filterActiveEvents(featuredEvents, nowMs);
+      const pendingList = filterActiveEvents(myPendingEvents, nowMs);
+
+      if (!pubList.length && !pendingList.length) {
+        return `
+          <div id="mona-schedule-root" class="schedule-empty-bar" aria-label="モナ番組表">
+            <span class="schedule-empty-label">
+              <span class="schedule-empty-title">◆ モナ番組表</span>
+              <span>現在登録されているモナダム試合・ライブ配信予定はありません</span>
+            </span>
+            <button type="button" class="schedule-add-btn" onclick="openEventRegisterModal()">＋ 予定を登録</button>
+          </div>
+        `;
+      }
+
+      const itemsHtml = pubList.map(ev => {
+        const cat = EVENT_CATEGORY_META[ev.category] || EVENT_CATEGORY_META.event;
+        const ti = formatEventTimeInfo(ev.startAt, ev.endAt, nowMs);
+        const safeHref = ev.url ? safeUrl(ev.url) : '#';
+        const titleHtml = safeHref !== '#'
+          ? `<a href="${escapeAttr(safeHref)}" target="_blank" rel="noopener noreferrer">${escapeHtml(ev.title)} ↗</a>`
+          : escapeHtml(ev.title);
+        const gcalUrl = buildGoogleCalendarUrl(ev);
+        const isOwner = Boolean(myReaderAnonId && ev.ownerHash && myReaderAnonId === ev.ownerHash);
+        const safeIdJs = escapeAttr(String(ev.id).replace(/'/g, ''));
+        return `
+          <div class="schedule-item">
+            <div class="schedule-time-col">
+              <span class="schedule-time-range">${escapeHtml(ti.rangeText)}</span>
+              ${ti.statusHtml}
+            </div>
+            <div class="schedule-main-col">
+              <div class="schedule-meta-row">
+                <span class="schedule-cat-badge ${cat.cls}">${escapeHtml(cat.label)}</span>
+                ${ev.organizer ? `<span>主催・配信：${escapeHtml(ev.organizer)}</span>` : ''}
+              </div>
+              <h3 class="schedule-item-title">${titleHtml}</h3>
+              ${ev.note ? `<p class="schedule-item-note">${escapeHtml(ev.note)}</p>` : ''}
+              <div class="schedule-actions">
+                <a class="schedule-action-link" href="${escapeAttr(gcalUrl)}" target="_blank" rel="noopener noreferrer">📅 Googleカレンダー追加</a>
+                ${isOwner ? `<button type="button" class="schedule-cancel-btn" onclick="cancelScheduledEvent('${safeIdJs}')">× 取り消し</button>` : ''}
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      const pendingHtml = pendingList.length
+        ? `
+          <div class="schedule-pending-box">
+            <div class="schedule-pending-head">⏳ あなたの承認待ちの予定（${pendingList.length}件・管理者確認後に公開）</div>
+            ${pendingList.map(ev => {
+              const ti = formatEventTimeInfo(ev.startAt, ev.endAt, nowMs);
+              const safeIdJs = escapeAttr(String(ev.id).replace(/'/g, ''));
+              return `
+                <div class="schedule-pending-row">
+                  <span>${escapeHtml(ti.rangeText)} ｜ <strong>${escapeHtml(ev.title)}</strong></span>
+                  <button type="button" class="schedule-cancel-btn" onclick="cancelScheduledEvent('${safeIdJs}')">× 取り消し</button>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        `
+        : '';
+
+      return `
+        <section id="mona-schedule-root" class="schedule-box" aria-label="モナ番組表（モナダム・ライブ配信予定）">
+          <div class="schedule-header">
+            <span class="schedule-header-title">◆ モナ番組表<span class="schedule-header-sub">モナダム試合・ライブ配信予定（JST）</span></span>
+            <button type="button" class="schedule-add-btn" onclick="openEventRegisterModal()">＋ 予定を登録</button>
+          </div>
+          ${pubList.length ? `<div class="schedule-list">${itemsHtml}</div>` : '<div style="font-size:0.78rem; color:#5c564f;">現在公開中の予定はありません。</div>'}
+          ${pendingHtml}
+        </section>
+      `;
+    }
+
+    function refreshScheduleWidgetIfVisible() {
+      if (currentType !== 'all') return;
+      const root = document.getElementById('mona-schedule-root');
+      if (root) {
+        root.outerHTML = buildEventScheduleHtml();
+      }
+    }
+
+    function syncEventsIntoFeedCache() {
+      try {
+        const raw = localStorage.getItem(FEED_CACHE_KEY);
+        if (!raw) return;
+        const parsed = JSON.parse(raw);
+        if (!parsed || typeof parsed !== 'object') return;
+        parsed.featuredEvents = featuredEvents;
+        localStorage.setItem(FEED_CACHE_KEY, JSON.stringify(parsed));
+      } catch (_) {}
+    }
+
+    function getDefaultEventStartLocal() {
+      const d = new Date(Date.now() + 60 * 60 * 1000);
+      d.setMinutes(Math.ceil(d.getMinutes() / 15) * 15, 0, 0);
+      const jst = new Date(d.getTime() + 9 * 3600 * 1000);
+      const p = (n) => String(n).padStart(2, '0');
+      return `${jst.getUTCFullYear()}-${p(jst.getUTCMonth() + 1)}-${p(jst.getUTCDate())}T${p(jst.getUTCHours())}:${p(jst.getUTCMinutes())}`;
+    }
+
+    function openEventRegisterModal() {
+      const modal = document.getElementById('event-register-modal');
+      if (!modal) return;
+      eventModalMessage = '';
+      eventModalMessageType = '';
+      renderEventRegisterModalBody();
+      modal.classList.add('is-open');
+    }
+
+    function closeEventRegisterModal() {
+      const modal = document.getElementById('event-register-modal');
+      if (modal) modal.classList.remove('is-open');
+    }
+
+    async function connectWalletForEventModal() {
+      eventModalMessage = 'ウォレット（Mpurse / Monakeys）へ接続中...';
+      eventModalMessageType = '';
+      renderEventRegisterModalBody();
+      try {
+        const addr = String((await requestMpurseAddress()) || '').trim();
+        if (!addr) throw new Error('アドレスを取得できませんでした。');
+        setMmsWalletCookie(addr);
+        const inputEl = document.getElementById('wallet-address');
+        if (inputEl) inputEl.value = addr;
+        eventModalMessage = '';
+        await performReaderCheckin(addr);
+        renderEventRegisterModalBody();
+      } catch (err) {
+        eventModalMessage = (err && err.message) ? err.message : 'ウォレット連携に失敗しました。';
+        eventModalMessageType = 'error';
+        renderEventRegisterModalBody();
+      }
+    }
+
+    function renderEventRegisterModalBody() {
+      const contentEl = document.getElementById('event-modal-content');
+      if (!contentEl) return;
+      const addr = getSavedWalletAddress();
+      const msgHtml = eventModalMessage
+        ? `<div class="event-form-msg${eventModalMessageType === 'error' ? ' is-error' : (eventModalMessageType === 'ok' ? ' is-ok' : '')}">${escapeHtml(eventModalMessage)}</div>`
+        : '';
+
+      if (!addr) {
+        contentEl.innerHTML = `
+          <div style="font-family:system-ui,-apple-system,sans-serif; font-size:0.84rem; line-height:1.65; color:#3f3a35;">
+            <p style="margin:0 0 10px;">モナダムの試合やライブ配信の予定登録には、荒らし防止のため <strong>ウォレット連携（Mpurse / Monakeys）</strong> を使用しています。</p>
+            <div class="event-trust-pill">
+              ・<strong>累計7日以上のログイン実績</strong>、または過去に1度承認されたアドレスは <strong>即時公開</strong> されます。<br>
+              ・初回の場合は管理者の確認後に公開されます。<br>
+              ・生アドレスはシートに保存されず、匿名ハッシュのみで識別します（送金・秘密鍵の取得は一切行いません）。
+            </div>
+            ${msgHtml}
+            <div style="margin-top:12px; display:flex; gap:8px; flex-wrap:wrap;">
+              <button type="button" class="wallet-btn-primary" onclick="connectWalletForEventModal()">ウォレット連携して登録する</button>
+              <button type="button" class="wallet-btn-sub" onclick="closeEventRegisterModal()">閉じる</button>
+            </div>
+          </div>
+        `;
+        return;
+      }
+
+      const trustHtml = myEventTrusted
+        ? `<div class="event-trust-pill is-trusted">✓ <strong>即時公開対象です</strong>（ログイン実績: ${myLoginDays}日）— 登録後すぐに紙面のモナ番組表へ掲載されます。</div>`
+        : `<div class="event-trust-pill is-pending">⏳ <strong>初回承認制での受付になります</strong>（現在ログイン実績: ${myLoginDays}日／累計7日以上ログインまたは1度承認で次回から即時公開）。</div>`;
+
+      const defaultStart = getDefaultEventStartLocal();
+      contentEl.innerHTML = `
+        ${trustHtml}
+        <form class="event-form" onsubmit="submitEventRegistration(event)">
+          <div class="event-form-grid">
+            <div class="event-form-row">
+              <label for="ev-category">カテゴリ *</label>
+              <select id="ev-category" required>
+                <option value="monadom">⚔️ モナダム</option>
+                <option value="live">📺 ライブ配信</option>
+                <option value="event">🎉 イベント・その他</option>
+              </select>
+            </div>
+            <div class="event-form-row">
+              <label for="ev-organizer">主催・配信者名 *（最大30文字）</label>
+              <input id="ev-organizer" type="text" maxlength="30" required placeholder="例：モナコイヌ" />
+            </div>
+          </div>
+          <div class="event-form-row">
+            <label for="ev-title">タイトル *（最大60文字）</label>
+            <input id="ev-title" type="text" maxlength="60" required placeholder="例：第○回モナダム交流戦／年末まったり配信" />
+          </div>
+          <div class="event-form-grid">
+            <div class="event-form-row">
+              <label for="ev-start">開始日時（JST）*</label>
+              <input id="ev-start" type="datetime-local" required value="${escapeAttr(defaultStart)}" />
+            </div>
+            <div class="event-form-row">
+              <label for="ev-duration">終了目安（自動非表示の基準）</label>
+              <select id="ev-duration">
+                <option value="1">開始から1時間</option>
+                <option value="2">開始から2時間</option>
+                <option value="3" selected>開始から3時間（標準）</option>
+                <option value="4">開始から4時間</option>
+                <option value="6">開始から6時間</option>
+              </select>
+            </div>
+          </div>
+          <div class="event-form-row">
+            <label for="ev-url">配信・案内URL（任意・https:// 許可ドメインのみ）</label>
+            <input id="ev-url" type="url" maxlength="300" placeholder="https://www.youtube.com/..." />
+            <div class="event-form-hint">許可ドメイン：YouTube / ツイキャス / Twitch / X / ニコ生 / モナダム・monatoka.com / モナ茶屋 / もなとーく / n-ista.org / note / Discord 等</div>
+          </div>
+          <div class="event-form-row">
+            <label for="ev-note">ひとことメモ（任意・最大120文字）</label>
+            <textarea id="ev-note" maxlength="120" placeholder="参加条件や見どころなどがあれば簡潔にご記入ください"></textarea>
+          </div>
+          <div class="event-form-hint">※1アドレスあたり1日3件まで登録できます。生アドレスは保存せず、匿名ハッシュのみで管理します。終了目安を過ぎると自動で紙面から非表示になります。</div>
+          ${msgHtml}
+          <div class="event-form-submit-row">
+            <button type="button" class="wallet-btn-sub" onclick="closeEventRegisterModal()">閉じる</button>
+            <button type="submit" id="ev-submit-btn" class="schedule-add-btn"${eventFormSubmitting ? ' disabled' : ''}>${eventFormSubmitting ? '送信中…' : '予定を登録する'}</button>
+          </div>
+        </form>
+      `;
+    }
+
+    async function submitEventRegistration(ev) {
+      ev.preventDefault();
+      if (eventFormSubmitting) return;
+      const addr = getSavedWalletAddress();
+      if (!addr) {
+        eventModalMessage = 'ウォレット連携が必要です。';
+        eventModalMessageType = 'error';
+        renderEventRegisterModalBody();
+        return;
+      }
+
+      const category = (document.getElementById('ev-category') || {}).value || 'event';
+      const organizer = String((document.getElementById('ev-organizer') || {}).value || '').trim();
+      const title = String((document.getElementById('ev-title') || {}).value || '').trim();
+      const startLocal = String((document.getElementById('ev-start') || {}).value || '').trim();
+      const durationHours = Number((document.getElementById('ev-duration') || {}).value || 3);
+      const url = String((document.getElementById('ev-url') || {}).value || '').trim();
+      const note = String((document.getElementById('ev-note') || {}).value || '').trim();
+
+      if (!title || !organizer || !startLocal) {
+        eventModalMessage = '必須項目を入力してください。';
+        eventModalMessageType = 'error';
+        renderEventRegisterModalBody();
+        return;
+      }
+      if (url && !/^https:\/\//i.test(url)) {
+        eventModalMessage = 'URLは https:// で始まる許可ドメインのみ入力できます。';
+        eventModalMessageType = 'error';
+        renderEventRegisterModalBody();
+        return;
+      }
+
+      const startAtIso = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(startLocal)
+        ? `${startLocal}:00+09:00`
+        : startLocal;
+
+      eventFormSubmitting = true;
+      const submitBtn = document.getElementById('ev-submit-btn');
+      if (submitBtn) {
+        submitBtn.disabled = true;
+        submitBtn.textContent = '送信中…';
+      }
+
+      try {
+        // GAS Web App は CORS preflight(OPTIONS) 非対応のため必ず text/plain で送信する
+        const res = await fetch(GAS_API_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({
+            action: 'register_event',
+            address: addr,
+            category,
+            title,
+            organizer,
+            startAt: startAtIso,
+            durationHours,
+            url,
+            note
+          })
+        });
+        const data = await res.json();
+        if (!data || !data.ok) {
+          eventModalMessage = (data && data.error) ? data.error : '登録に失敗しました。時間をおいて再度お試しください。';
+          eventModalMessageType = 'error';
+          eventFormSubmitting = false;
+          if (submitBtn) {
+            submitBtn.disabled = false;
+            submitBtn.textContent = '予定を登録する';
+          }
+          const existingMsg = document.querySelector('#event-modal-content .event-form-msg');
+          if (existingMsg) {
+            existingMsg.className = 'event-form-msg is-error';
+            existingMsg.textContent = eventModalMessage;
+          } else {
+            renderEventRegisterModalBody();
+          }
+          return;
+        }
+
+        if (Array.isArray(data.events)) featuredEvents = data.events;
+        if (Array.isArray(data.myPendingEvents)) myPendingEvents = data.myPendingEvents;
+        if (typeof data.anonId === 'string') myReaderAnonId = data.anonId;
+        if (typeof data.loginDays === 'number') myLoginDays = data.loginDays;
+        if (typeof data.eventTrusted === 'boolean') myEventTrusted = data.eventTrusted;
+        syncEventsIntoFeedCache();
+        refreshScheduleWidgetIfVisible();
+
+        eventFormSubmitting = false;
+        const doneText = data.status === 'approved'
+          ? '登録が完了し、モナ番組表に即時公開されました！'
+          : '登録を受け付けました。初回の場合は管理者の確認後に公開されます（番組表の承認待ち欄から確認・取り消しができます）。';
+        const contentEl = document.getElementById('event-modal-content');
+        if (contentEl) {
+          contentEl.innerHTML = `
+            <div class="event-form-msg is-ok" style="margin-bottom:14px;">${escapeHtml(doneText)}</div>
+            <div class="event-form-submit-row">
+              <button type="button" class="schedule-add-btn" onclick="closeEventRegisterModal()">番組表を見る</button>
+            </div>
+          `;
+        }
+      } catch (err) {
+        eventFormSubmitting = false;
+        eventModalMessage = '通信エラーにより登録できませんでした。';
+        eventModalMessageType = 'error';
+        if (submitBtn) {
+          submitBtn.disabled = false;
+          submitBtn.textContent = '予定を登録する';
+        }
+        const existingMsg = document.querySelector('#event-modal-content .event-form-msg');
+        if (existingMsg) {
+          existingMsg.className = 'event-form-msg is-error';
+          existingMsg.textContent = eventModalMessage;
+        } else {
+          renderEventRegisterModalBody();
+        }
+      }
+    }
+
+    async function cancelScheduledEvent(eventId) {
+      const addr = getSavedWalletAddress();
+      if (!addr) {
+        alert('取り消しにはウォレット連携が必要です。');
+        return;
+      }
+      if (!window.confirm('この予定を取り消しますか？')) return;
+      try {
+        const res = await fetch(GAS_API_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({
+            action: 'cancel_event',
+            address: addr,
+            eventId: String(eventId || '')
+          })
+        });
+        const data = await res.json();
+        if (!data || !data.ok) {
+          alert((data && data.error) ? data.error : '取り消しに失敗しました。');
+          return;
+        }
+        if (Array.isArray(data.events)) featuredEvents = data.events;
+        if (Array.isArray(data.myPendingEvents)) myPendingEvents = data.myPendingEvents;
+        syncEventsIntoFeedCache();
+        refreshScheduleWidgetIfVisible();
+      } catch (_) {
+        alert('通信エラーにより取り消しできませんでした。');
+      }
+    }
 
     function getMonameshiCoverImage(story) {
       if (!story) return '';
@@ -5006,6 +5828,7 @@
       featuredYoutube = Array.isArray(data.featuredYoutube) ? data.featuredYoutube : [];
       featuredChronicle = Array.isArray(data.featuredChronicle) ? data.featuredChronicle : [];
       featuredUpdates = Array.isArray(data.featuredUpdates) ? data.featuredUpdates : [];
+      featuredEvents = Array.isArray(data.featuredEvents) ? data.featuredEvents : [];
       topicClusters = Array.isArray(data.topicClusters) ? data.topicClusters : [];
       dailyEdition = data.dailyEdition || null;
       backnumberDates = Array.isArray(data.backnumberDates) ? data.backnumberDates : [];

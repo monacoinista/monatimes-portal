@@ -7,7 +7,8 @@ const MT_SHEETS = {
   reader_stats: 'reader_stats',
   monameshi_lore: 'monameshi_lore',
   monameshi_stories: 'monameshi_stories',
-  admin_summary: 'admin_summary'
+  admin_summary: 'admin_summary',
+  events: 'events'
 };
 
 const MT_PRIORITY_KEYWORDS = ['モナ茶屋', 'もなとーく', 'モナトーク', 'monachaya', 'monatalk'];
@@ -65,17 +66,46 @@ function doGet(e) {
     return mtJsonResponse(mtGetSnapshotOrRefresh('monacard_feed'));
   }
 
-  // 2d. 読者チェックイン（ウォレット連携済み読者の匿名ユニーク集計＋勢いヒートマップ返却）
+  // 2d. 読者チェックイン（ウォレット連携済み読者の匿名ユニーク集計＋勢いヒートマップ＋番組表信頼状態返却）
   if (action === 'reader_checkin') {
     const address = String(params.address || '').trim();
     if (!address || !mtIsValidMonacoinAddress(address)) {
       return mtJsonResponse({ ok: false, error: 'invalid monacoin address' });
     }
     const anonId = mtRecordReaderVisit(address);
+    let eventStatus = { loginDays: 0, eventTrusted: false, myPendingEvents: [] };
+    try {
+      eventStatus = mtGetViewerEventStatus(anonId);
+    } catch (err) {
+      mtAppendLog('event_status_error', String(err.message || err));
+    }
     return mtJsonResponse({
       ok: true,
-      heatmap: mtBuildReaderHeatmap(84, anonId)
+      heatmap: mtBuildReaderHeatmap(84, anonId),
+      anonId,
+      loginDays: eventStatus.loginDays,
+      eventTrusted: eventStatus.eventTrusted,
+      myPendingEvents: eventStatus.myPendingEvents
     });
+  }
+
+  // 2g. モナ番組表（モナダム試合・ライブ配信予定）
+  if (action === 'events') {
+    const address = String(params.address || '').trim();
+    const resObj = {
+      ok: true,
+      events: mtGetLiveEventsCached(),
+      fetchedAt: new Date().toISOString()
+    };
+    if (address && mtIsValidMonacoinAddress(address)) {
+      const anonId = mtHashReaderAddress(address);
+      const evStatus = mtGetViewerEventStatus(anonId);
+      resObj.anonId = anonId;
+      resObj.loginDays = evStatus.loginDays;
+      resObj.eventTrusted = evStatus.eventTrusted;
+      resObj.myPendingEvents = evStatus.myPendingEvents;
+    }
+    return mtJsonResponse(resObj);
   }
 
   // 2e. 朝刊バックナンバー（過去ログ倉庫：ウォレット連携必須）
@@ -163,6 +193,7 @@ function doGet(e) {
     featuredYoutube: frontExtras.featuredYoutube || [],
     featuredChronicle: frontExtras.featuredChronicle || [],
     featuredUpdates: frontExtras.featuredUpdates || [],
+    featuredEvents: mtGetLiveEventsCached(),
     topicClusters: frontExtras.topicClusters || [],
     dailyEdition,
     backnumberDates,
@@ -171,8 +202,31 @@ function doGet(e) {
   });
 }
 
-function doPost() {
-  // 公開Webフォーム経由のソース編集機能は廃止（管理はシート／ローカル環境から実施）
+function doPost(e) {
+  const maintFlag = String(PropertiesService.getScriptProperties().getProperty('MAINTENANCE_MODE') || '').toLowerCase();
+  if (maintFlag === 'true' || maintFlag === '1') {
+    const maintMsg = PropertiesService.getScriptProperties().getProperty('MAINTENANCE_MESSAGE')
+      || 'ただいま紙面・システムのメンテナンス中です。しばらくしてから再読み込みしてください。';
+    return mtJsonResponse({ ok: false, maintenance: true, error: maintMsg });
+  }
+
+  let body = null;
+  try {
+    const raw = e && e.postData && e.postData.contents;
+    if (raw) body = JSON.parse(raw);
+  } catch (_) {
+    return mtJsonResponse({ ok: false, error: 'invalid json payload' });
+  }
+
+  const action = String((body && body.action) || '');
+  if (action === 'register_event') {
+    return mtJsonResponse(mtRegisterEvent(body));
+  }
+  if (action === 'cancel_event') {
+    return mtJsonResponse(mtCancelEvent(body));
+  }
+
+  // 上記以外の公開Webフォーム経由のソース編集機能は廃止（管理はシート／ローカル環境から実施）
   return mtJsonResponse({ ok: false, error: 'method not allowed' });
 }
 
@@ -3286,6 +3340,492 @@ function mtGetReaderHeatmapCached(daysCount) {
     cache.put(key, JSON.stringify(hm), 120);
   } catch (_) {}
   return hm;
+}
+
+// ============================================================
+// モナ番組表（モナダム試合・ライブ配信の予定登録／案A＋7日以上ログイン実績ルール）
+// ============================================================
+const MT_EVENT_CACHE_KEY = 'live_events_v1';
+const MT_EVENT_CACHE_TTL_SEC = 300;
+const MT_EVENT_MIN_LOGIN_DAYS_AUTO_APPROVE = 7;
+const MT_EVENT_MAX_PER_DAY = 3;
+const MT_EVENT_MAX_GLOBAL_PENDING = 20;
+const MT_EVENT_MAX_FUTURE_DAYS = 60;
+const MT_EVENT_DEFAULT_DURATION_MS = 3 * 3600 * 1000;
+const MT_EVENT_MAX_DURATION_MS = 12 * 3600 * 1000;
+const MT_EVENT_HEADERS = [
+  'id', 'status', 'category', 'title', 'start_at', 'end_at',
+  'organizer', 'url', 'note', 'submitter_hash', 'created_at'
+];
+const MT_EVENT_CATEGORIES = ['monadom', 'live', 'event'];
+const MT_EVENT_ALLOWED_DOMAINS = [
+  'youtube.com',
+  'youtu.be',
+  'twitcasting.tv',
+  'twitch.tv',
+  'x.com',
+  'twitter.com',
+  'live.nicovideo.jp',
+  'nicovideo.jp',
+  'monatoka.com',
+  'monachaya.party',
+  'monatalk.com',
+  'n-ista.org',
+  'monaledge.com',
+  'card.mona.jp',
+  'monaparty.me',
+  'wikiwiki.jp',
+  'note.com',
+  'discord.gg',
+  'discord.com'
+];
+
+function mtGetOrCreateEventsSheet() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  let sheet = ss.getSheetByName(MT_SHEETS.events);
+  if (!sheet) {
+    sheet = ss.insertSheet(MT_SHEETS.events);
+    sheet.getRange(1, 1, 1, MT_EVENT_HEADERS.length).setValues([MT_EVENT_HEADERS]);
+  }
+  return sheet;
+}
+
+function mtIsAllowedEventUrl(rawUrl) {
+  const s = String(rawUrl || '').trim();
+  if (!s) return true;
+  if (s.length > 300) return false;
+  if (/[\s<>'"]/.test(s)) return false;
+  const m = s.match(/^https:\/\/([^\/:?#]+)(?::\d+)?(?:[\/?#]|$)/i);
+  if (!m) return false;
+  const authority = m[1];
+  if (authority.indexOf('@') >= 0) return false;
+  const host = authority.toLowerCase().replace(/\.+$/, '');
+  if (!host) return false;
+  return MT_EVENT_ALLOWED_DOMAINS.some(domain => host === domain || host.endsWith('.' + domain));
+}
+
+function mtFormatJstIso(dateObj) {
+  return Utilities.formatDate(dateObj, 'Asia/Tokyo', "yyyy-MM-dd'T'HH:mm:ss'+09:00'");
+}
+
+function mtNormalizeEventIso(val) {
+  if (!val) return '';
+  const d = (val instanceof Date) ? val : new Date(String(val).trim());
+  if (isNaN(d.getTime())) return '';
+  return mtFormatJstIso(d);
+}
+
+function mtStripLeadingQuote(val) {
+  const s = String(val === null || val === undefined ? '' : val);
+  return s.startsWith("'") ? s.slice(1) : s;
+}
+
+function mtCountReaderLoginDays(anonId) {
+  const target = String(anonId || '').trim();
+  if (!target) return 0;
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const sheet = ss.getSheetByName(MT_SHEETS.reader_stats);
+  if (!sheet) return 0;
+  const rows = sheet.getDataRange().getValues();
+  const dateSet = new Set();
+  for (let r = 1; r < rows.length; r++) {
+    const rowAnon = String(rows[r][1] || '').trim();
+    if (rowAnon !== target) continue;
+    const d = mtFormatSheetDateKey(rows[r][0]);
+    if (/^\d{4}-\d{2}-\d{2}$/.test(d)) {
+      dateSet.add(d);
+    }
+  }
+  return dateSet.size;
+}
+
+function mtEvaluateEventSubmitterTrust(anonId, eventsSheet) {
+  const target = String(anonId || '').trim();
+  const sheet = eventsSheet || SpreadsheetApp.getActiveSpreadsheet().getSheetByName(MT_SHEETS.events);
+  const todayJst = mtGetJstDateString(new Date());
+  let isBlocked = false;
+  let priorApprovedCount = 0;
+  let todaySubmittedCount = 0;
+  let globalPendingCount = 0;
+
+  if (sheet) {
+    const rows = sheet.getDataRange().getValues();
+    if (rows.length >= 2) {
+      const headers = rows[0].map(h => String(h || '').trim());
+      const statusIdx = headers.indexOf('status');
+      const subIdx = headers.indexOf('submitter_hash');
+      const createdIdx = headers.indexOf('created_at');
+      for (let r = 1; r < rows.length; r++) {
+        const st = statusIdx >= 0 ? String(rows[r][statusIdx] || '').trim().toLowerCase() : '';
+        const sh = subIdx >= 0 ? String(rows[r][subIdx] || '').trim() : '';
+        if (st === 'pending') globalPendingCount++;
+        if (target && sh === target) {
+          if (st === 'blocked') isBlocked = true;
+          if (st === 'approved') priorApprovedCount++;
+          if (createdIdx >= 0) {
+            const cIso = mtNormalizeEventIso(rows[r][createdIdx]);
+            if (cIso && cIso.slice(0, 10) === todayJst) {
+              todaySubmittedCount++;
+            }
+          }
+        }
+      }
+    }
+  }
+
+  const loginDays = mtCountReaderLoginDays(target);
+  const isTrusted = !isBlocked && (loginDays >= MT_EVENT_MIN_LOGIN_DAYS_AUTO_APPROVE || priorApprovedCount >= 1);
+  return {
+    isBlocked,
+    isTrusted,
+    loginDays,
+    priorApprovedCount,
+    todaySubmittedCount,
+    globalPendingCount
+  };
+}
+
+function mtReadEventsFromSheet(options) {
+  const opts = options || {};
+  const viewerAnonId = String(opts.viewerAnonId || '').trim();
+  const nowMs = typeof opts.nowMs === 'number' ? opts.nowMs : Date.now();
+  const maxStartMs = nowMs + MT_EVENT_MAX_FUTURE_DAYS * 86400 * 1000;
+
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const sheet = opts.sheet || ss.getSheetByName(MT_SHEETS.events);
+  if (!sheet) return { publicEvents: [], myPendingEvents: [] };
+
+  const rows = sheet.getDataRange().getValues();
+  if (rows.length < 2) return { publicEvents: [], myPendingEvents: [] };
+
+  const headers = rows[0].map(h => String(h || '').trim());
+  const idx = (name) => headers.indexOf(name);
+  const idIdx = idx('id');
+  const statusIdx = idx('status');
+  const catIdx = idx('category');
+  const titleIdx = idx('title');
+  const startIdx = idx('start_at');
+  const endIdx = idx('end_at');
+  const orgIdx = idx('organizer');
+  const urlIdx = idx('url');
+  const noteIdx = idx('note');
+  const subIdx = idx('submitter_hash');
+  const createdIdx = idx('created_at');
+
+  const publicEvents = [];
+  const myPendingEvents = [];
+
+  for (let r = 1; r < rows.length; r++) {
+    const status = statusIdx >= 0 ? String(rows[r][statusIdx] || '').trim().toLowerCase() : '';
+    if (status !== 'approved' && status !== 'pending') continue;
+
+    const startIso = startIdx >= 0 ? mtNormalizeEventIso(rows[r][startIdx]) : '';
+    if (!startIso) continue;
+    const startMs = new Date(startIso).getTime();
+    if (isNaN(startMs) || startMs > maxStartMs) continue;
+
+    let endIso = endIdx >= 0 ? mtNormalizeEventIso(rows[r][endIdx]) : '';
+    let endMs = endIso ? new Date(endIso).getTime() : NaN;
+    if (isNaN(endMs) || endMs <= startMs) {
+      endMs = startMs + MT_EVENT_DEFAULT_DURATION_MS;
+      endIso = mtFormatJstIso(new Date(endMs));
+    }
+    if (endMs <= nowMs) continue;
+
+    const ownerHash = subIdx >= 0 ? String(rows[r][subIdx] || '').trim() : '';
+    const rawUrl = urlIdx >= 0 ? mtStripLeadingQuote(rows[r][urlIdx]).trim() : '';
+    const safeEventUrl = (rawUrl && mtIsAllowedEventUrl(rawUrl)) ? rawUrl : '';
+    const catRaw = catIdx >= 0 ? String(rows[r][catIdx] || '').trim().toLowerCase() : 'event';
+    const category = MT_EVENT_CATEGORIES.indexOf(catRaw) >= 0 ? catRaw : 'event';
+
+    const ev = {
+      id: idIdx >= 0 ? String(rows[r][idIdx] || '').trim() : '',
+      category,
+      title: titleIdx >= 0 ? mtStripLeadingQuote(rows[r][titleIdx]).trim() : '',
+      startAt: startIso,
+      endAt: endIso,
+      organizer: orgIdx >= 0 ? mtStripLeadingQuote(rows[r][orgIdx]).trim() : '',
+      url: safeEventUrl,
+      note: noteIdx >= 0 ? mtStripLeadingQuote(rows[r][noteIdx]).trim() : '',
+      ownerHash,
+      createdAt: createdIdx >= 0 ? mtNormalizeEventIso(rows[r][createdIdx]) : ''
+    };
+    if (!ev.id || !ev.title) continue;
+
+    if (status === 'approved') {
+      publicEvents.push(ev);
+    } else if (status === 'pending' && viewerAnonId && ownerHash === viewerAnonId) {
+      myPendingEvents.push(ev);
+    }
+  }
+
+  publicEvents.sort((a, b) => new Date(a.startAt).getTime() - new Date(b.startAt).getTime());
+  myPendingEvents.sort((a, b) => new Date(a.startAt).getTime() - new Date(b.startAt).getTime());
+
+  return {
+    publicEvents: publicEvents.slice(0, 20),
+    myPendingEvents: myPendingEvents.slice(0, 10)
+  };
+}
+
+function mtGetLiveEventsCached() {
+  const cache = CacheService.getScriptCache();
+  const cached = cache.get(MT_EVENT_CACHE_KEY);
+  if (cached) {
+    try {
+      const arr = JSON.parse(cached);
+      if (Array.isArray(arr)) return arr;
+    } catch (_) {}
+  }
+  let events = [];
+  try {
+    events = mtReadEventsFromSheet({}).publicEvents;
+  } catch (err) {
+    mtAppendLog('events_read_error', String(err.message || err));
+  }
+  try {
+    cache.put(MT_EVENT_CACHE_KEY, JSON.stringify(events), MT_EVENT_CACHE_TTL_SEC);
+  } catch (_) {}
+  return events;
+}
+
+function mtInvalidateEventsCache() {
+  try {
+    CacheService.getScriptCache().remove(MT_EVENT_CACHE_KEY);
+  } catch (_) {}
+}
+
+function mtGetViewerEventStatus(anonId) {
+  const trust = mtEvaluateEventSubmitterTrust(anonId);
+  const res = mtReadEventsFromSheet({ viewerAnonId: anonId });
+  return {
+    loginDays: trust.loginDays,
+    eventTrusted: trust.isTrusted,
+    isBlocked: trust.isBlocked,
+    myPendingEvents: res.myPendingEvents
+  };
+}
+
+function mtRegisterEvent(payload) {
+  const p = payload || {};
+  const address = String(p.address || '').trim();
+  if (!address || !mtIsValidMonacoinAddress(address)) {
+    return { ok: false, error: '有効なモナコインアドレス（ウォレット連携）が必要です。' };
+  }
+
+  const category = String(p.category || '').trim().toLowerCase();
+  if (MT_EVENT_CATEGORIES.indexOf(category) < 0) {
+    return { ok: false, error: 'カテゴリを選択してください（モナダム / ライブ配信 / イベント）。' };
+  }
+
+  const title = String(p.title || '').replace(/\s+/g, ' ').trim();
+  if (!title || title.length > 60) {
+    return { ok: false, error: 'タイトルは1〜60文字で入力してください。' };
+  }
+
+  const organizer = String(p.organizer || '').replace(/\s+/g, ' ').trim();
+  if (!organizer || organizer.length > 30) {
+    return { ok: false, error: '主催・配信者名は1〜30文字で入力してください。' };
+  }
+
+  const note = String(p.note || '').replace(/\s+/g, ' ').trim();
+  if (note.length > 120) {
+    return { ok: false, error: 'ひとことメモは120文字以内で入力してください。' };
+  }
+
+  const url = String(p.url || '').trim();
+  if (url && !mtIsAllowedEventUrl(url)) {
+    return {
+      ok: false,
+      error: 'URLは https:// の許可ドメインのみ登録できます（YouTube / ツイキャス / Twitch / X / ニコ生 / モナダム / モナ茶屋 / もなとーく / n-ista.org / Discord 等）。'
+    };
+  }
+
+  const startRaw = String(p.startAt || '').trim();
+  const startDate = new Date(startRaw);
+  const startMs = startDate.getTime();
+  const nowMs = Date.now();
+  if (!startRaw || isNaN(startMs)) {
+    return { ok: false, error: '開始日時を正しく入力してください。' };
+  }
+  if (startMs < nowMs - 60 * 60 * 1000) {
+    return { ok: false, error: '開始日時は現在時刻の1時間前以降を指定してください。' };
+  }
+  if (startMs > nowMs + MT_EVENT_MAX_FUTURE_DAYS * 86400 * 1000) {
+    return { ok: false, error: `開始日時は${MT_EVENT_MAX_FUTURE_DAYS}日以内で指定してください。` };
+  }
+
+  let endMs;
+  const endRaw = String(p.endAt || '').trim();
+  if (endRaw) {
+    const parsedEnd = new Date(endRaw).getTime();
+    if (isNaN(parsedEnd) || parsedEnd <= startMs || parsedEnd > startMs + MT_EVENT_MAX_DURATION_MS) {
+      return { ok: false, error: '終了目安は開始後12時間以内で指定してください。' };
+    }
+    endMs = parsedEnd;
+  } else {
+    const durHoursRaw = Number(p.durationHours);
+    const durHours = (!isNaN(durHoursRaw) && durHoursRaw >= 1 && durHoursRaw <= 6) ? durHoursRaw : 3;
+    endMs = startMs + durHours * 3600 * 1000;
+  }
+
+  const startIso = mtFormatJstIso(new Date(startMs));
+  const endIso = mtFormatJstIso(new Date(endMs));
+  const createdIso = mtFormatJstIso(new Date(nowMs));
+
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(10000)) {
+    return { ok: false, error: '混み合っています。少し待ってから再度お試しください。' };
+  }
+
+  try {
+    // 当日の来訪を先に記録し、7日目の当日でも即時公開対象になれるようにする
+    const anonId = mtRecordReaderVisit(address);
+    const sheet = mtGetOrCreateEventsSheet();
+    const trust = mtEvaluateEventSubmitterTrust(anonId, sheet);
+
+    if (trust.isBlocked) {
+      return { ok: false, error: 'このアドレスからの予定登録は現在制限されています。' };
+    }
+    if (trust.todaySubmittedCount >= MT_EVENT_MAX_PER_DAY) {
+      return { ok: false, error: `本日の登録上限（1日${MT_EVENT_MAX_PER_DAY}件）に達しています。` };
+    }
+    if (!trust.isTrusted && trust.globalPendingCount >= MT_EVENT_MAX_GLOBAL_PENDING) {
+      return { ok: false, error: '現在、承認待ちの予定が混み合っています。少し時間をおいてお試しください。' };
+    }
+
+    // 同一 (anonId, title, startAt) の重複登録を防止
+    const rows = sheet.getDataRange().getValues();
+    if (rows.length >= 2) {
+      const headers = rows[0].map(h => String(h || '').trim());
+      const stIdx = headers.indexOf('status');
+      const tIdx = headers.indexOf('title');
+      const sIdx = headers.indexOf('start_at');
+      const subIdx = headers.indexOf('submitter_hash');
+      for (let r = 1; r < rows.length; r++) {
+        const st = stIdx >= 0 ? String(rows[r][stIdx] || '').trim().toLowerCase() : '';
+        if (st !== 'approved' && st !== 'pending') continue;
+        const sh = subIdx >= 0 ? String(rows[r][subIdx] || '').trim() : '';
+        const tt = tIdx >= 0 ? mtStripLeadingQuote(rows[r][tIdx]).trim() : '';
+        const si = sIdx >= 0 ? mtNormalizeEventIso(rows[r][sIdx]) : '';
+        if (sh === anonId && tt === title && si === startIso) {
+          return { ok: false, error: '同じ日時・タイトルの予定はすでに登録されています。' };
+        }
+      }
+    }
+
+    const eventId = 'ev_' + Utilities.getUuid().replace(/-/g, '').slice(0, 12);
+    const status = trust.isTrusted ? 'approved' : 'pending';
+    const nextRow = sheet.getLastRow() + 1;
+    // Sheetsの自動Date変換を防止するため日時列をテキスト書式に設定
+    sheet.getRange(nextRow, 5, 1, 2).setNumberFormat('@');
+    sheet.getRange(nextRow, 11, 1, 1).setNumberFormat('@');
+    sheet.getRange(nextRow, 1, 1, MT_EVENT_HEADERS.length).setValues([[
+      eventId,
+      status,
+      category,
+      mtSanitizeCell(title),
+      startIso,
+      endIso,
+      mtSanitizeCell(organizer),
+      mtSanitizeCell(url),
+      mtSanitizeCell(note),
+      anonId,
+      createdIso
+    ]]);
+
+    mtInvalidateEventsCache();
+    mtAppendLog('event_register', `id=${eventId} status=${status} cat=${category} loginDays=${trust.loginDays}`);
+
+    const fresh = mtReadEventsFromSheet({ sheet, viewerAnonId: anonId, nowMs });
+    return {
+      ok: true,
+      status,
+      event: {
+        id: eventId,
+        category,
+        title,
+        startAt: startIso,
+        endAt: endIso,
+        organizer,
+        url,
+        note,
+        ownerHash: anonId,
+        createdAt: createdIso
+      },
+      anonId,
+      loginDays: trust.loginDays,
+      eventTrusted: trust.isTrusted,
+      events: fresh.publicEvents,
+      myPendingEvents: fresh.myPendingEvents
+    };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function mtCancelEvent(payload) {
+  const p = payload || {};
+  const address = String(p.address || '').trim();
+  if (!address || !mtIsValidMonacoinAddress(address)) {
+    return { ok: false, error: '有効なモナコインアドレス（ウォレット連携）が必要です。' };
+  }
+  const eventId = String(p.eventId || '').trim();
+  if (!/^ev_[a-f0-9]{12}$/.test(eventId)) {
+    return { ok: false, error: '無効な予定IDです。' };
+  }
+
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(10000)) {
+    return { ok: false, error: '混み合っています。少し待ってから再度お試しください。' };
+  }
+
+  try {
+    const anonId = mtHashReaderAddress(address);
+    const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(MT_SHEETS.events);
+    if (!sheet) {
+      return { ok: false, error: '取り消し可能な予定が見つかりませんでした（登録した本人アドレスでのみ取り消しできます）。' };
+    }
+
+    const rows = sheet.getDataRange().getValues();
+    if (rows.length < 2) {
+      return { ok: false, error: '取り消し可能な予定が見つかりませんでした（登録した本人アドレスでのみ取り消しできます）。' };
+    }
+
+    const headers = rows[0].map(h => String(h || '').trim());
+    const idIdx = headers.indexOf('id');
+    const stIdx = headers.indexOf('status');
+    const subIdx = headers.indexOf('submitter_hash');
+    let targetRow = -1;
+
+    for (let r = rows.length - 1; r >= 1; r--) {
+      const rid = idIdx >= 0 ? String(rows[r][idIdx] || '').trim() : '';
+      const rst = stIdx >= 0 ? String(rows[r][stIdx] || '').trim().toLowerCase() : '';
+      const rsub = subIdx >= 0 ? String(rows[r][subIdx] || '').trim() : '';
+      if (rid === eventId && rsub === anonId && (rst === 'approved' || rst === 'pending')) {
+        targetRow = r + 1;
+        break;
+      }
+    }
+
+    if (targetRow < 0) {
+      return { ok: false, error: '取り消し可能な予定が見つかりませんでした（登録した本人アドレスでのみ取り消しできます）。' };
+    }
+
+    sheet.getRange(targetRow, stIdx + 1).setValue('cancelled');
+    mtInvalidateEventsCache();
+    mtAppendLog('event_cancel', `id=${eventId}`);
+
+    const fresh = mtReadEventsFromSheet({ sheet, viewerAnonId: anonId });
+    return {
+      ok: true,
+      cancelledId: eventId,
+      events: fresh.publicEvents,
+      myPendingEvents: fresh.myPendingEvents
+    };
+  } finally {
+    lock.releaseLock();
+  }
 }
 
 function mtSaveBacknumber(dailyEdition) {
