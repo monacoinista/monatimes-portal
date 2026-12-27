@@ -3353,9 +3353,12 @@ const MT_EVENT_MAX_GLOBAL_PENDING = 20;
 const MT_EVENT_MAX_FUTURE_DAYS = 60;
 const MT_EVENT_DEFAULT_DURATION_MS = 3 * 3600 * 1000;
 const MT_EVENT_MAX_DURATION_MS = 12 * 3600 * 1000;
+const MT_EVENT_MAX_REPEAT_WEEKS = 13;
+const MT_EVENT_MAX_REPEAT_DAYS = 93;
 const MT_EVENT_HEADERS = [
   'id', 'status', 'category', 'title', 'start_at', 'end_at',
-  'organizer', 'url', 'note', 'submitter_hash', 'created_at'
+  'organizer', 'url', 'note', 'submitter_hash', 'created_at',
+  'recurrence', 'repeat_until'
 ];
 const MT_EVENT_CATEGORIES = ['monadom', 'live', 'event'];
 const MT_EVENT_ALLOWED_DOMAINS = [
@@ -3386,8 +3389,57 @@ function mtGetOrCreateEventsSheet() {
   if (!sheet) {
     sheet = ss.insertSheet(MT_SHEETS.events);
     sheet.getRange(1, 1, 1, MT_EVENT_HEADERS.length).setValues([MT_EVENT_HEADERS]);
+    return sheet;
+  }
+  const lastCol = Math.max(0, sheet.getLastColumn());
+  if (lastCol === 0) {
+    sheet.getRange(1, 1, 1, MT_EVENT_HEADERS.length).setValues([MT_EVENT_HEADERS]);
+    return sheet;
+  }
+  const existingHeaders = sheet.getRange(1, 1, 1, lastCol).getValues()[0].map(h => String(h || '').trim());
+  const missing = MT_EVENT_HEADERS.filter(h => existingHeaders.indexOf(h) < 0);
+  if (missing.length > 0) {
+    sheet.getRange(1, lastCol + 1, 1, missing.length).setValues([missing]);
   }
   return sheet;
+}
+
+function mtNormalizeRepeatUntilDate(val) {
+  if (!val) return '';
+  if (val instanceof Date) {
+    return isNaN(val.getTime()) ? '' : mtGetJstDateString(val);
+  }
+  const s = mtStripLeadingQuote(val).trim();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+  const parsed = mtFormatSheetDateKey(s);
+  return /^\d{4}-\d{2}-\d{2}$/.test(parsed) ? parsed : '';
+}
+
+function mtResolveActiveEventOccurrence(startMs, endMs, recurrence, repeatUntilStr, nowMs, maxStartMs) {
+  const durationMs = endMs - startMs;
+  if (durationMs <= 0) return null;
+  if (recurrence !== 'weekly') {
+    if (endMs <= nowMs || startMs > maxStartMs) return null;
+    return { startMs, endMs };
+  }
+  const weekMs = 7 * 86400 * 1000;
+  const capMs = startMs + MT_EVENT_MAX_REPEAT_DAYS * 86400 * 1000;
+  let untilMs = capMs;
+  if (repeatUntilStr && /^\d{4}-\d{2}-\d{2}$/.test(repeatUntilStr)) {
+    const parsedUntil = new Date(`${repeatUntilStr}T23:59:59+09:00`).getTime();
+    if (!isNaN(parsedUntil)) {
+      untilMs = Math.min(parsedUntil, capMs);
+    }
+  }
+  for (let k = 0; k <= MT_EVENT_MAX_REPEAT_WEEKS + 2; k++) {
+    const occStart = startMs + k * weekMs;
+    if (occStart > untilMs) break;
+    const occEnd = occStart + durationMs;
+    if (occEnd > nowMs) {
+      return occStart <= maxStartMs ? { startMs: occStart, endMs: occEnd } : null;
+    }
+  }
+  return null;
 }
 
 function mtIsAllowedEventUrl(rawUrl) {
@@ -3511,6 +3563,8 @@ function mtReadEventsFromSheet(options) {
   const noteIdx = idx('note');
   const subIdx = idx('submitter_hash');
   const createdIdx = idx('created_at');
+  const recIdx = idx('recurrence');
+  const repeatUntilIdx = idx('repeat_until');
 
   const publicEvents = [];
   const myPendingEvents = [];
@@ -3521,16 +3575,26 @@ function mtReadEventsFromSheet(options) {
 
     const startIso = startIdx >= 0 ? mtNormalizeEventIso(rows[r][startIdx]) : '';
     if (!startIso) continue;
-    const startMs = new Date(startIso).getTime();
-    if (isNaN(startMs) || startMs > maxStartMs) continue;
+    const rawStartMs = new Date(startIso).getTime();
+    if (isNaN(rawStartMs)) continue;
 
     let endIso = endIdx >= 0 ? mtNormalizeEventIso(rows[r][endIdx]) : '';
-    let endMs = endIso ? new Date(endIso).getTime() : NaN;
-    if (isNaN(endMs) || endMs <= startMs) {
-      endMs = startMs + MT_EVENT_DEFAULT_DURATION_MS;
-      endIso = mtFormatJstIso(new Date(endMs));
+    let rawEndMs = endIso ? new Date(endIso).getTime() : NaN;
+    if (isNaN(rawEndMs) || rawEndMs <= rawStartMs) {
+      rawEndMs = rawStartMs + MT_EVENT_DEFAULT_DURATION_MS;
     }
-    if (endMs <= nowMs) continue;
+
+    const recRaw = recIdx >= 0 ? String(rows[r][recIdx] || '').trim().toLowerCase() : '';
+    const recurrence = recRaw === 'weekly' ? 'weekly' : '';
+    const repeatUntil = (recurrence === 'weekly' && repeatUntilIdx >= 0)
+      ? mtNormalizeRepeatUntilDate(rows[r][repeatUntilIdx])
+      : '';
+
+    const activeOcc = mtResolveActiveEventOccurrence(rawStartMs, rawEndMs, recurrence, repeatUntil, nowMs, maxStartMs);
+    if (!activeOcc) continue;
+
+    const effectiveStartIso = mtFormatJstIso(new Date(activeOcc.startMs));
+    const effectiveEndIso = mtFormatJstIso(new Date(activeOcc.endMs));
 
     const ownerHash = subIdx >= 0 ? String(rows[r][subIdx] || '').trim() : '';
     const rawUrl = urlIdx >= 0 ? mtStripLeadingQuote(rows[r][urlIdx]).trim() : '';
@@ -3542,13 +3606,15 @@ function mtReadEventsFromSheet(options) {
       id: idIdx >= 0 ? String(rows[r][idIdx] || '').trim() : '',
       category,
       title: titleIdx >= 0 ? mtStripLeadingQuote(rows[r][titleIdx]).trim() : '',
-      startAt: startIso,
-      endAt: endIso,
+      startAt: effectiveStartIso,
+      endAt: effectiveEndIso,
       organizer: orgIdx >= 0 ? mtStripLeadingQuote(rows[r][orgIdx]).trim() : '',
       url: safeEventUrl,
       note: noteIdx >= 0 ? mtStripLeadingQuote(rows[r][noteIdx]).trim() : '',
       ownerHash,
-      createdAt: createdIdx >= 0 ? mtNormalizeEventIso(rows[r][createdIdx]) : ''
+      createdAt: createdIdx >= 0 ? mtNormalizeEventIso(rows[r][createdIdx]) : '',
+      recurrence,
+      repeatUntil
     };
     if (!ev.id || !ev.title) continue;
 
@@ -3673,6 +3739,39 @@ function mtRegisterEvent(payload) {
   const endIso = mtFormatJstIso(new Date(endMs));
   const createdIso = mtFormatJstIso(new Date(nowMs));
 
+  const recRaw = String(p.recurrence || '').trim().toLowerCase();
+  let recurrence = '';
+  let repeatUntil = '';
+  if (recRaw === 'weekly') {
+    recurrence = 'weekly';
+    const hasWeeks = p.repeatWeeks !== undefined && p.repeatWeeks !== null && String(p.repeatWeeks).trim() !== '';
+    const hasUntil = p.repeatUntil !== undefined && p.repeatUntil !== null && String(p.repeatUntil).trim() !== '';
+    if (hasWeeks) {
+      const rw = Number(p.repeatWeeks);
+      if (!Number.isInteger(rw) || rw < 2 || rw > MT_EVENT_MAX_REPEAT_WEEKS) {
+        return { ok: false, error: `毎週繰り返しは2〜${MT_EVENT_MAX_REPEAT_WEEKS}週間（最大約3か月）で指定してください。` };
+      }
+      const untilMs = startMs + (rw - 1) * 7 * 86400 * 1000;
+      repeatUntil = mtGetJstDateString(new Date(untilMs));
+    } else if (hasUntil) {
+      const uStr = String(p.repeatUntil).trim();
+      const startJstDate = startIso.slice(0, 10);
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(uStr) || uStr < startJstDate) {
+        return { ok: false, error: '繰り返しの終了日を正しく指定してください。' };
+      }
+      const untilEndMs = new Date(`${uStr}T23:59:59+09:00`).getTime();
+      if (isNaN(untilEndMs) || untilEndMs > startMs + MT_EVENT_MAX_REPEAT_DAYS * 86400 * 1000) {
+        return { ok: false, error: `毎週繰り返しは最大約3か月（${MT_EVENT_MAX_REPEAT_WEEKS}週間）まで指定できます。` };
+      }
+      repeatUntil = uStr;
+    } else {
+      const untilMs = startMs + (MT_EVENT_MAX_REPEAT_WEEKS - 1) * 7 * 86400 * 1000;
+      repeatUntil = mtGetJstDateString(new Date(untilMs));
+    }
+  } else if (recRaw && recRaw !== 'none') {
+    return { ok: false, error: '繰り返し設定が正しくありません。' };
+  }
+
   const lock = LockService.getScriptLock();
   if (!lock.tryLock(10000)) {
     return { ok: false, error: '混み合っています。少し待ってから再度お試しください。' };
@@ -3720,6 +3819,7 @@ function mtRegisterEvent(payload) {
     // Sheetsの自動Date変換を防止するため日時列をテキスト書式に設定
     sheet.getRange(nextRow, 5, 1, 2).setNumberFormat('@');
     sheet.getRange(nextRow, 11, 1, 1).setNumberFormat('@');
+    sheet.getRange(nextRow, 13, 1, 1).setNumberFormat('@');
     sheet.getRange(nextRow, 1, 1, MT_EVENT_HEADERS.length).setValues([[
       eventId,
       status,
@@ -3731,11 +3831,13 @@ function mtRegisterEvent(payload) {
       mtSanitizeCell(url),
       mtSanitizeCell(note),
       anonId,
-      createdIso
+      createdIso,
+      recurrence,
+      repeatUntil
     ]]);
 
     mtInvalidateEventsCache();
-    mtAppendLog('event_register', `id=${eventId} status=${status} cat=${category} loginDays=${trust.loginDays}`);
+    mtAppendLog('event_register', `id=${eventId} status=${status} cat=${category} rec=${recurrence || 'none'} loginDays=${trust.loginDays}`);
 
     const fresh = mtReadEventsFromSheet({ sheet, viewerAnonId: anonId, nowMs });
     return {
@@ -3751,7 +3853,9 @@ function mtRegisterEvent(payload) {
         url,
         note,
         ownerHash: anonId,
-        createdAt: createdIso
+        createdAt: createdIso,
+        recurrence,
+        repeatUntil
       },
       anonId,
       loginDays: trust.loginDays,

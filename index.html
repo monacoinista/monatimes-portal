@@ -2611,6 +2611,15 @@
     .schedule-cat-badge.is-monadom { background: #8b2635; }
     .schedule-cat-badge.is-live { background: #1f5c2e; }
     .schedule-cat-badge.is-event { background: #7a5219; }
+    .schedule-repeat-badge {
+      display: inline-block;
+      background: #edf2f7;
+      border: 1px solid #b8c7d9;
+      color: #1f3a52;
+      font-size: 0.65rem;
+      font-weight: 700;
+      padding: 0 5px;
+    }
     .schedule-item-title {
       font-size: 0.9rem;
       font-weight: 700;
@@ -5186,6 +5195,12 @@
         details: detailsParts.join('\n')
       });
       if (ev.url) params.set('location', ev.url);
+      if (ev.recurrence === 'weekly' && ev.repeatUntil && /^\d{4}-\d{2}-\d{2}$/.test(ev.repeatUntil)) {
+        const untilDate = new Date(`${ev.repeatUntil}T23:59:59+09:00`);
+        if (!isNaN(untilDate.getTime())) {
+          params.set('recur', `RRULE:FREQ=WEEKLY;UNTIL=${toGcalUtcStamp(untilDate)}`);
+        }
+      }
       return `https://calendar.google.com/calendar/render?${params.toString()}`;
     }
 
@@ -5243,12 +5258,24 @@
           <div id="mona-schedule-root" class="schedule-empty-bar" aria-label="モナ番組表">
             <span class="schedule-empty-label">
               <span class="schedule-empty-title">◆ モナ番組表</span>
-              <span>現在登録されているモナダム試合・ライブ配信予定はありません</span>
+              <span>現在登録されているライブ配信・イベント等の予定はありません</span>
             </span>
             <button type="button" class="schedule-add-btn" onclick="openEventRegisterModal()">＋ 予定を登録</button>
           </div>
         `;
       }
+
+      const formatRepeatBadge = (ev) => {
+        if (ev.recurrence !== 'weekly') return '';
+        const stMs = new Date(ev.startAt).getTime();
+        const wd = isNaN(stMs) ? '' : ['日', '月', '火', '水', '木', '金', '土'][new Date(stMs + 9 * 3600 * 1000).getUTCDay()];
+        let untilLabel = '';
+        if (ev.repeatUntil && /^\d{4}-\d{2}-\d{2}$/.test(ev.repeatUntil)) {
+          const parts = ev.repeatUntil.split('-');
+          untilLabel = `（〜${Number(parts[1])}/${Number(parts[2])}）`;
+        }
+        return `<span class="schedule-repeat-badge">🔁 毎週${wd ? wd + '曜' : ''}${untilLabel}</span>`;
+      };
 
       const itemsHtml = pubList.map(ev => {
         const cat = EVENT_CATEGORY_META[ev.category] || EVENT_CATEGORY_META.event;
@@ -5259,6 +5286,7 @@
           : escapeHtml(ev.title);
         const gcalUrl = buildGoogleCalendarUrl(ev);
         const isOwner = Boolean(myReaderAnonId && ev.ownerHash && myReaderAnonId === ev.ownerHash);
+        const isWeekly = ev.recurrence === 'weekly';
         const safeIdJs = escapeAttr(String(ev.id).replace(/'/g, ''));
         return `
           <div class="schedule-item">
@@ -5269,13 +5297,14 @@
             <div class="schedule-main-col">
               <div class="schedule-meta-row">
                 <span class="schedule-cat-badge ${cat.cls}">${escapeHtml(cat.label)}</span>
+                ${formatRepeatBadge(ev)}
                 ${ev.organizer ? `<span>主催・配信：${escapeHtml(ev.organizer)}</span>` : ''}
               </div>
               <h3 class="schedule-item-title">${titleHtml}</h3>
               ${ev.note ? `<p class="schedule-item-note">${escapeHtml(ev.note)}</p>` : ''}
               <div class="schedule-actions">
                 <a class="schedule-action-link" href="${escapeAttr(gcalUrl)}" target="_blank" rel="noopener noreferrer">📅 Googleカレンダー追加</a>
-                ${isOwner ? `<button type="button" class="schedule-cancel-btn" onclick="cancelScheduledEvent('${safeIdJs}')">× 取り消し</button>` : ''}
+                ${isOwner ? `<button type="button" class="schedule-cancel-btn" onclick="cancelScheduledEvent('${safeIdJs}', ${isWeekly ? 'true' : 'false'})">× 取り消し</button>` : ''}
               </div>
             </div>
           </div>
@@ -5288,11 +5317,12 @@
             <div class="schedule-pending-head">⏳ あなたの承認待ちの予定（${pendingList.length}件・管理者確認後に公開）</div>
             ${pendingList.map(ev => {
               const ti = formatEventTimeInfo(ev.startAt, ev.endAt, nowMs);
+              const isWeekly = ev.recurrence === 'weekly';
               const safeIdJs = escapeAttr(String(ev.id).replace(/'/g, ''));
               return `
                 <div class="schedule-pending-row">
-                  <span>${escapeHtml(ti.rangeText)} ｜ <strong>${escapeHtml(ev.title)}</strong></span>
-                  <button type="button" class="schedule-cancel-btn" onclick="cancelScheduledEvent('${safeIdJs}')">× 取り消し</button>
+                  <span>${escapeHtml(ti.rangeText)}${isWeekly ? ' 🔁 毎週' : ''} ｜ <strong>${escapeHtml(ev.title)}</strong></span>
+                  <button type="button" class="schedule-cancel-btn" onclick="cancelScheduledEvent('${safeIdJs}', ${isWeekly ? 'true' : 'false'})">× 取り消し</button>
                 </div>
               `;
             }).join('')}
@@ -5301,9 +5331,9 @@
         : '';
 
       return `
-        <section id="mona-schedule-root" class="schedule-box" aria-label="モナ番組表（モナダム・ライブ配信予定）">
+        <section id="mona-schedule-root" class="schedule-box" aria-label="モナ番組表（ライブ配信・イベント等の予定）">
           <div class="schedule-header">
-            <span class="schedule-header-title">◆ モナ番組表<span class="schedule-header-sub">モナダム試合・ライブ配信予定（JST）</span></span>
+            <span class="schedule-header-title">◆ モナ番組表<span class="schedule-header-sub">ライブ配信・イベント等の予定（JST）</span></span>
             <button type="button" class="schedule-add-btn" onclick="openEventRegisterModal()">＋ 予定を登録</button>
           </div>
           ${pubList.length ? `<div class="schedule-list">${itemsHtml}</div>` : '<div style="font-size:0.78rem; color:#5c564f;">現在公開中の予定はありません。</div>'}
@@ -5384,7 +5414,7 @@
       if (!addr) {
         contentEl.innerHTML = `
           <div style="font-family:system-ui,-apple-system,sans-serif; font-size:0.84rem; line-height:1.65; color:#3f3a35;">
-            <p style="margin:0 0 10px;">モナダムの試合やライブ配信の予定登録には、荒らし防止のため <strong>ウォレット連携（Mpurse / Monakeys）</strong> を使用しています。</p>
+            <p style="margin:0 0 10px;">ライブ配信・モナダム・イベント等の予定登録には、荒らし防止のため <strong>ウォレット連携（Mpurse / Monakeys）</strong> を使用しています。</p>
             <div class="event-trust-pill">
               ・<strong>累計7日以上のログイン実績</strong>、または過去に1度承認されたアドレスは <strong>即時公開</strong> されます。<br>
               ・初回の場合は管理者の確認後に公開されます。<br>
@@ -5443,6 +5473,16 @@
             </div>
           </div>
           <div class="event-form-row">
+            <label for="ev-repeat">繰り返し登録（毎週開催の定期枠など・最大3か月）</label>
+            <select id="ev-repeat">
+              <option value="none" selected>繰り返しなし（1回のみ）</option>
+              <option value="weekly_4">🔁 毎週この曜日・時刻（約1か月・4回）</option>
+              <option value="weekly_9">🔁 毎週この曜日・時刻（約2か月・9回）</option>
+              <option value="weekly_13">🔁 毎週この曜日・時刻（約3か月・最大13回）</option>
+            </select>
+            <div class="event-form-hint">※毎週繰り返しは最大3か月まで登録でき、直近の次回予定のみ紙面へ自動表示されます（終了後に自動で翌週へ切り替わります）。</div>
+          </div>
+          <div class="event-form-row">
             <label for="ev-url">配信・案内URL（任意・https:// 許可ドメインのみ）</label>
             <input id="ev-url" type="url" maxlength="300" placeholder="https://www.youtube.com/..." />
             <div class="event-form-hint">許可ドメイン：YouTube / ツイキャス / Twitch / X / ニコ生 / モナダム・monatoka.com / モナ茶屋 / もなとーく / n-ista.org / note / Discord 等</div>
@@ -5477,6 +5517,13 @@
       const title = String((document.getElementById('ev-title') || {}).value || '').trim();
       const startLocal = String((document.getElementById('ev-start') || {}).value || '').trim();
       const durationHours = Number((document.getElementById('ev-duration') || {}).value || 3);
+      const repeatVal = String((document.getElementById('ev-repeat') || {}).value || 'none');
+      let recurrence = 'none';
+      let repeatWeeks = null;
+      if (repeatVal.startsWith('weekly_')) {
+        recurrence = 'weekly';
+        repeatWeeks = Number(repeatVal.slice(7));
+      }
       const url = String((document.getElementById('ev-url') || {}).value || '').trim();
       const note = String((document.getElementById('ev-note') || {}).value || '').trim();
 
@@ -5517,6 +5564,8 @@
             organizer,
             startAt: startAtIso,
             durationHours,
+            recurrence,
+            repeatWeeks,
             url,
             note
           })
@@ -5579,13 +5628,16 @@
       }
     }
 
-    async function cancelScheduledEvent(eventId) {
+    async function cancelScheduledEvent(eventId, isWeekly = false) {
       const addr = getSavedWalletAddress();
       if (!addr) {
         alert('取り消しにはウォレット連携が必要です。');
         return;
       }
-      if (!window.confirm('この予定を取り消しますか？')) return;
+      const confirmMsg = isWeekly
+        ? 'この毎週繰り返し予定を取り消しますか？（以降の繰り返し分もすべて非表示になります）'
+        : 'この予定を取り消しますか？';
+      if (!window.confirm(confirmMsg)) return;
       try {
         const res = await fetch(GAS_API_URL, {
           method: 'POST',
