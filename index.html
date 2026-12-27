@@ -2671,31 +2671,6 @@
       background: #fdf2f3;
       border-color: #8b2635;
     }
-    .schedule-pending-box {
-      margin-top: 10px;
-      padding: 8px 10px;
-      border: 1px dashed #b88a32;
-      background: #fffaf0;
-      font-size: 0.74rem;
-    }
-    .schedule-pending-head {
-      font-weight: 700;
-      color: #7a5219;
-      margin-bottom: 5px;
-    }
-    .schedule-pending-row {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      flex-wrap: wrap;
-      gap: 6px;
-      padding-top: 4px;
-      border-top: 1px dotted #e2c992;
-    }
-    .schedule-pending-row:first-of-type {
-      padding-top: 0;
-      border-top: none;
-    }
     .event-trust-pill {
       font-family: system-ui, -apple-system, sans-serif;
       font-size: 0.76rem;
@@ -3031,8 +3006,10 @@
     let featuredEvents = [];
     let myReaderAnonId = '';
     let myLoginDays = 0;
-    let myEventTrusted = false;
-    let myPendingEvents = [];
+    let myEventEligible = false;
+    let myHeldAssets = null;
+    let myEligibleReason = '';
+    let eventEligibilityChecking = false;
     let eventFormSubmitting = false;
     let eventModalMessage = '';
     let eventModalMessageType = '';
@@ -4115,8 +4092,9 @@
             if (data.heatmap) readerHeatmap = data.heatmap;
             if (typeof data.anonId === 'string') myReaderAnonId = data.anonId;
             if (typeof data.loginDays === 'number') myLoginDays = data.loginDays;
-            if (typeof data.eventTrusted === 'boolean') myEventTrusted = data.eventTrusted;
-            if (Array.isArray(data.myPendingEvents)) myPendingEvents = data.myPendingEvents;
+            if (typeof data.eventEligible === 'boolean') myEventEligible = data.eventEligible;
+            else if (typeof data.eventTrusted === 'boolean') myEventEligible = data.eventTrusted;
+            if (typeof data.eligibleReason === 'string') myEligibleReason = data.eligibleReason;
             rerenderDailyWidgets();
             refreshScheduleWidgetIfVisible();
           }
@@ -5125,8 +5103,10 @@
         monameshiStoryError = '';
         myReaderAnonId = '';
         myLoginDays = 0;
-        myEventTrusted = false;
-        myPendingEvents = [];
+        myEventEligible = false;
+        myHeldAssets = null;
+        myEligibleReason = '';
+        eventEligibilityChecking = false;
         selectedDailyDate = '';
         archiveGateMessage = '';
         input.value = '';
@@ -5251,9 +5231,8 @@
     function buildEventScheduleHtml() {
       const nowMs = Date.now();
       const pubList = filterActiveEvents(featuredEvents, nowMs);
-      const pendingList = filterActiveEvents(myPendingEvents, nowMs);
 
-      if (!pubList.length && !pendingList.length) {
+      if (!pubList.length) {
         return `
           <div id="mona-schedule-root" class="schedule-empty-bar" aria-label="モナ番組表">
             <span class="schedule-empty-label">
@@ -5311,33 +5290,13 @@
         `;
       }).join('');
 
-      const pendingHtml = pendingList.length
-        ? `
-          <div class="schedule-pending-box">
-            <div class="schedule-pending-head">⏳ あなたの承認待ちの予定（${pendingList.length}件・管理者確認後に公開）</div>
-            ${pendingList.map(ev => {
-              const ti = formatEventTimeInfo(ev.startAt, ev.endAt, nowMs);
-              const isWeekly = ev.recurrence === 'weekly';
-              const safeIdJs = escapeAttr(String(ev.id).replace(/'/g, ''));
-              return `
-                <div class="schedule-pending-row">
-                  <span>${escapeHtml(ti.rangeText)}${isWeekly ? ' 🔁 毎週' : ''} ｜ <strong>${escapeHtml(ev.title)}</strong></span>
-                  <button type="button" class="schedule-cancel-btn" onclick="cancelScheduledEvent('${safeIdJs}', ${isWeekly ? 'true' : 'false'})">× 取り消し</button>
-                </div>
-              `;
-            }).join('')}
-          </div>
-        `
-        : '';
-
       return `
         <section id="mona-schedule-root" class="schedule-box" aria-label="モナ番組表（ライブ配信・イベント等の予定）">
           <div class="schedule-header">
             <span class="schedule-header-title">◆ モナ番組表<span class="schedule-header-sub">ライブ配信・イベント等の予定（JST）</span></span>
             <button type="button" class="schedule-add-btn" onclick="openEventRegisterModal()">＋ 予定を登録</button>
           </div>
-          ${pubList.length ? `<div class="schedule-list">${itemsHtml}</div>` : '<div style="font-size:0.78rem; color:#5c564f;">現在公開中の予定はありません。</div>'}
-          ${pendingHtml}
+          <div class="schedule-list">${itemsHtml}</div>
         </section>
       `;
     }
@@ -5376,11 +5335,49 @@
       eventModalMessageType = '';
       renderEventRegisterModalBody();
       modal.classList.add('is-open');
+      const addr = getSavedWalletAddress();
+      if (addr && (!myEventEligible || (myHeldAssets === null && myLoginDays < 7))) {
+        checkEventEligibilityForModal(addr);
+      }
     }
 
     function closeEventRegisterModal() {
       const modal = document.getElementById('event-register-modal');
       if (modal) modal.classList.remove('is-open');
+    }
+
+    async function checkEventEligibilityForModal(addr) {
+      const target = String(addr || '').trim();
+      if (!target || eventEligibilityChecking) return;
+      eventEligibilityChecking = true;
+      eventModalMessage = '';
+      renderEventRegisterModalBody();
+      try {
+        const res = await fetch(`${GAS_API_URL}?action=events&address=${encodeURIComponent(target)}`);
+        const data = await res.json();
+        if (data && data.ok) {
+          if (Array.isArray(data.events)) {
+            featuredEvents = data.events;
+            syncEventsIntoFeedCache();
+            refreshScheduleWidgetIfVisible();
+          }
+          if (typeof data.anonId === 'string') myReaderAnonId = data.anonId;
+          if (typeof data.loginDays === 'number') myLoginDays = data.loginDays;
+          if (typeof data.heldAssets === 'number' || data.heldAssets === null) myHeldAssets = data.heldAssets;
+          if (typeof data.eventEligible === 'boolean') myEventEligible = data.eventEligible;
+          else if (typeof data.eventTrusted === 'boolean') myEventEligible = data.eventTrusted;
+          if (typeof data.eligibleReason === 'string') myEligibleReason = data.eligibleReason;
+        } else {
+          eventModalMessage = '登録資格の確認に失敗しました。しばらく待ってから再度お試しください。';
+          eventModalMessageType = 'error';
+        }
+      } catch (_) {
+        eventModalMessage = '通信エラーにより登録資格を確認できませんでした。';
+        eventModalMessageType = 'error';
+      } finally {
+        eventEligibilityChecking = false;
+        renderEventRegisterModalBody();
+      }
     }
 
     async function connectWalletForEventModal() {
@@ -5395,7 +5392,11 @@
         if (inputEl) inputEl.value = addr;
         eventModalMessage = '';
         await performReaderCheckin(addr);
-        renderEventRegisterModalBody();
+        if (!myEventEligible) {
+          await checkEventEligibilityForModal(addr);
+        } else {
+          renderEventRegisterModalBody();
+        }
       } catch (err) {
         eventModalMessage = (err && err.message) ? err.message : 'ウォレット連携に失敗しました。';
         eventModalMessageType = 'error';
@@ -5416,8 +5417,7 @@
           <div style="font-family:system-ui,-apple-system,sans-serif; font-size:0.84rem; line-height:1.65; color:#3f3a35;">
             <p style="margin:0 0 10px;">ライブ配信・モナダム・イベント等の予定登録には、荒らし防止のため <strong>ウォレット連携（Mpurse / Monakeys）</strong> を使用しています。</p>
             <div class="event-trust-pill">
-              ・<strong>累計7日以上のログイン実績</strong>、または過去に1度承認されたアドレスは <strong>即時公開</strong> されます。<br>
-              ・初回の場合は管理者の確認後に公開されます。<br>
+              ・<strong>累計7日以上のログイン実績</strong>、または <strong>モナカード／モナパトークン5種類以上の保有</strong> で登録でき、登録後すぐに紙面へ公開されます（初回審査なし）。<br>
               ・生アドレスはシートに保存されず、匿名ハッシュのみで識別します（送金・秘密鍵の取得は一切行いません）。
             </div>
             ${msgHtml}
@@ -5430,9 +5430,47 @@
         return;
       }
 
-      const trustHtml = myEventTrusted
-        ? `<div class="event-trust-pill is-trusted">✓ <strong>即時公開対象です</strong>（ログイン実績: ${myLoginDays}日）— 登録後すぐに紙面のモナ番組表へ掲載されます。</div>`
-        : `<div class="event-trust-pill is-pending">⏳ <strong>初回承認制での受付になります</strong>（現在ログイン実績: ${myLoginDays}日／累計7日以上ログインまたは1度承認で次回から即時公開）。</div>`;
+      if (eventEligibilityChecking) {
+        contentEl.innerHTML = `
+          <div class="event-trust-pill">
+            登録資格（ログイン日数・モナカード／モナパトークン保有数）を確認中…
+          </div>
+          <div class="event-form-submit-row">
+            <button type="button" class="wallet-btn-sub" onclick="closeEventRegisterModal()">閉じる</button>
+          </div>
+        `;
+        return;
+      }
+
+      if (!myEventEligible) {
+        const isBlocked = myEligibleReason === 'blocked';
+        const heldLabel = (myHeldAssets === null || myHeldAssets < 0)
+          ? '確認失敗（一時エラー）'
+          : `${myHeldAssets}種類 / 5種類`;
+        const boxBody = isBlocked
+          ? 'このアドレスからの予定登録は現在制限されています。'
+          : `予定登録には、以下のいずれかの条件を満たす必要があります。<br>・累計ログイン実績：<strong>${myLoginDays}日 / 7日</strong><br>・モナカード／モナパトークン保有：<strong>${escapeHtml(heldLabel)}</strong><br><span style="font-size:0.72rem; color:#6b5a49;">※どちらかを満たすと、自動で登録フォームが開きます（初回審査なし・即時公開）。</span>`;
+        const retryBtn = !isBlocked
+          ? `<button type="button" class="wallet-btn-primary" onclick="checkEventEligibilityForModal(getSavedWalletAddress())">再確認する</button>`
+          : '';
+        contentEl.innerHTML = `
+          <div class="event-trust-pill is-pending">
+            🔒 <strong>${isBlocked ? '登録が制限されています' : '現在は予定登録の条件を満たしていません'}</strong><br>
+            ${boxBody}
+          </div>
+          ${msgHtml}
+          <div class="event-form-submit-row">
+            ${retryBtn}
+            <button type="button" class="wallet-btn-sub" onclick="closeEventRegisterModal()">閉じる</button>
+          </div>
+        `;
+        return;
+      }
+
+      const reasonText = myEligibleReason === 'held_assets' && myHeldAssets !== null && myHeldAssets >= 0
+        ? `モナカード／トークン保有: ${myHeldAssets}種類`
+        : `ログイン実績: ${myLoginDays}日`;
+      const trustHtml = `<div class="event-trust-pill is-trusted">✓ <strong>登録対象です</strong>（${escapeHtml(reasonText)}）— 登録後すぐに紙面のモナ番組表へ公開されます。</div>`;
 
       const defaultStart = getDefaultEventStartLocal();
       contentEl.innerHTML = `
@@ -5590,17 +5628,17 @@
         }
 
         if (Array.isArray(data.events)) featuredEvents = data.events;
-        if (Array.isArray(data.myPendingEvents)) myPendingEvents = data.myPendingEvents;
         if (typeof data.anonId === 'string') myReaderAnonId = data.anonId;
         if (typeof data.loginDays === 'number') myLoginDays = data.loginDays;
-        if (typeof data.eventTrusted === 'boolean') myEventTrusted = data.eventTrusted;
+        if (typeof data.heldAssets === 'number' || data.heldAssets === null) myHeldAssets = data.heldAssets;
+        if (typeof data.eventEligible === 'boolean') myEventEligible = data.eventEligible;
+        else if (typeof data.eventTrusted === 'boolean') myEventEligible = data.eventTrusted;
+        if (typeof data.eligibleReason === 'string') myEligibleReason = data.eligibleReason;
         syncEventsIntoFeedCache();
         refreshScheduleWidgetIfVisible();
 
         eventFormSubmitting = false;
-        const doneText = data.status === 'approved'
-          ? '登録が完了し、モナ番組表に即時公開されました！'
-          : '登録を受け付けました。初回の場合は管理者の確認後に公開されます（番組表の承認待ち欄から確認・取り消しができます）。';
+        const doneText = '登録が完了し、モナ番組表に即時公開されました！';
         const contentEl = document.getElementById('event-modal-content');
         if (contentEl) {
           contentEl.innerHTML = `
@@ -5654,7 +5692,6 @@
           return;
         }
         if (Array.isArray(data.events)) featuredEvents = data.events;
-        if (Array.isArray(data.myPendingEvents)) myPendingEvents = data.myPendingEvents;
         syncEventsIntoFeedCache();
         refreshScheduleWidgetIfVisible();
       } catch (_) {

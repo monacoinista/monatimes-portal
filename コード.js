@@ -66,16 +66,16 @@ function doGet(e) {
     return mtJsonResponse(mtGetSnapshotOrRefresh('monacard_feed'));
   }
 
-  // 2d. 読者チェックイン（ウォレット連携済み読者の匿名ユニーク集計＋勢いヒートマップ＋番組表信頼状態返却）
+  // 2d. 読者チェックイン（ウォレット連携済み読者の匿名ユニーク集計＋勢いヒートマップ＋番組表資格状態返却）
   if (action === 'reader_checkin') {
     const address = String(params.address || '').trim();
     if (!address || !mtIsValidMonacoinAddress(address)) {
       return mtJsonResponse({ ok: false, error: 'invalid monacoin address' });
     }
     const anonId = mtRecordReaderVisit(address);
-    let eventStatus = { loginDays: 0, eventTrusted: false, myPendingEvents: [] };
+    let eventStatus = { loginDays: 0, eventEligible: false, heldAssets: null, eligibleReason: 'ineligible' };
     try {
-      eventStatus = mtGetViewerEventStatus(anonId);
+      eventStatus = mtGetViewerEventStatus(anonId, { checkAssets: false });
     } catch (err) {
       mtAppendLog('event_status_error', String(err.message || err));
     }
@@ -84,12 +84,13 @@ function doGet(e) {
       heatmap: mtBuildReaderHeatmap(84, anonId),
       anonId,
       loginDays: eventStatus.loginDays,
-      eventTrusted: eventStatus.eventTrusted,
-      myPendingEvents: eventStatus.myPendingEvents
+      eventEligible: eventStatus.eventEligible,
+      eventTrusted: eventStatus.eventEligible,
+      eligibleReason: eventStatus.eligibleReason
     });
   }
 
-  // 2g. モナ番組表（モナダム試合・ライブ配信予定）
+  // 2g. モナ番組表（ライブ配信・モナダム・イベント予定）
   if (action === 'events') {
     const address = String(params.address || '').trim();
     const resObj = {
@@ -99,11 +100,13 @@ function doGet(e) {
     };
     if (address && mtIsValidMonacoinAddress(address)) {
       const anonId = mtHashReaderAddress(address);
-      const evStatus = mtGetViewerEventStatus(anonId);
+      const evStatus = mtGetViewerEventStatus(anonId, { address, checkAssets: true });
       resObj.anonId = anonId;
       resObj.loginDays = evStatus.loginDays;
-      resObj.eventTrusted = evStatus.eventTrusted;
-      resObj.myPendingEvents = evStatus.myPendingEvents;
+      resObj.heldAssets = evStatus.heldAssets;
+      resObj.eventEligible = evStatus.eventEligible;
+      resObj.eventTrusted = evStatus.eventEligible;
+      resObj.eligibleReason = evStatus.eligibleReason;
     }
     return mtJsonResponse(resObj);
   }
@@ -3348,8 +3351,9 @@ function mtGetReaderHeatmapCached(daysCount) {
 const MT_EVENT_CACHE_KEY = 'live_events_v1';
 const MT_EVENT_CACHE_TTL_SEC = 300;
 const MT_EVENT_MIN_LOGIN_DAYS_AUTO_APPROVE = 7;
+const MT_EVENT_MIN_HELD_ASSETS_AUTO_APPROVE = 5;
+const MT_EVENT_HELD_CACHE_TTL_SEC = 600;
 const MT_EVENT_MAX_PER_DAY = 3;
-const MT_EVENT_MAX_GLOBAL_PENDING = 20;
 const MT_EVENT_MAX_FUTURE_DAYS = 60;
 const MT_EVENT_DEFAULT_DURATION_MS = 3 * 3600 * 1000;
 const MT_EVENT_MAX_DURATION_MS = 12 * 3600 * 1000;
@@ -3491,14 +3495,59 @@ function mtCountReaderLoginDays(anonId) {
   return dateSet.size;
 }
 
-function mtEvaluateEventSubmitterTrust(anonId, eventsSheet) {
+function mtFetchHeldAssetCountCached(address) {
+  const addr = String(address || '').trim();
+  if (!addr || !mtIsValidMonacoinAddress(addr)) return -1;
+  const cache = CacheService.getScriptCache();
+  const cacheKey = 'event_held_v1_' + mtHashReaderAddress(addr);
+  const cached = cache.get(cacheKey);
+  if (cached !== null && cached !== undefined && cached !== '') {
+    const parsed = Number(cached);
+    if (!isNaN(parsed) && parsed >= 0) return parsed;
+  }
+
+  const encoded = encodeURIComponent(addr);
+  let heldCount = -1;
+
+  // 1. mpchain.info（最軽量: assets.held）
+  try {
+    const res = UrlFetchApp.fetch('https://mpchain.info/api/address/' + encoded, { muteHttpExceptions: true });
+    if (res.getResponseCode() === 200) {
+      const json = JSON.parse(res.getContentText() || '{}');
+      if (json && json.assets && typeof json.assets.held === 'number' && json.assets.held >= 0) {
+        heldCount = Math.floor(json.assets.held);
+      }
+    }
+  } catch (_) {}
+
+  // 2. フォールバック: Monapablock v2 balances result_count
+  if (heldCount < 0) {
+    try {
+      const res2 = UrlFetchApp.fetch('https://mb.monachaya.party/v2/addresses/' + encoded + '/balances?limit=1', { muteHttpExceptions: true });
+      if (res2.getResponseCode() === 200) {
+        const json2 = JSON.parse(res2.getContentText() || '{}');
+        if (json2 && typeof json2.result_count === 'number' && json2.result_count >= 0) {
+          heldCount = Math.floor(json2.result_count);
+        }
+      }
+    } catch (_) {}
+  }
+
+  if (heldCount >= 0) {
+    try {
+      cache.put(cacheKey, String(heldCount), MT_EVENT_HELD_CACHE_TTL_SEC);
+    } catch (_) {}
+  }
+  return heldCount;
+}
+
+function mtEvaluateEventSubmitterTrust(anonId, eventsSheet, options) {
+  const opts = options || {};
   const target = String(anonId || '').trim();
   const sheet = eventsSheet || SpreadsheetApp.getActiveSpreadsheet().getSheetByName(MT_SHEETS.events);
   const todayJst = mtGetJstDateString(new Date());
   let isBlocked = false;
-  let priorApprovedCount = 0;
   let todaySubmittedCount = 0;
-  let globalPendingCount = 0;
 
   if (sheet) {
     const rows = sheet.getDataRange().getValues();
@@ -3510,10 +3559,8 @@ function mtEvaluateEventSubmitterTrust(anonId, eventsSheet) {
       for (let r = 1; r < rows.length; r++) {
         const st = statusIdx >= 0 ? String(rows[r][statusIdx] || '').trim().toLowerCase() : '';
         const sh = subIdx >= 0 ? String(rows[r][subIdx] || '').trim() : '';
-        if (st === 'pending') globalPendingCount++;
         if (target && sh === target) {
           if (st === 'blocked') isBlocked = true;
-          if (st === 'approved') priorApprovedCount++;
           if (createdIdx >= 0) {
             const cIso = mtNormalizeEventIso(rows[r][createdIdx]);
             if (cIso && cIso.slice(0, 10) === todayJst) {
@@ -3526,29 +3573,43 @@ function mtEvaluateEventSubmitterTrust(anonId, eventsSheet) {
   }
 
   const loginDays = mtCountReaderLoginDays(target);
-  const isTrusted = !isBlocked && (loginDays >= MT_EVENT_MIN_LOGIN_DAYS_AUTO_APPROVE || priorApprovedCount >= 1);
+  let heldAssets = null;
+  if (opts.checkAssets === true && !isBlocked && loginDays < MT_EVENT_MIN_LOGIN_DAYS_AUTO_APPROVE && opts.address) {
+    heldAssets = mtFetchHeldAssetCountCached(opts.address);
+  }
+
+  let eligibleReason = 'ineligible';
+  if (isBlocked) {
+    eligibleReason = 'blocked';
+  } else if (loginDays >= MT_EVENT_MIN_LOGIN_DAYS_AUTO_APPROVE) {
+    eligibleReason = 'login_days';
+  } else if (typeof heldAssets === 'number' && heldAssets >= MT_EVENT_MIN_HELD_ASSETS_AUTO_APPROVE) {
+    eligibleReason = 'held_assets';
+  }
+
+  const isEligible = !isBlocked && (eligibleReason === 'login_days' || eligibleReason === 'held_assets');
   return {
     isBlocked,
-    isTrusted,
+    isEligible,
+    isTrusted: isEligible,
+    eligibleReason,
     loginDays,
-    priorApprovedCount,
-    todaySubmittedCount,
-    globalPendingCount
+    heldAssets,
+    todaySubmittedCount
   };
 }
 
 function mtReadEventsFromSheet(options) {
   const opts = options || {};
-  const viewerAnonId = String(opts.viewerAnonId || '').trim();
   const nowMs = typeof opts.nowMs === 'number' ? opts.nowMs : Date.now();
   const maxStartMs = nowMs + MT_EVENT_MAX_FUTURE_DAYS * 86400 * 1000;
 
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   const sheet = opts.sheet || ss.getSheetByName(MT_SHEETS.events);
-  if (!sheet) return { publicEvents: [], myPendingEvents: [] };
+  if (!sheet) return { publicEvents: [] };
 
   const rows = sheet.getDataRange().getValues();
-  if (rows.length < 2) return { publicEvents: [], myPendingEvents: [] };
+  if (rows.length < 2) return { publicEvents: [] };
 
   const headers = rows[0].map(h => String(h || '').trim());
   const idx = (name) => headers.indexOf(name);
@@ -3567,11 +3628,10 @@ function mtReadEventsFromSheet(options) {
   const repeatUntilIdx = idx('repeat_until');
 
   const publicEvents = [];
-  const myPendingEvents = [];
 
   for (let r = 1; r < rows.length; r++) {
     const status = statusIdx >= 0 ? String(rows[r][statusIdx] || '').trim().toLowerCase() : '';
-    if (status !== 'approved' && status !== 'pending') continue;
+    if (status !== 'approved') continue;
 
     const startIso = startIdx >= 0 ? mtNormalizeEventIso(rows[r][startIdx]) : '';
     if (!startIso) continue;
@@ -3617,20 +3677,13 @@ function mtReadEventsFromSheet(options) {
       repeatUntil
     };
     if (!ev.id || !ev.title) continue;
-
-    if (status === 'approved') {
-      publicEvents.push(ev);
-    } else if (status === 'pending' && viewerAnonId && ownerHash === viewerAnonId) {
-      myPendingEvents.push(ev);
-    }
+    publicEvents.push(ev);
   }
 
   publicEvents.sort((a, b) => new Date(a.startAt).getTime() - new Date(b.startAt).getTime());
-  myPendingEvents.sort((a, b) => new Date(a.startAt).getTime() - new Date(b.startAt).getTime());
 
   return {
-    publicEvents: publicEvents.slice(0, 20),
-    myPendingEvents: myPendingEvents.slice(0, 10)
+    publicEvents: publicEvents.slice(0, 20)
   };
 }
 
@@ -3661,14 +3714,19 @@ function mtInvalidateEventsCache() {
   } catch (_) {}
 }
 
-function mtGetViewerEventStatus(anonId) {
-  const trust = mtEvaluateEventSubmitterTrust(anonId);
-  const res = mtReadEventsFromSheet({ viewerAnonId: anonId });
+function mtGetViewerEventStatus(anonId, options) {
+  const opts = options || {};
+  const trust = mtEvaluateEventSubmitterTrust(anonId, null, {
+    address: opts.address || '',
+    checkAssets: opts.checkAssets === true
+  });
   return {
     loginDays: trust.loginDays,
-    eventTrusted: trust.isTrusted,
-    isBlocked: trust.isBlocked,
-    myPendingEvents: res.myPendingEvents
+    heldAssets: trust.heldAssets,
+    eventEligible: trust.isEligible,
+    eventTrusted: trust.isEligible,
+    eligibleReason: trust.eligibleReason,
+    isBlocked: trust.isBlocked
   };
 }
 
@@ -3781,16 +3839,25 @@ function mtRegisterEvent(payload) {
     // 当日の来訪を先に記録し、7日目の当日でも即時公開対象になれるようにする
     const anonId = mtRecordReaderVisit(address);
     const sheet = mtGetOrCreateEventsSheet();
-    const trust = mtEvaluateEventSubmitterTrust(anonId, sheet);
+    const trust = mtEvaluateEventSubmitterTrust(anonId, sheet, { address, checkAssets: true });
 
     if (trust.isBlocked) {
       return { ok: false, error: 'このアドレスからの予定登録は現在制限されています。' };
     }
+    if (!trust.isEligible) {
+      if (typeof trust.heldAssets === 'number' && trust.heldAssets < 0) {
+        return {
+          ok: false,
+          error: '保有モナカード数の確認に失敗しました。しばらく待ってから再度お試しください（累計7日以上のログイン実績がある場合はそのまま登録できます）。'
+        };
+      }
+      return {
+        ok: false,
+        error: `予定登録には「累計${MT_EVENT_MIN_LOGIN_DAYS_AUTO_APPROVE}日以上のログイン実績」または「モナカード／モナパトークン${MT_EVENT_MIN_HELD_ASSETS_AUTO_APPROVE}種類以上の保有」が必要です（現在：ログイン${trust.loginDays}日・保有${trust.heldAssets === null ? 0 : trust.heldAssets}種類）。`
+      };
+    }
     if (trust.todaySubmittedCount >= MT_EVENT_MAX_PER_DAY) {
       return { ok: false, error: `本日の登録上限（1日${MT_EVENT_MAX_PER_DAY}件）に達しています。` };
-    }
-    if (!trust.isTrusted && trust.globalPendingCount >= MT_EVENT_MAX_GLOBAL_PENDING) {
-      return { ok: false, error: '現在、承認待ちの予定が混み合っています。少し時間をおいてお試しください。' };
     }
 
     // 同一 (anonId, title, startAt) の重複登録を防止
@@ -3803,7 +3870,7 @@ function mtRegisterEvent(payload) {
       const subIdx = headers.indexOf('submitter_hash');
       for (let r = 1; r < rows.length; r++) {
         const st = stIdx >= 0 ? String(rows[r][stIdx] || '').trim().toLowerCase() : '';
-        if (st !== 'approved' && st !== 'pending') continue;
+        if (st !== 'approved') continue;
         const sh = subIdx >= 0 ? String(rows[r][subIdx] || '').trim() : '';
         const tt = tIdx >= 0 ? mtStripLeadingQuote(rows[r][tIdx]).trim() : '';
         const si = sIdx >= 0 ? mtNormalizeEventIso(rows[r][sIdx]) : '';
@@ -3814,7 +3881,7 @@ function mtRegisterEvent(payload) {
     }
 
     const eventId = 'ev_' + Utilities.getUuid().replace(/-/g, '').slice(0, 12);
-    const status = trust.isTrusted ? 'approved' : 'pending';
+    const status = 'approved';
     const nextRow = sheet.getLastRow() + 1;
     // Sheetsの自動Date変換を防止するため日時列をテキスト書式に設定
     sheet.getRange(nextRow, 5, 1, 2).setNumberFormat('@');
@@ -3837,9 +3904,9 @@ function mtRegisterEvent(payload) {
     ]]);
 
     mtInvalidateEventsCache();
-    mtAppendLog('event_register', `id=${eventId} status=${status} cat=${category} rec=${recurrence || 'none'} loginDays=${trust.loginDays}`);
+    mtAppendLog('event_register', `id=${eventId} status=${status} cat=${category} rec=${recurrence || 'none'} reason=${trust.eligibleReason} loginDays=${trust.loginDays} held=${trust.heldAssets === null ? 'skip' : trust.heldAssets}`);
 
-    const fresh = mtReadEventsFromSheet({ sheet, viewerAnonId: anonId, nowMs });
+    const fresh = mtReadEventsFromSheet({ sheet, nowMs });
     return {
       ok: true,
       status,
@@ -3859,9 +3926,11 @@ function mtRegisterEvent(payload) {
       },
       anonId,
       loginDays: trust.loginDays,
-      eventTrusted: trust.isTrusted,
-      events: fresh.publicEvents,
-      myPendingEvents: fresh.myPendingEvents
+      heldAssets: trust.heldAssets,
+      eventEligible: true,
+      eventTrusted: true,
+      eligibleReason: trust.eligibleReason,
+      events: fresh.publicEvents
     };
   } finally {
     lock.releaseLock();
@@ -3906,7 +3975,7 @@ function mtCancelEvent(payload) {
       const rid = idIdx >= 0 ? String(rows[r][idIdx] || '').trim() : '';
       const rst = stIdx >= 0 ? String(rows[r][stIdx] || '').trim().toLowerCase() : '';
       const rsub = subIdx >= 0 ? String(rows[r][subIdx] || '').trim() : '';
-      if (rid === eventId && rsub === anonId && (rst === 'approved' || rst === 'pending')) {
+      if (rid === eventId && rsub === anonId && rst === 'approved') {
         targetRow = r + 1;
         break;
       }
@@ -3920,12 +3989,11 @@ function mtCancelEvent(payload) {
     mtInvalidateEventsCache();
     mtAppendLog('event_cancel', `id=${eventId}`);
 
-    const fresh = mtReadEventsFromSheet({ sheet, viewerAnonId: anonId });
+    const fresh = mtReadEventsFromSheet({ sheet });
     return {
       ok: true,
       cancelledId: eventId,
-      events: fresh.publicEvents,
-      myPendingEvents: fresh.myPendingEvents
+      events: fresh.publicEvents
     };
   } finally {
     lock.releaseLock();
