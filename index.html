@@ -5417,7 +5417,7 @@
           <div style="font-family:system-ui,-apple-system,sans-serif; font-size:0.84rem; line-height:1.65; color:#3f3a35;">
             <p style="margin:0 0 10px;">ライブ配信・モナダム・イベント等の予定登録には、荒らし防止のため <strong>ウォレット連携（Mpurse / Monakeys）</strong> を使用しています。</p>
             <div class="event-trust-pill">
-              ・<strong>累計7日以上のログイン実績</strong>、または <strong>モナカード／モナパトークン5種類以上の保有</strong> で登録でき、登録後すぐに紙面へ公開されます（初回審査なし）。<br>
+              ・<strong>累計7日以上のログイン実績</strong>、または <strong>モナカード／モナパトークン5種類以上の保有</strong> で登録でき、登録後すぐに紙面へ公開されます（事前審査なし）。<br>
               ・生アドレスはシートに保存されず、匿名ハッシュのみで識別します（送金・秘密鍵の取得は一切行いません）。
             </div>
             ${msgHtml}
@@ -5449,7 +5449,7 @@
           : `${myHeldAssets}種類 / 5種類`;
         const boxBody = isBlocked
           ? 'このアドレスからの予定登録は現在制限されています。'
-          : `予定登録には、以下のいずれかの条件を満たす必要があります。<br>・累計ログイン実績：<strong>${myLoginDays}日 / 7日</strong><br>・モナカード／モナパトークン保有：<strong>${escapeHtml(heldLabel)}</strong><br><span style="font-size:0.72rem; color:#6b5a49;">※どちらかを満たすと、自動で登録フォームが開きます（初回審査なし・即時公開）。</span>`;
+          : `予定登録には、以下のいずれかの条件を満たす必要があります。<br>・累計ログイン実績：<strong>${myLoginDays}日 / 7日</strong><br>・モナカード／モナパトークン保有：<strong>${escapeHtml(heldLabel)}</strong><br><span style="font-size:0.72rem; color:#6b5a49;">※どちらかを満たすと、自動で登録フォームが開きます（事前審査なし・即時公開）。</span>`;
         const retryBtn = !isBlocked
           ? `<button type="button" class="wallet-btn-primary" onclick="checkEventEligibilityForModal(getSavedWalletAddress())">再確認する</button>`
           : '';
