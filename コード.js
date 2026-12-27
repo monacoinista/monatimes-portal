@@ -8,7 +8,8 @@ const MT_SHEETS = {
   monameshi_lore: 'monameshi_lore',
   monameshi_stories: 'monameshi_stories',
   admin_summary: 'admin_summary',
-  events: 'events'
+  events: 'events',
+  event_ng_words: 'event_ng_words'
 };
 
 const MT_PRIORITY_KEYWORDS = ['モナ茶屋', 'もなとーく', 'モナトーク', 'monachaya', 'monatalk'];
@@ -3359,6 +3360,25 @@ const MT_EVENT_DEFAULT_DURATION_MS = 3 * 3600 * 1000;
 const MT_EVENT_MAX_DURATION_MS = 12 * 3600 * 1000;
 const MT_EVENT_MAX_REPEAT_WEEKS = 13;
 const MT_EVENT_MAX_REPEAT_DAYS = 93;
+const MT_EVENT_NG_CACHE_KEY = 'event_ng_words_v1';
+const MT_EVENT_NG_CACHE_TTL_SEC = 300;
+const MT_EVENT_NG_HEADERS = ['word', 'enabled', 'note'];
+const MT_DEFAULT_EVENT_NG_WORDS = [
+  ['シードフレーズ', true, 'ウォレット詐欺対策'],
+  ['秘密鍵', true, 'ウォレット詐欺対策'],
+  ['リカバリーフレーズ', true, 'ウォレット詐欺対策'],
+  ['seed phrase', true, 'ウォレット詐欺対策'],
+  ['private key', true, 'ウォレット詐欺対策'],
+  ['ウォレット接続で受け取り', true, 'ドレイナー詐欺対策'],
+  ['確実に儲かる', true, '投資詐欺対策'],
+  ['元本保証', true, '投資詐欺対策'],
+  ['必ず稼げる', true, '投資詐欺対策'],
+  ['闇バイト', true, '違法勧誘対策'],
+  ['裏バイト', true, '違法勧誘対策'],
+  ['オンラインカジノ', true, '違法勧誘対策'],
+  ['パパ活', true, '出会いスパム対策'],
+  ['援交', true, '出会いスパム対策']
+];
 const MT_EVENT_HEADERS = [
   'id', 'status', 'category', 'title', 'start_at', 'end_at',
   'organizer', 'url', 'note', 'submitter_hash', 'created_at',
@@ -3730,6 +3750,81 @@ function mtGetViewerEventStatus(anonId, options) {
   };
 }
 
+function mtNormalizeNgText(str) {
+  const s = String(str === null || str === undefined ? '' : str);
+  return (typeof s.normalize === 'function' ? s.normalize('NFKC') : s).toLowerCase().trim();
+}
+
+function mtGetOrCreateEventNgWordsSheet() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  let sheet = ss.getSheetByName(MT_SHEETS.event_ng_words);
+  if (!sheet) {
+    sheet = ss.insertSheet(MT_SHEETS.event_ng_words);
+    const rows = [MT_EVENT_NG_HEADERS].concat(MT_DEFAULT_EVENT_NG_WORDS);
+    sheet.getRange(1, 1, rows.length, MT_EVENT_NG_HEADERS.length).setValues(rows);
+  }
+  return sheet;
+}
+
+function mtIsNgWordEnabled(val) {
+  if (val === false) return false;
+  const s = String(val === null || val === undefined ? '' : val).trim().toLowerCase();
+  if (s === 'false' || s === '0' || s === 'no' || s === 'off') return false;
+  return true;
+}
+
+function mtGetEventNgWordsCached() {
+  const cache = CacheService.getScriptCache();
+  const cached = cache.get(MT_EVENT_NG_CACHE_KEY);
+  if (cached) {
+    try {
+      const arr = JSON.parse(cached);
+      if (Array.isArray(arr)) return arr;
+    } catch (_) {}
+  }
+
+  let words = [];
+  try {
+    const sheet = mtGetOrCreateEventNgWordsSheet();
+    const rows = sheet.getDataRange().getValues();
+    for (let r = 1; r < rows.length; r++) {
+      const rawWord = mtStripLeadingQuote(rows[r][0]);
+      const enabledVal = rows[r].length > 1 ? rows[r][1] : true;
+      if (!mtIsNgWordEnabled(enabledVal)) continue;
+      const norm = mtNormalizeNgText(rawWord);
+      // 1文字誤入力による全件ブロック事故を防止
+      if (norm.length >= 2) {
+        words.push(norm);
+      }
+    }
+  } catch (err) {
+    mtAppendLog('event_ng_words_error', String(err.message || err));
+    words = MT_DEFAULT_EVENT_NG_WORDS.map(row => mtNormalizeNgText(row[0])).filter(w => w.length >= 2);
+  }
+
+  try {
+    cache.put(MT_EVENT_NG_CACHE_KEY, JSON.stringify(words), MT_EVENT_NG_CACHE_TTL_SEC);
+  } catch (_) {}
+  return words;
+}
+
+function mtMatchEventNgWord(fields) {
+  const f = fields || {};
+  const words = mtGetEventNgWordsCached();
+  if (!words.length) return '';
+  const combined = mtNormalizeNgText([f.title || '', f.organizer || '', f.note || '', f.url || ''].join(' '));
+  const compacted = combined.replace(/\s+/g, '');
+  for (let i = 0; i < words.length; i++) {
+    const w = words[i];
+    if (!w || w.length < 2) continue;
+    const wCompact = w.replace(/\s+/g, '');
+    if (combined.indexOf(w) >= 0 || (wCompact.length >= 2 && compacted.indexOf(wCompact) >= 0)) {
+      return w;
+    }
+  }
+  return '';
+}
+
 function mtRegisterEvent(payload) {
   const p = payload || {};
   const address = String(p.address || '').trim();
@@ -3762,6 +3857,14 @@ function mtRegisterEvent(payload) {
     return {
       ok: false,
       error: 'URLは https:// の許可ドメインのみ登録できます（YouTube / ツイキャス / Twitch / X / ニコ生 / モナダム / モナ茶屋 / もなとーく / n-ista.org / Discord 等）。'
+    };
+  }
+
+  const hitNg = mtMatchEventNgWord({ title, organizer, note, url });
+  if (hitNg) {
+    return {
+      ok: false,
+      error: '禁止ワードが含まれているため登録できません。内容を見直してください。'
     };
   }
 
