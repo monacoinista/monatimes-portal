@@ -3566,6 +3566,41 @@
       };
     }
 
+    const DIRECTOR_ADDRESSES = new Set([
+      "MHkDkfafPVGFEzNgzuqMAEBWGB8W4rokar",
+      "MCSRdPZ8ts73rBqB6HcoNiB2DrCT4TmiX7",
+    ]);
+
+    function computeDynamicClass(achs, addr) {
+      if (addr && DIRECTOR_ADDRESSES.has(String(addr).trim())) {
+        return "史料編纂局長";
+      }
+      const priority = ["jan1", "issue", "card", "tip", "matome", "articles", "cross", "visit"];
+      const titles = {
+        jan1: ["", "", "", "生誕日特別主任"],
+        issue: ["", "ジュニア発行員", "シニア発行員", "発行主任"],
+        card: ["", "ジュニア蒐集員", "シニア蒐集員", "蒐集主任"],
+        tip: ["", "ジュニア支援員", "シニア支援員", "支援主任"],
+        matome: ["", "ジュニア発掘員", "シニア発掘員", "発掘主任"],
+        articles: ["", "ジュニア閲覧員", "シニア閲覧員", "閲覧主任"],
+        cross: ["", "ジュニア巡回員", "シニア巡回員", "巡回主任"],
+        visit: ["", "ジュニア調査員", "シニア調査員", "調査主任"],
+      };
+      const byId = new Map((achs || []).map((a) => [a.id, a]));
+      let bestTier = 0;
+      let bestTitle = "仮登録閲覧員";
+      for (const id of priority) {
+        const a = byId.get(id);
+        if (!a || !a.tier) continue;
+        const label = (titles[id] && titles[id][a.tier]) || "";
+        if (label && a.tier > bestTier) {
+          bestTier = a.tier;
+          bestTitle = label;
+        }
+      }
+      return bestTitle;
+    }
+
     function generateIdenticonSvg(hexHash, cssClass = "header-wallet-icon") {
       const h = String(hexHash || "0000000000000000").replace(/[^0-9a-f]/gi, "").padEnd(32, "0");
       const byteAt = (i) => {
@@ -3746,7 +3781,7 @@
       );
 
       const makeSlot = (id, label, tier, points, name, tooltip) => ({
-        id, label, tier, points, name, tooltip
+        id, label, tier, tierNum: points, points, name, tooltip
       });
 
       const slots = [];
@@ -3775,13 +3810,13 @@
 
       // 3. 史料探索
       if (b >= 50) {
-        slots.push(makeSlot('blog', '史料探索', 'gold', 3, '史料博士', `史料探索：${b}記事閲覧／最高ランク達成`));
+        slots.push(makeSlot('articles', '史料探索', 'gold', 3, '史料博士', `史料探索：${b}記事閲覧／最高ランク達成`));
       } else if (b >= 15) {
-        slots.push(makeSlot('blog', '史料探索', 'silver', 2, '史料精読', `史料探索：${b}記事閲覧／次：金「史料博士」（50記事）`));
+        slots.push(makeSlot('articles', '史料探索', 'silver', 2, '史料精読', `史料探索：${b}記事閲覧／次：金「史料博士」（50記事）`));
       } else if (b >= 3) {
-        slots.push(makeSlot('blog', '史料探索', 'bronze', 1, '史料探索', `史料探索：${b}記事閲覧／次：銀「史料精読」（15記事）`));
+        slots.push(makeSlot('articles', '史料探索', 'bronze', 1, '史料探索', `史料探索：${b}記事閲覧／次：銀「史料精読」（15記事）`));
       } else {
-        slots.push(makeSlot('blog', '史料探索', 'none', 0, '史料探索', `史料探索：${b}記事閲覧／次：銅「史料探索」（3記事）`));
+        slots.push(makeSlot('articles', '史料探索', 'none', 0, '史料探索', `史料探索：${b}記事閲覧／次：銅「史料探索」（3記事）`));
       }
 
       // 4. まとめスレ
@@ -3798,25 +3833,25 @@
       // 5. モナカード保有
       const heldDisp = held === null ? '照会中／未取得' : `${held}種`;
       if (held !== null && held >= 128) {
-        slots.push(makeSlot('held', 'モナカード保有', 'gold', 3, 'カード128種', `モナカード保有：${heldDisp}／最高ランク達成`));
+        slots.push(makeSlot('card', 'モナカード保有', 'gold', 3, 'カード128種', `モナカード保有：${heldDisp}／最高ランク達成`));
       } else if (held !== null && held >= 32) {
-        slots.push(makeSlot('held', 'モナカード保有', 'silver', 2, 'カード32種', `モナカード保有：${heldDisp}／次：金「カード128種」（128種）`));
+        slots.push(makeSlot('card', 'モナカード保有', 'silver', 2, 'カード32種', `モナカード保有：${heldDisp}／次：金「カード128種」（128種）`));
       } else if (held !== null && held >= 1) {
-        slots.push(makeSlot('held', 'モナカード保有', 'bronze', 1, 'カード所持', `モナカード保有：${heldDisp}／次：銀「カード32種」（32種）`));
+        slots.push(makeSlot('card', 'モナカード保有', 'bronze', 1, 'カード所持', `モナカード保有：${heldDisp}／次：銀「カード32種」（32種）`));
       } else {
-        slots.push(makeSlot('held', 'モナカード保有', 'none', 0, 'モナカード保有', `モナカード保有：${heldDisp}／次：銅「カード所持」（1種）`));
+        slots.push(makeSlot('card', 'モナカード保有', 'none', 0, 'モナカード保有', `モナカード保有：${heldDisp}／次：銅「カード所持」（1種）`));
       }
 
       // 6. カード発行
       const issuedDisp = issued === null ? '照会中／未取得' : `${issued}件`;
       if (issued !== null && issued >= 20) {
-        slots.push(makeSlot('issued', 'カード発行', 'gold', 3, '発行職人', `カード発行：${issuedDisp}／最高ランク達成`));
+        slots.push(makeSlot('issue', 'カード発行', 'gold', 3, '発行職人', `カード発行：${issuedDisp}／最高ランク達成`));
       } else if (issued !== null && issued >= 5) {
-        slots.push(makeSlot('issued', 'カード発行', 'silver', 2, '発行常連', `カード発行：${issuedDisp}／次：金「発行職人」（20件）`));
+        slots.push(makeSlot('issue', 'カード発行', 'silver', 2, '発行常連', `カード発行：${issuedDisp}／次：金「発行職人」（20件）`));
       } else if (issued !== null && issued >= 1) {
-        slots.push(makeSlot('issued', 'カード発行', 'bronze', 1, 'カード発行者', `カード発行：${issuedDisp}／次：銀「発行常連」（5件）`));
+        slots.push(makeSlot('issue', 'カード発行', 'bronze', 1, 'カード発行者', `カード発行：${issuedDisp}／次：銀「発行常連」（5件）`));
       } else {
-        slots.push(makeSlot('issued', 'カード発行', 'none', 0, 'カード発行', `カード発行：${issuedDisp}／次：銅「カード発行者」（1件）`));
+        slots.push(makeSlot('issue', 'カード発行', 'none', 0, 'カード発行', `カード発行：${issuedDisp}／次：銅「カード発行者」（1件）`));
       }
 
       // 7. 投げ銭支援
@@ -3850,7 +3885,10 @@
       else if (totalPoints >= 8) rank = { key: 'silver', label: 'SILVER' };
       else if (totalPoints >= 1) rank = { key: 'bronze', label: 'BRONZE' };
 
-      return { slots, totalPoints, rank };
+      const achs = slots
+        .filter(s => s.id !== 'schedule')
+        .map(s => ({ id: s.id, tier: s.tierNum }));
+      return { slots, achs, totalPoints, rank };
     }
 
     function getPortalLoginDaysEstimate() {
@@ -3898,6 +3936,12 @@
           jan1Attended
         });
 
+        const dynamicClass = computeDynamicClass(ach.achs, addr);
+        const headerBtn = document.getElementById('header-wallet-btn');
+        if (headerBtn && getSavedWalletAddress() === addr) {
+          headerBtn.setAttribute('title', `にすた史料編纂局 IDカード（${meta.cardNo} / ${dynamicClass}）`);
+        }
+
         const archiveStatText = (mmsStats.m > 0 || mmsStats.d > 0)
           ? `${mmsStats.m} 回（${mmsStats.d} 日）`
           : '—';
@@ -3927,7 +3971,7 @@
                 </div>
                 <div class="id-card-meta-row">
                   <span class="id-card-label">CLASS</span>
-                  <span class="id-card-value">${escapeHtml(meta.roleClass)}</span>
+                  <span class="id-card-value">${escapeHtml(dynamicClass)}</span>
                 </div>
                 <div class="id-card-meta-row">
                   <span class="id-card-label">CLEARANCE</span>
@@ -4013,7 +4057,7 @@
         const meta = getIdenticonMeta(hex);
         btn.innerHTML = generateIdenticonSvg(hex, 'header-wallet-icon');
         btn.setAttribute('aria-label', `IDカードを開く（${meta.cardNo}）`);
-        btn.setAttribute('title', `にすた史料編纂局 IDカード（${meta.cardNo} / ${meta.roleClass}）`);
+        btn.setAttribute('title', `にすた史料編纂局 IDカード（${meta.cardNo}）`);
       };
 
       const quickHex = walletIdentityCache.addr === addr && walletIdentityCache.hex
