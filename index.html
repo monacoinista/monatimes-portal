@@ -2918,6 +2918,7 @@
               <a href="https://monaledge.com/" target="_blank" rel="noopener noreferrer">monaledge</a>
               <a href="https://note.com/jungjung" target="_blank" rel="noopener noreferrer">じゅんじゅん(note)</a>
               <a href="https://www.youtube.com/@ch0meji11" target="_blank" rel="noopener noreferrer">ちょめじ(YouTube)</a>
+              <a href="https://mona-tools.com/articles/" target="_blank" rel="noopener noreferrer">MonaTools Articles</a>
               <a href="https://blog.n-ista.org/2018/06/201411.html" target="_blank" rel="noopener noreferrer">モナコイン史</a>
             </div>
           </div>
@@ -2991,6 +2992,16 @@
     // もなとーくに「モナコイニック・タイムズ更新」または旧「モナタイムズ更新」タグ・タイトルの記事を公開すると自動検知してバナー昇格します
     const PORTAL_UPDATES = [
       {
+        updateId: 'portal-2026-12-29-monatools-articles',
+        source: 'モナコイニック・タイムズ（アップデート）',
+        title: '巡回対象に「MonaTools Articles」を追加しました',
+        summary: '公式RSS（mona-tools.com/articles/feed/）経由で、MonaTools Articlesの新着記事（アイキャッチ画像・要約付き）を総合面・Webサイト面で自動チェックできるようになりました。フッターのリンク集にも追加しています。',
+        publishedAt: '2026-12-29T04:45:00+09:00',
+        url: 'https://mona-tools.com/articles/',
+        ttlDays: 14,
+        isPortalUpdate: true
+      },
+      {
         updateId: 'portal-2026-12-26-youtube-ch0meji',
         source: 'モナコイニック・タイムズ（アップデート）',
         title: '巡回対象に YouTube「ちょめじ」チャンネルを追加しました',
@@ -3040,6 +3051,7 @@
     let featuredMonadomWiki = [];
     let featuredNoteJungjung = [];
     let featuredYoutube = [];
+    let featuredMonaTools = [];
     let featuredChronicle = [];
     let featuredUpdates = [];
     let featuredEvents = [];
@@ -3943,7 +3955,7 @@
 
       const merged = [];
       const seenBaseUrl = new Set();
-      const all = sortByNewest([...featuredMonatalk, ...featuredMonachaya, ...featuredMonaledge, ...featuredMonadomWiki, ...featuredNoteJungjung, ...featuredYoutube, ...featuredUpdates, ...featuredChronicle, ...cleanBaseSite]);
+      const all = sortByNewest([...featuredMonatalk, ...featuredMonachaya, ...featuredMonaledge, ...featuredMonadomWiki, ...featuredNoteJungjung, ...featuredYoutube, ...featuredMonaTools, ...featuredUpdates, ...featuredChronicle, ...cleanBaseSite]);
       for (const item of all) {
         const rawUrl = String(item.url || '').trim();
         const baseKey = item.kind === 'update' && item.updateId
@@ -6124,6 +6136,7 @@
       featuredMonadomWiki = Array.isArray(data.featuredMonadomWiki) ? data.featuredMonadomWiki : [];
       featuredNoteJungjung = Array.isArray(data.featuredNoteJungjung) ? data.featuredNoteJungjung : [];
       featuredYoutube = Array.isArray(data.featuredYoutube) ? data.featuredYoutube : [];
+      featuredMonaTools = Array.isArray(data.featuredMonaTools) ? data.featuredMonaTools : [];
       featuredChronicle = Array.isArray(data.featuredChronicle) ? data.featuredChronicle : [];
       featuredUpdates = Array.isArray(data.featuredUpdates) ? data.featuredUpdates : [];
       featuredEvents = Array.isArray(data.featuredEvents) ? data.featuredEvents : [];

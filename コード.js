@@ -195,6 +195,7 @@ function doGet(e) {
     featuredMonadomWiki: frontExtras.featuredMonadomWiki || [],
     featuredNoteJungjung: frontExtras.featuredNoteJungjung || [],
     featuredYoutube: frontExtras.featuredYoutube || [],
+    featuredMonaTools: frontExtras.featuredMonaTools || [],
     featuredChronicle: frontExtras.featuredChronicle || [],
     featuredUpdates: frontExtras.featuredUpdates || [],
     featuredEvents: mtGetLiveEventsCached(),
@@ -416,7 +417,7 @@ function runCrawlAndSummarize() {
   }
 }
 
-const MT_SNAPSHOT_VERSION = 21;
+const MT_SNAPSHOT_VERSION = 22;
 
 // 既存の items シートに「無題」で保存された最新サイト記事があり、元サイト/RSSで後から正式タイトルが付いた場合に自動修復する（最大5件・高速実行）
 function mtRepairUntitledSheetRows() {
@@ -2902,6 +2903,7 @@ function refreshPortalSnapshot() {
   const monadomWikiUpdates = mtFetchMonadomWikiUpdates(6);
   const noteJungjungArticles = mtFetchNoteJungjungArticles(6);
   const youtubeVideos = mtFetchYoutubeChannelVideos('UCiRq9yOXxVYyIIHmSojDJMw', 'ちょめじ（YouTube）', 5);
+  const monaToolsArticles = mtFetchMonaToolsArticles(6);
 
   // 総合面向けもなこっとピックアップ（販売中1件＋最新もう1件/完売ニュース優先で最大2件）
   const onSaleFirst = monacottoListings.filter(x => !x.soldOut).slice(0, 1);
@@ -2919,7 +2921,7 @@ function refreshPortalSnapshot() {
   // 複数サイトにまたがる同趣旨の記事を話題クラスタリング（AI＋ルール併用・前回同一候補ならキャッシュ再利用）
   const sheetSiteRecent = mtReadItemsSheet().filter(i => i.type === 'site').slice(0, 8);
   const clusterCandidates = monatalkArticles
-    .concat(chayaData.items, monaledgeArticles, noteJungjungArticles, youtubeVideos, monadomWikiUpdates, sheetSiteRecent, featuredMonacotto, monacharatRecent.slice(0, 2));
+    .concat(chayaData.items, monaledgeArticles, noteJungjungArticles, youtubeVideos, monaToolsArticles, monadomWikiUpdates, sheetSiteRecent, featuredMonacotto, monacharatRecent.slice(0, 2));
   const clusterResult = mtClusterRelatedArticles(clusterCandidates, prevFront);
 
   // 日替わり朝刊コーナー（JST日付が変わった1回目だけ生成。同日内でAI執筆済み＋2コマ化済みなら既存を再利用）
@@ -2970,6 +2972,7 @@ function refreshPortalSnapshot() {
       featuredMonadomWiki: monadomWikiUpdates,
       featuredNoteJungjung: noteJungjungArticles,
       featuredYoutube: youtubeVideos,
+      featuredMonaTools: monaToolsArticles,
       featuredChronicle: chronicleNews.slice(0, 3),
       featuredUpdates,
       topicClusters: clusterResult.clusters,
@@ -4990,6 +4993,111 @@ function mtFetchYoutubeChannelVideos(channelId, sourceName, limit) {
   return results.sort((a, b) => new Date(b.publishedAt).getTime() - new Date(a.publishedAt).getTime());
 }
 
+function mtDecodeHtmlEntities(text) {
+  const named = {
+    amp: '&',
+    lt: '<',
+    gt: '>',
+    quot: '"',
+    apos: "'",
+    nbsp: ' ',
+    hellip: '…'
+  };
+  return String(text || '')
+    .replace(/&#(\d+);/g, (m, dec) => {
+      const code = parseInt(dec, 10);
+      if (isNaN(code) || code < 0 || code > 0x10FFFF) return m;
+      try {
+        return String.fromCodePoint(code);
+      } catch (_) {
+        return m;
+      }
+    })
+    .replace(/&#x([0-9a-f]+);/gi, (m, hex) => {
+      const code = parseInt(hex, 16);
+      if (isNaN(code) || code < 0 || code > 0x10FFFF) return m;
+      try {
+        return String.fromCodePoint(code);
+      } catch (_) {
+        return m;
+      }
+    })
+    .replace(/&(amp|lt|gt|quot|apos|nbsp|hellip);/gi, (m, name) => {
+      const k = String(name).toLowerCase();
+      return Object.prototype.hasOwnProperty.call(named, k) ? named[k] : m;
+    });
+}
+
+function mtFetchMonaToolsArticles(limit) {
+  const maxItems = limit || 6;
+  const results = [];
+  try {
+    const res = UrlFetchApp.fetch('https://mona-tools.com/articles/feed/', {
+      muteHttpExceptions: true,
+      followRedirects: true,
+      headers: { 'User-Agent': 'Mozilla/5.0 (compatible; MonaTimesBot/1.0; +https://portal.n-ista.org/)' }
+    });
+    if (res.getResponseCode() !== 200) return [];
+    const xml = XmlService.parse(res.getContentText());
+    const root = xml.getRootElement();
+    const channel = root.getChild('channel');
+    if (!channel) return [];
+    const contentNs = XmlService.getNamespace('content', 'http://purl.org/rss/1.0/modules/content/');
+    const items = channel.getChildren('item') || [];
+    for (const item of items) {
+      const title = mtDecodeHtmlEntities(mtStripTags(mtChildText(item, 'title') || '')).replace(/\s+/g, ' ').trim();
+      const url = String(mtChildText(item, 'link') || '').trim();
+      const pub = mtChildText(item, 'pubDate');
+      const parsedDate = pub ? new Date(pub) : null;
+      if (!title || !mtIsSafeHttpUrl(url) || !parsedDate || isNaN(parsedDate.getTime())) continue;
+      const publishedAt = parsedDate.toISOString();
+      if (!mtIsFrom2026(publishedAt)) continue;
+
+      const rawDescHtml = String(mtChildText(item, 'description') || '');
+      const rawContentHtml = String(mtChildText(item, 'encoded', contentNs) || '');
+      let rawImg = '';
+      const descImgMatch = rawDescHtml.match(/<img[^>]+src=["']([^"']+)["']/i);
+      if (descImgMatch && descImgMatch[1]) {
+        rawImg = descImgMatch[1];
+      } else {
+        const contentImgMatch = rawContentHtml.match(/<img[^>]+src=["']([^"']+)["']/i);
+        if (contentImgMatch && contentImgMatch[1]) {
+          rawImg = contentImgMatch[1];
+        } else {
+          const enc = item.getChild('enclosure');
+          if (enc && enc.getAttribute('url')) {
+            rawImg = String(enc.getAttribute('url').getValue() || '');
+          }
+        }
+      }
+      const decodedImg = mtDecodeHtmlEntities(rawImg).trim();
+      const image = mtIsSafeHttpUrl(decodedImg) ? decodedImg : '';
+
+      let cleanDesc = mtDecodeHtmlEntities(mtStripTags(rawDescHtml))
+        .replace(/\[\s*(?:…|\.{3})\s*\]/g, '…')
+        .replace(/\s+/g, ' ')
+        .trim();
+      if (cleanDesc.length > 95) {
+        cleanDesc = cleanDesc.slice(0, 95).replace(/…+$/, '').trim() + '…';
+      }
+
+      results.push({
+        type: 'site',
+        source: 'MonaTools Articles',
+        title,
+        url,
+        image,
+        summary: cleanDesc || 'MonaTools Articlesの新着記事です。',
+        publishedAt
+      });
+      if (results.length >= maxItems) break;
+    }
+  } catch (err) {
+    mtAppendLog('monatools_feed_error', String(err.message || err));
+  }
+  return results.sort((a, b) => new Date(b.publishedAt).getTime() - new Date(a.publishedAt).getTime());
+}
+
 function mtFetchMonadomWikiUpdates(limit) {
   const maxItems = limit || 6;
   const results = [];
@@ -6301,7 +6409,7 @@ function mtReadSourcesSheet() {
 }
 
 function mtIsDedicatedCrawlerHost(url) {
-  return /^https?:\/\/(?:www\.)?(?:monatalk\.com|monachaya\.party|monaledge\.com|note\.com\/jungjung|wikiwiki\.jp\/monadom|monacharat\.komikikaku\.com|monacotto\.monatoka\.com|knightsofmonadom\.monatoka\.com|card\.mona\.jp)(?:\/|$)/i.test(String(url || '').trim());
+  return /^https?:\/\/(?:www\.)?(?:monatalk\.com|monachaya\.party|monaledge\.com|note\.com\/jungjung|mona-tools\.com\/articles|wikiwiki\.jp\/monadom|monacharat\.komikikaku\.com|monacotto\.monatoka\.com|knightsofmonadom\.monatoka\.com|card\.mona\.jp)(?:\/|$)/i.test(String(url || '').trim());
 }
 
 function mtIsPollutedSheetItem(item) {
