@@ -19,6 +19,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=UnifrakturMaguntia&family=Playfair+Display:ital,wght@0,700;1,400&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://monacoinista.github.io/mms-shared/mms-id.css" />
+  <script src="https://monacoinista.github.io/mms-shared/mms-id.js"></script>
   <style>
     @font-face {
       font-family: "MonaAA";
@@ -358,238 +360,6 @@
       outline-offset: 2px;
     }
 
-    /* にすた史料編纂局 IDカード（モノクロ・フラット2D・極細罫線） */
-    .mms-id-card-slot {
-      margin-bottom: 14px;
-    }
-    .mms-id-card-slot:empty {
-      display: none;
-      margin-bottom: 0;
-    }
-    .id-card {
-      background: #FAF9F6;
-      color: #0B0C0E;
-      border: 1px solid #0B0C0E;
-      font-family: system-ui, -apple-system, sans-serif;
-      max-width: 100%;
-      box-sizing: border-box;
-      overflow: hidden;
-    }
-    .id-card.rank-standard {
-      border-color: #0B0C0E;
-    }
-    .id-card.rank-bronze {
-      border: 1.5px solid #8c5a32;
-    }
-    .id-card.rank-silver {
-      border: 1.5px solid #6e757e;
-    }
-    .id-card.rank-gold {
-      border: 1.5px solid #a6842e;
-    }
-    .id-card-header {
-      background: #0B0C0E;
-      color: #FAF9F6;
-      padding: 7px 12px;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      flex-wrap: wrap;
-      gap: 4px 10px;
-      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-      font-size: 0.72rem;
-      letter-spacing: 0.06em;
-      border-bottom: 2px solid #0B0C0E;
-    }
-    .id-card.rank-bronze .id-card-header {
-      border-bottom-color: #8c5a32;
-    }
-    .id-card.rank-silver .id-card-header {
-      border-bottom-color: #6e757e;
-    }
-    .id-card.rank-gold .id-card-header {
-      border-bottom-color: #a6842e;
-    }
-    .id-card-header-title {
-      font-weight: 700;
-    }
-    .id-card-header-no {
-      opacity: 0.9;
-    }
-    .id-card-profile {
-      display: flex;
-      align-items: center;
-      gap: 14px;
-      padding: 12px;
-      border-bottom: 1px solid #d7d4cc;
-    }
-    .id-card-avatar {
-      width: 76px;
-      height: 76px;
-      flex-shrink: 0;
-      display: block;
-    }
-    .id-card-meta {
-      min-width: 0;
-      flex: 1;
-      display: flex;
-      flex-direction: column;
-      gap: 5px;
-      font-size: 0.78rem;
-    }
-    .id-card-meta-row {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: baseline;
-      gap: 4px 8px;
-      min-width: 0;
-    }
-    .id-card-label {
-      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-      font-size: 0.67rem;
-      color: #5c6066;
-      letter-spacing: 0.06em;
-      min-width: 68px;
-    }
-    .id-card-value {
-      color: #0B0C0E;
-      font-weight: 600;
-      overflow-wrap: anywhere;
-    }
-    .id-card-value.is-mono {
-      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-      font-size: 0.76rem;
-    }
-    .id-card-stats-grid {
-      display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      border-bottom: 1px solid #d7d4cc;
-    }
-    .id-card-stat {
-      padding: 8px 12px;
-      border-right: 1px solid #e4e1d9;
-      border-bottom: 1px solid #e4e1d9;
-      min-width: 0;
-    }
-    .id-card-stat:nth-child(2n) {
-      border-right: none;
-    }
-    .id-card-stat:nth-last-child(-n+2) {
-      border-bottom: none;
-    }
-    .id-card-stat-label {
-      font-size: 0.67rem;
-      color: #5c6066;
-      margin-bottom: 2px;
-    }
-    .id-card-stat-value {
-      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-      font-size: 0.82rem;
-      font-weight: 700;
-      color: #0B0C0E;
-      overflow-wrap: anywhere;
-    }
-    .id-card-badges-section {
-      padding: 10px 12px;
-      border-bottom: 1px solid #d7d4cc;
-    }
-    .id-card-badges-head {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      flex-wrap: wrap;
-      gap: 4px 8px;
-      font-size: 0.69rem;
-      color: #5c6066;
-      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-      margin-bottom: 7px;
-      letter-spacing: 0.04em;
-    }
-    .id-card-badges {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 6px;
-    }
-    .id-badge {
-      display: inline-flex;
-      align-items: center;
-      gap: 4px;
-      font-size: 0.72rem;
-      line-height: 1.3;
-      padding: 3px 7px;
-      max-width: 100%;
-      box-sizing: border-box;
-      cursor: help;
-    }
-    .id-badge-tier {
-      font-size: 0.64rem;
-      font-weight: 700;
-      letter-spacing: 0.03em;
-    }
-    .id-badge.is-none {
-      border: 1px dashed #a4a7ad;
-      background: transparent;
-      color: #8E9299;
-    }
-    .id-badge.is-bronze {
-      border: 1.5px solid #8c5a32;
-      background: #f6efe9;
-      color: #5c371a;
-    }
-    .id-badge.is-silver {
-      border: 1.5px solid #6e757e;
-      background: #eef0f3;
-      color: #2b2e33;
-    }
-    .id-badge.is-gold {
-      border: 1.5px solid #a6842e;
-      background: #faf4e1;
-      color: #59430f;
-      font-weight: 500;
-    }
-    .id-card-footer {
-      padding: 7px 12px;
-      background: #f3f1ec;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      flex-wrap: wrap;
-      gap: 4px 10px;
-      font-size: 0.7rem;
-      color: #4c5056;
-    }
-    .id-card-sha {
-      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-      font-size: 0.68rem;
-      overflow-wrap: anywhere;
-    }
-    .id-card-footer a {
-      color: #0B0C0E;
-      text-decoration: underline;
-      font-weight: 600;
-    }
-    @media (max-width: 640px) {
-      .id-card-profile {
-        gap: 10px;
-        padding: 10px;
-      }
-      .id-card-avatar {
-        width: 64px;
-        height: 64px;
-      }
-    }
-    @media (max-width: 480px) {
-      .id-card-stats-grid {
-        grid-template-columns: 1fr;
-      }
-      .id-card-stat {
-        border-right: none;
-        border-bottom: 1px solid #e4e1d9;
-      }
-      .id-card-stat:last-child {
-        border-bottom: none;
-      }
-    }
     .tabs {
       display: flex;
       gap: 14px;
@@ -3527,369 +3297,25 @@
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
 
-    const DEFAULT_GUEST_HASH = "5a3c9e71b2408f6d1a2b3c4d5e6f7081";
-    const MMS_STATS_COOKIE = 'mms_stats';
+    // 検閲シルエット・IDカード・動的CLASS・共通実績は mms-shared (window.MmsId) へ委譲
     const MPV2_CACHE_PREFIX = 'monatimes_mpv2_v1_';
-    const MPV2_CACHE_TTL_MS = 5 * 60 * 1000;
     const JAN1_ATTEND_KEY = 'monatimes_jan1_attended_v1';
     let walletIconRenderSeq = 0;
     let idCardRenderSeq = 0;
     let walletIdentityCache = { addr: '', hex: '' };
     let walletMpv2State = { addr: '', loading: false, heldCount: null, issuedCount: null, error: false };
 
-    async function sha256HexShort(text) {
-      const input = String(text || "");
-      if (window.crypto && crypto.subtle && typeof TextEncoder === "function") {
-        try {
-          const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(input));
-          return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
-        } catch (_err) {}
-      }
-      let h1 = 0x811c9dc5, h2 = 0x01000193;
-      for (let i = 0; i < input.length; i++) {
-        const c = input.charCodeAt(i);
-        h1 = Math.imul(h1 ^ c, 0x01000193);
-        h2 = Math.imul(h2 ^ (c + i), 0x85ebca6b);
-      }
-      const part = (n) => (n >>> 0).toString(16).padStart(8, "0");
-      return part(h1) + part(h2) + part(h1 ^ h2) + part(h1 + h2);
-    }
-
-    function getIdenticonMeta(hexHash) {
-      const h = String(hexHash || DEFAULT_GUEST_HASH).replace(/[^0-9a-f]/gi, "").padEnd(32, "0");
-      const idx = (25 * 2) % (h.length - 1);
-      const roleByte = parseInt(h.slice(idx, idx + 2), 16) || 0;
-      const roles = ["史料調査員", "記録編纂員", "観測補助員", "電信照合員", "特務記録員"];
-      return {
-        cardNo: `MMS-${h.slice(0, 4).toUpperCase()}-${h.slice(4, 8).toUpperCase()}`,
-        roleClass: roles[roleByte % roles.length],
-      };
-    }
-
-    const DIRECTOR_ADDRESSES = new Set([
-      "MHkDkfafPVGFEzNgzuqMAEBWGB8W4rokar",
-      "MCSRdPZ8ts73rBqB6HcoNiB2DrCT4TmiX7",
-    ]);
-
-    function computeDynamicClass(achs, addr) {
-      if (addr && DIRECTOR_ADDRESSES.has(String(addr).trim())) {
-        return "史料編纂局長";
-      }
-      const priority = ["jan1", "issue", "card", "tip", "matome", "articles", "cross", "visit"];
-      const titles = {
-        jan1: ["", "", "", "生誕日特別主任"],
-        issue: ["", "ジュニア発行員", "シニア発行員", "発行主任"],
-        card: ["", "ジュニア蒐集員", "シニア蒐集員", "蒐集主任"],
-        tip: ["", "ジュニア支援員", "シニア支援員", "支援主任"],
-        matome: ["", "ジュニア発掘員", "シニア発掘員", "発掘主任"],
-        articles: ["", "ジュニア閲覧員", "シニア閲覧員", "閲覧主任"],
-        cross: ["", "ジュニア巡回員", "シニア巡回員", "巡回主任"],
-        visit: ["", "ジュニア調査員", "シニア調査員", "調査主任"],
-      };
-      const byId = new Map((achs || []).map((a) => [a.id, a]));
-      let bestTier = 0;
-      let bestTitle = "仮登録閲覧員";
-      for (const id of priority) {
-        const a = byId.get(id);
-        if (!a || !a.tier) continue;
-        const label = (titles[id] && titles[id][a.tier]) || "";
-        if (label && a.tier > bestTier) {
-          bestTier = a.tier;
-          bestTitle = label;
-        }
-      }
-      return bestTitle;
-    }
-
-    function generateIdenticonSvg(hexHash, cssClass = "header-wallet-icon") {
-      const h = String(hexHash || "0000000000000000").replace(/[^0-9a-f]/gi, "").padEnd(32, "0");
-      const byteAt = (i) => {
-        const idx = (i * 2) % (h.length - 1);
-        return parseInt(h.slice(idx, idx + 2), 16) || 0;
-      };
-
-      // 帽子なし70% / レア帽子5種各6%
-      const headType = byteAt(0) % 3;
-      const hatType = (byteAt(1) % 10 < 7) ? 0 : 1 + (byteAt(26) % 5);
-      const sw = 12 + (byteAt(2) % 4);
-      const ringDash = `${5 + (byteAt(3) % 9)} ${3 + (byteAt(4) % 5)}`;
-      const rot = (byteAt(5) * 1.4) | 0;
-
-      const head = headType === 0
-        ? '<circle cx="24" cy="18.5" r="7.2"/>'
-        : headType === 1
-          ? '<rect x="17" y="11.5" width="14" height="14" rx="4"/>'
-          : '<rect x="17.5" y="12" width="13" height="13" rx="1.5"/>';
-
-      let hat = "";
-      if (hatType === 1) {
-        hat = '<path d="M12,13.5 L36,13.5 L35,12 L30.5,12 L29.5,6.5 L24,7.5 L18.5,6.5 L17.5,12 L13,12 Z" fill="#0B0C0E"/>';
-      } else if (hatType === 2) {
-        hat = '<rect x="13" y="12" width="22" height="2" fill="#0B0C0E"/><rect x="17" y="4.5" width="14" height="7.5" fill="#0B0C0E"/>';
-      } else if (hatType === 3) {
-        hat = '<path d="M15,13.5 C15,8.5 20,7.5 26,7.5 C31,7.5 34,10 34.5,12 L37,13 L35,14 L15,14 Z" fill="#0B0C0E"/>';
-      } else if (hatType === 4) {
-        hat = '<rect x="13.5" y="12" width="21" height="2" rx="1" fill="#0B0C0E"/><path d="M16.5,12.5 C16.5,6.5 31.5,6.5 31.5,12.5 Z" fill="#0B0C0E"/>';
-      } else if (hatType === 5) {
-        hat = '<path d="M15,12.5 L16,7.5 L24,6.5 L32,7.5 L33,12.5 Z" fill="#0B0C0E"/><path d="M15.5,12.5 L33.5,12.5 L35,14 L15,14 Z" fill="#2B2E33"/>';
-      }
-
-      const body = `<path d="M${24 - sw},45.5 C${24 - sw},34 ${24 - sw * 0.55},28.5 24,28.5 C${24 + sw * 0.55},28.5 ${24 + sw},34 ${24 + sw},45.5 Z"/>`;
-      const collar = '<polygon points="24,34 19.5,28.5 28.5,28.5" fill="#FAF9F6"/>';
-
-      // 顔よりワイドな10×2モザイク帯（ヴィンテージ新聞・レトロ印刷6色／バーコードなし）
-      const px = [];
-      const cols = 10, rows = 2, mx = 10, my = 15.8, cw = 2.8, ch = 2.6;
-      const mosaicPalette = ["#c84b31", "#2b5b84", "#d9a441", "#3a7d5c", "#0B0C0E", "#FAF9F6"];
-      for (let r = 0; r < rows; r++) {
-        for (let c = 0; c < cols; c++) {
-          const shade = mosaicPalette[byteAt(6 + r * cols + c) % mosaicPalette.length];
-          px.push(`<rect x="${(mx + c * cw).toFixed(1)}" y="${(my + r * ch).toFixed(1)}" width="${cw}" height="${ch}" fill="${shade}"/>`);
-        }
-      }
-      const faceMask = `<rect x="${mx - 0.5}" y="${my - 0.5}" width="${cols * cw + 1}" height="${rows * ch + 1}" fill="#0B0C0E"/>${px.join("")}`;
-
-      return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" class="${cssClass}" aria-hidden="true">` +
-        `<rect x="2" y="2" width="44" height="44" fill="#FAF9F6" stroke="#0B0C0E" stroke-width="1.6"/>` +
-        `<circle cx="24" cy="24" r="18.5" fill="none" stroke="#8E9299" stroke-width="0.8" stroke-dasharray="${ringDash}" transform="rotate(${rot} 24 24)"/>` +
-        `<g fill="#0B0C0E">${head}${hat}${body}</g>` +
-        collar + faceMask + `</svg>`;
-    }
-
     async function getWalletHexHash(addr) {
       const target = String(addr || '').trim();
-      if (!target) return DEFAULT_GUEST_HASH;
+      const M = window.MmsId;
+      if (!target) return M ? M.DEFAULT_GUEST_HASH : '';
       if (walletIdentityCache.addr === target && walletIdentityCache.hex) {
         return walletIdentityCache.hex;
       }
-      const hex = await sha256HexShort(target);
+      if (!M) return '';
+      const hex = await M.sha256HexShort(target);
       walletIdentityCache = { addr: target, hex };
       return hex;
-    }
-
-    // mms_stats Cookie は読み取り専用（n-ista.org 側が更新）
-    function readMmsStatsCookie() {
-      const empty = { m: 0, d: 0, b: 0, mt: 0, tip: 0 };
-      try {
-        const m = document.cookie.match(/(?:^|;\s*)mms_stats=([^;]+)/);
-        if (!m || !m[1]) return empty;
-        const parsed = JSON.parse(decodeURIComponent(m[1]));
-        if (!parsed || typeof parsed !== 'object') return empty;
-        const toInt = (v) => {
-          const n = Number(v);
-          return (!isNaN(n) && n > 0) ? Math.floor(n) : 0;
-        };
-        return {
-          m: toInt(parsed.m),
-          d: toInt(parsed.d),
-          b: toInt(parsed.b),
-          mt: toInt(parsed.mt),
-          tip: toInt(parsed.tip)
-        };
-      } catch (_) {
-        return empty;
-      }
-    }
-
-    function checkAndRecordJan1Attendance(hexHash) {
-      const key = String(hexHash || '').slice(0, 16);
-      if (!key) return false;
-      let map = {};
-      try {
-        const raw = localStorage.getItem(JAN1_ATTEND_KEY);
-        if (raw) {
-          const parsed = JSON.parse(raw);
-          if (parsed && typeof parsed === 'object') map = parsed;
-        }
-      } catch (_) {
-        map = {};
-      }
-      const jstNow = new Date(Date.now() + 9 * 3600 * 1000);
-      if (jstNow.getUTCMonth() === 0 && jstNow.getUTCDate() === 1) {
-        map[key] = true;
-        try {
-          localStorage.setItem(JAN1_ATTEND_KEY, JSON.stringify(map));
-        } catch (_) {}
-      }
-      return Boolean(map[key]);
-    }
-
-    async function fetchMonapartyV2Counts(addr, hexHash) {
-      const target = String(addr || '').trim();
-      const cacheKey = MPV2_CACHE_PREFIX + String(hexHash || '').slice(0, 16);
-      try {
-        const raw = sessionStorage.getItem(cacheKey);
-        if (raw) {
-          const parsed = JSON.parse(raw);
-          if (parsed && typeof parsed.ts === 'number' && (Date.now() - parsed.ts) < MPV2_CACHE_TTL_MS) {
-            return {
-              heldCount: typeof parsed.heldCount === 'number' ? parsed.heldCount : null,
-              issuedCount: typeof parsed.issuedCount === 'number' ? parsed.issuedCount : null,
-              error: false
-            };
-          }
-        }
-      } catch (_) {}
-
-      const encoded = encodeURIComponent(target);
-      const fetchCount = async (url) => {
-        const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
-        const timer = ctrl ? setTimeout(() => ctrl.abort(), 8000) : null;
-        try {
-          const res = await fetch(url, ctrl ? { signal: ctrl.signal } : undefined);
-          if (timer) clearTimeout(timer);
-          if (!res.ok) return null;
-          const json = await res.json();
-          return (json && typeof json.result_count === 'number' && json.result_count >= 0)
-            ? Math.floor(json.result_count)
-            : null;
-        } catch (_) {
-          if (timer) clearTimeout(timer);
-          return null;
-        }
-      };
-
-      const [heldCount, issuedCount] = await Promise.all([
-        fetchCount(`https://mb.monachaya.party/v2/addresses/${encoded}/balances?limit=1`),
-        fetchCount(`https://mb.monachaya.party/v2/addresses/${encoded}/issuances?limit=1`)
-      ]);
-
-      const anyOk = heldCount !== null || issuedCount !== null;
-      if (anyOk) {
-        try {
-          sessionStorage.setItem(cacheKey, JSON.stringify({
-            ts: Date.now(),
-            heldCount,
-            issuedCount
-          }));
-        } catch (_) {}
-      }
-      return { heldCount, issuedCount, error: !anyOk };
-    }
-
-    function evaluateArchiveAchievements(ctx) {
-      const portalDays = Math.max(0, Number(ctx.portalDays) || 0);
-      const archiveDays = Math.max(0, Number(ctx.archiveDays) || 0);
-      const totalDays = portalDays + archiveDays;
-      const b = Math.max(0, Number(ctx.blogCount) || 0);
-      const mt = Math.max(0, Number(ctx.matomeCount) || 0);
-      const tip = Math.max(0, Number(ctx.tipCount) || 0);
-      const held = (typeof ctx.heldCount === 'number' && ctx.heldCount >= 0) ? ctx.heldCount : null;
-      const issued = (typeof ctx.issuedCount === 'number' && ctx.issuedCount >= 0) ? ctx.issuedCount : null;
-      const jan1Attended = Boolean(ctx.jan1Attended);
-      const isEventQualified = ctx.eligibleReason !== 'blocked' && (
-        Boolean(ctx.eventEligible) || portalDays >= 7 || (held !== null && held >= 5)
-      );
-
-      const makeSlot = (id, label, tier, points, name, tooltip) => ({
-        id, label, tier, tierNum: points, points, name, tooltip
-      });
-
-      const slots = [];
-
-      // 1. 来訪継続
-      if (totalDays >= 30) {
-        slots.push(makeSlot('visit', '来訪継続', 'gold', 3, '累計30日', `来訪継続：累計${totalDays}日（編纂局${archiveDays}日＋タイムズ${portalDays}日）／最高ランク達成`));
-      } else if (totalDays >= 7) {
-        slots.push(makeSlot('visit', '来訪継続', 'silver', 2, '累計7日', `来訪継続：累計${totalDays}日（編纂局${archiveDays}日＋タイムズ${portalDays}日）／次：金「累計30日」（あと${30 - totalDays}日）`));
-      } else if (totalDays >= 1) {
-        slots.push(makeSlot('visit', '来訪継続', 'bronze', 1, '初連携', `来訪継続：累計${totalDays}日（編纂局${archiveDays}日＋タイムズ${portalDays}日）／次：銀「累計7日」（あと${7 - totalDays}日）`));
-      } else {
-        slots.push(makeSlot('visit', '来訪継続', 'none', 0, '来訪継続', `来訪継続：累計0日／次：銅「初連携」（1日）`));
-      }
-
-      // 2. 両拠点巡回
-      if (portalDays >= 3 && archiveDays >= 3) {
-        slots.push(makeSlot('cross', '両拠点巡回', 'gold', 3, '両拠点常連', `両拠点巡回：編纂局${archiveDays}日・タイムズ${portalDays}日／最高ランク達成`));
-      } else if (portalDays >= 1 && archiveDays >= 1) {
-        slots.push(makeSlot('cross', '両拠点巡回', 'silver', 2, '両拠点巡回', `両拠点巡回：編纂局${archiveDays}日・タイムズ${portalDays}日／次：金「両拠点常連」（双方3日）`));
-      } else if (portalDays >= 1 || archiveDays >= 1) {
-        slots.push(makeSlot('cross', '両拠点巡回', 'bronze', 1, '拠点訪問', `両拠点巡回：編纂局${archiveDays}日・タイムズ${portalDays}日／次：銀「両拠点巡回」（双方1日）`));
-      } else {
-        slots.push(makeSlot('cross', '両拠点巡回', 'none', 0, '両拠点巡回', `両拠点巡回：未達成／次：銅「拠点訪問」（片方1日）`));
-      }
-
-      // 3. 史料探索
-      if (b >= 50) {
-        slots.push(makeSlot('articles', '史料探索', 'gold', 3, '史料博士', `史料探索：${b}記事閲覧／最高ランク達成`));
-      } else if (b >= 15) {
-        slots.push(makeSlot('articles', '史料探索', 'silver', 2, '史料精読', `史料探索：${b}記事閲覧／次：金「史料博士」（50記事）`));
-      } else if (b >= 3) {
-        slots.push(makeSlot('articles', '史料探索', 'bronze', 1, '史料探索', `史料探索：${b}記事閲覧／次：銀「史料精読」（15記事）`));
-      } else {
-        slots.push(makeSlot('articles', '史料探索', 'none', 0, '史料探索', `史料探索：${b}記事閲覧／次：銅「史料探索」（3記事）`));
-      }
-
-      // 4. まとめスレ
-      if (mt >= 8) {
-        slots.push(makeSlot('matome', 'まとめスレ', 'gold', 3, 'まとめ制覇', `まとめスレ：${mt}/8本閲覧／最高ランク達成`));
-      } else if (mt >= 4) {
-        slots.push(makeSlot('matome', 'まとめスレ', 'silver', 2, 'まとめ踏破', `まとめスレ：${mt}/8本閲覧／次：金「まとめ制覇」（8本）`));
-      } else if (mt >= 1) {
-        slots.push(makeSlot('matome', 'まとめスレ', 'bronze', 1, 'まとめ発掘', `まとめスレ：${mt}/8本閲覧／次：銀「まとめ踏破」（4本）`));
-      } else {
-        slots.push(makeSlot('matome', 'まとめスレ', 'none', 0, 'まとめスレ', `まとめスレ：${mt}/8本閲覧／次：銅「まとめ発掘」（1本）`));
-      }
-
-      // 5. モナカード保有
-      const heldDisp = held === null ? '照会中／未取得' : `${held}種`;
-      if (held !== null && held >= 128) {
-        slots.push(makeSlot('card', 'モナカード保有', 'gold', 3, 'カード128種', `モナカード保有：${heldDisp}／最高ランク達成`));
-      } else if (held !== null && held >= 32) {
-        slots.push(makeSlot('card', 'モナカード保有', 'silver', 2, 'カード32種', `モナカード保有：${heldDisp}／次：金「カード128種」（128種）`));
-      } else if (held !== null && held >= 1) {
-        slots.push(makeSlot('card', 'モナカード保有', 'bronze', 1, 'カード所持', `モナカード保有：${heldDisp}／次：銀「カード32種」（32種）`));
-      } else {
-        slots.push(makeSlot('card', 'モナカード保有', 'none', 0, 'モナカード保有', `モナカード保有：${heldDisp}／次：銅「カード所持」（1種）`));
-      }
-
-      // 6. カード発行
-      const issuedDisp = issued === null ? '照会中／未取得' : `${issued}件`;
-      if (issued !== null && issued >= 20) {
-        slots.push(makeSlot('issue', 'カード発行', 'gold', 3, '発行職人', `カード発行：${issuedDisp}／最高ランク達成`));
-      } else if (issued !== null && issued >= 5) {
-        slots.push(makeSlot('issue', 'カード発行', 'silver', 2, '発行常連', `カード発行：${issuedDisp}／次：金「発行職人」（20件）`));
-      } else if (issued !== null && issued >= 1) {
-        slots.push(makeSlot('issue', 'カード発行', 'bronze', 1, 'カード発行者', `カード発行：${issuedDisp}／次：銀「発行常連」（5件）`));
-      } else {
-        slots.push(makeSlot('issue', 'カード発行', 'none', 0, 'カード発行', `カード発行：${issuedDisp}／次：銅「カード発行者」（1件）`));
-      }
-
-      // 7. 投げ銭支援
-      if (tip >= 10) {
-        slots.push(makeSlot('tip', '投げ銭支援', 'gold', 3, '大口支援', `投げ銭支援：${tip}回／最高ランク達成`));
-      } else if (tip >= 3) {
-        slots.push(makeSlot('tip', '投げ銭支援', 'silver', 2, '支援常連', `投げ銭支援：${tip}回／次：金「大口支援」（10回）`));
-      } else if (tip >= 1) {
-        slots.push(makeSlot('tip', '投げ銭支援', 'bronze', 1, '初支援', `投げ銭支援：${tip}回／次：銀「支援常連」（3回）`));
-      } else {
-        slots.push(makeSlot('tip', '投げ銭支援', 'none', 0, '投げ銭支援', `投げ銭支援：${tip}回／次：銅「初支援」（1回）`));
-      }
-
-      // 8. 番組表資格
-      if (isEventQualified) {
-        slots.push(makeSlot('schedule', '番組表資格', 'silver', 2, '番組表登録可', '番組表資格：達成（タイムズ累計7日以上 または モナカード／トークン5種以上保有）'));
-      } else {
-        slots.push(makeSlot('schedule', '番組表資格', 'none', 0, '番組表資格', `番組表資格：未達成／条件：タイムズ7日以上（現在${portalDays}日）または カード／トークン5種以上保有`));
-      }
-
-      // 9. 生誕記念日
-      if (jan1Attended) {
-        slots.push(makeSlot('jan1', '生誕記念日', 'gold', 3, '1月1日参列', '生誕記念日：JST 1月1日の接続記録あり／最高ランク達成'));
-      } else {
-        slots.push(makeSlot('jan1', '生誕記念日', 'none', 0, '生誕記念日', '生誕記念日：未達成／条件：JST 1月1日（モナコイン誕生記念日）に連携接続'));
-      }
-
-      const totalPoints = slots.reduce((sum, s) => sum + s.points, 0);
-      let rank = { key: 'standard', label: 'STANDARD' };
-      if (totalPoints >= 16) rank = { key: 'gold', label: 'GOLD' };
-      else if (totalPoints >= 8) rank = { key: 'silver', label: 'SILVER' };
-      else if (totalPoints >= 1) rank = { key: 'bronze', label: 'BRONZE' };
-
-      const achs = slots
-        .filter(s => s.id !== 'schedule')
-        .map(s => ({ id: s.id, tier: s.tierNum }));
-      return { slots, achs, totalPoints, rank };
     }
 
     function getPortalLoginDaysEstimate() {
@@ -3899,11 +3325,37 @@
       return Math.max(Number(myLoginDays) || 0, hmDays);
     }
 
+    // ポータル固有実績（動的CLASS判定からは MmsId 側で自動除外される）
+    function buildPortalExtraAchievementSlots(portalDays, heldVal) {
+      const isEventQualified = myEligibleReason !== 'blocked' && (
+        Boolean(myEventEligible) || portalDays >= 7 || (typeof heldVal === 'number' && heldVal >= 5)
+      );
+      if (isEventQualified) {
+        return [{
+          id: 'schedule',
+          label: '番組表資格',
+          tier: 'silver',
+          name: '番組表登録可',
+          tooltip: '番組表資格：達成（タイムズ累計7日以上 または モナカード／トークン5種以上保有）',
+          insertBefore: 'jan1'
+        }];
+      }
+      return [{
+        id: 'schedule',
+        label: '番組表資格',
+        tier: 'none',
+        name: '番組表資格',
+        tooltip: `番組表資格：未達成／条件：タイムズ7日以上（現在${portalDays}日）または カード／トークン5種以上保有`,
+        insertBefore: 'jan1'
+      }];
+    }
+
     async function renderWalletIdCard() {
       const slotEl = document.getElementById('mms-id-card-slot');
       if (!slotEl) return;
+      const M = window.MmsId;
       const addr = getSavedWalletAddress();
-      if (!addr) {
+      if (!addr || !M) {
         slotEl.innerHTML = '';
         return;
       }
@@ -3918,13 +3370,17 @@
       }
 
       const paintCard = () => {
-        const meta = getIdenticonMeta(hex);
-        const mmsStats = readMmsStatsCookie();
+        const meta = M.getIdenticonMeta(hex);
+        const mmsStats = M.readStats();
         const portalDays = getPortalLoginDaysEstimate();
-        const jan1Attended = checkAndRecordJan1Attendance(hex);
+        if (portalDays > 0) {
+          M.writePortalStats({ d: portalDays });
+        }
+        const jan1Attended = M.checkAndRecordJan1Attendance(hex, JAN1_ATTEND_KEY);
         const heldVal = walletMpv2State.addr === addr ? walletMpv2State.heldCount : null;
         const issuedVal = walletMpv2State.addr === addr ? walletMpv2State.issuedCount : null;
-        const ach = evaluateArchiveAchievements({
+        const ach = M.evaluateAllAchievements({
+          addr,
           portalDays,
           archiveDays: mmsStats.d,
           blogCount: mmsStats.b,
@@ -3932,15 +3388,12 @@
           tipCount: mmsStats.tip,
           heldCount: heldVal,
           issuedCount: issuedVal,
-          eventEligible: myEventEligible,
-          eligibleReason: myEligibleReason,
           jan1Attended
-        });
+        }, buildPortalExtraAchievementSlots(portalDays, heldVal));
 
-        const dynamicClass = computeDynamicClass(ach.achs, addr);
         const headerBtn = document.getElementById('header-wallet-btn');
         if (headerBtn && getSavedWalletAddress() === addr) {
-          headerBtn.setAttribute('title', `にすた史料編纂局 IDカード（${meta.cardNo} / ${dynamicClass}）`);
+          headerBtn.setAttribute('title', `にすた史料編纂局 IDカード（${meta.cardNo} / ${ach.dynamicClass}）`);
         }
 
         const archiveStatText = (mmsStats.m > 0 || mmsStats.d > 0)
@@ -3949,78 +3402,26 @@
         const cardStatText = walletMpv2State.loading
           ? '照会中…'
           : `${heldVal !== null ? heldVal + ' 種' : '—'} / ${issuedVal !== null ? issuedVal + ' 件' : '—'}`;
-        const tierLabel = { none: '—', bronze: '銅', silver: '銀', gold: '金' };
-        const badgesHtml = ach.slots.map(s => `
-          <span class="id-badge is-${s.tier}" title="${escapeAttr(s.tooltip)}">
-            <span class="id-badge-tier">${tierLabel[s.tier]}</span>
-            <span>${escapeHtml(s.name)}</span>
-          </span>
-        `).join('');
 
-        slotEl.innerHTML = `
-          <section class="id-card rank-${ach.rank.key}" aria-label="にすた史料編纂局 IDカード">
-            <div class="id-card-header">
-              <span class="id-card-header-title">にすた史料編纂局 / ARCHIVE ID</span>
-              <span class="id-card-header-no">NO. ${escapeHtml(meta.cardNo)}</span>
-            </div>
-            <div class="id-card-profile">
-              ${generateIdenticonSvg(hex, 'id-card-avatar')}
-              <div class="id-card-meta">
-                <div class="id-card-meta-row">
-                  <span class="id-card-label">ADDRESS</span>
-                  <span class="id-card-value is-mono" title="${escapeAttr(addr)}">${escapeHtml(shortAddr(addr))}</span>
-                </div>
-                <div class="id-card-meta-row">
-                  <span class="id-card-label">CLASS</span>
-                  <span class="id-card-value">${escapeHtml(dynamicClass)}</span>
-                </div>
-                <div class="id-card-meta-row">
-                  <span class="id-card-label">CLEARANCE</span>
-                  <span class="id-card-value is-mono">RANK: ${escapeHtml(ach.rank.label)} (PT:${ach.totalPoints})</span>
-                </div>
-              </div>
-            </div>
-            <div class="id-card-stats-grid">
-              <div class="id-card-stat">
-                <div class="id-card-stat-label">モナタイムズ (portal)</div>
-                <div class="id-card-stat-value">${portalDays} 日</div>
-              </div>
-              <div class="id-card-stat">
-                <div class="id-card-stat-label">史料編纂局 (n-ista.org)</div>
-                <div class="id-card-stat-value">${escapeHtml(archiveStatText)}</div>
-              </div>
-              <div class="id-card-stat">
-                <div class="id-card-stat-label">記録ブログ / まとめ</div>
-                <div class="id-card-stat-value">${mmsStats.b} 記事（まとめ ${mmsStats.mt}/8）</div>
-              </div>
-              <div class="id-card-stat">
-                <div class="id-card-stat-label">モナカード保有 / 発行</div>
-                <div class="id-card-stat-value">${escapeHtml(cardStatText)}</div>
-              </div>
-            </div>
-            <div class="id-card-badges-section">
-              <div class="id-card-badges-head">
-                <span>ACHIEVEMENTS（9スロット／上位ランクで上書き）</span>
-                <span>銅=1 / 銀=2 / 金=3</span>
-              </div>
-              <div class="id-card-badges">${badgesHtml}</div>
-            </div>
-            <div class="id-card-footer">
-              <span class="id-card-sha">SHA-256: ${escapeHtml(hex.slice(0, 16))}</span>
-              <span>
-                代表史料・機密開示・もなめし年代記読了を含む全11実績は
-                <a href="https://n-ista.org/" target="_blank" rel="noopener noreferrer">にすた史料編纂局</a>
-                で確認可能
-              </span>
-            </div>
-          </section>
-        `;
+        slotEl.innerHTML = M.renderIdCardHtml({
+          addr,
+          hex,
+          achievements: ach,
+          statsCells: [
+            { label: 'モナタイムズ (portal)', value: `${portalDays} 日` },
+            { label: '史料編纂局 (n-ista.org)', value: archiveStatText },
+            { label: '記録ブログ / まとめ', value: `${mmsStats.b} 記事（まとめ ${mmsStats.mt}/8）` },
+            { label: 'モナカード保有 / 発行', value: cardStatText }
+          ],
+          achievementsHeading: 'ACHIEVEMENTS（9スロット／上位ランクで上書き）',
+          footerRightHtml: '<span>代表史料・機密開示・もなめし年代記読了を含む全11実績は <a href="https://n-ista.org/" target="_blank" rel="noopener noreferrer">にすた史料編纂局</a> で確認可能</span>'
+        });
       };
 
       paintCard();
 
       if (shouldFetchMpv2) {
-        const res = await fetchMonapartyV2Counts(addr, hex);
+        const res = await M.fetchMonapartyV2Counts(addr, hex, { cachePrefix: MPV2_CACHE_PREFIX });
         if (seq !== idCardRenderSeq || getSavedWalletAddress() !== addr) return;
         walletMpv2State = {
           addr,
@@ -4046,29 +3447,26 @@
         connectBtn.textContent = connected ? 'ウォレット連携済' : 'ウォレット連携';
       }
 
-      const seq = ++walletIconRenderSeq;
-      if (!connected) {
-        btn.innerHTML = `${generateIdenticonSvg(DEFAULT_GUEST_HASH, 'header-wallet-icon')}<span class="header-wallet-label">ウォレット連携</span>`;
-        btn.setAttribute('aria-label', 'ウォレット連携');
-        btn.setAttribute('title', 'ウォレット連携（Mpurse / Monakeys）');
+      const M = window.MmsId;
+      if (!M) {
+        btn.textContent = connected ? 'IDカード' : 'ウォレット連携';
         return;
       }
 
-      const applyConnectedIcon = (hex) => {
-        const meta = getIdenticonMeta(hex);
-        btn.innerHTML = generateIdenticonSvg(hex, 'header-wallet-icon');
-        btn.setAttribute('aria-label', `IDカードを開く（${meta.cardNo}）`);
-        btn.setAttribute('title', `にすた史料編纂局 IDカード（${meta.cardNo}）`);
-      };
+      const seq = ++walletIconRenderSeq;
+      if (!connected) {
+        M.renderHeaderButton(btn, { connected: false, guestLabel: 'ウォレット連携' });
+        return;
+      }
 
       const quickHex = walletIdentityCache.addr === addr && walletIdentityCache.hex
         ? walletIdentityCache.hex
-        : DEFAULT_GUEST_HASH;
-      applyConnectedIcon(quickHex);
+        : M.DEFAULT_GUEST_HASH;
+      M.renderHeaderButton(btn, { connected: true, hex: quickHex, mode: 'icon-only' });
       if (walletIdentityCache.addr !== addr || !walletIdentityCache.hex) {
         getWalletHexHash(addr).then(hex => {
           if (seq !== walletIconRenderSeq || getSavedWalletAddress() !== addr) return;
-          applyConnectedIcon(hex);
+          M.renderHeaderButton(btn, { connected: true, hex, mode: 'icon-only' });
         });
       }
     }
