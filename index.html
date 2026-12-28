@@ -159,14 +159,23 @@
     .masthead-top > span:first-child { text-align: left; }
     .masthead-top > span:nth-child(2) { text-align: center; padding-left: 0.18em; }
     .masthead-top > span:last-child { text-align: right; }
+    .masthead-top-right {
+      display: inline-flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 10px;
+      min-width: 0;
+    }
     @media (max-width: 640px) {
       .masthead-top {
         display: flex;
         justify-content: space-between;
-        flex-wrap: wrap;
-        gap: 4px 8px;
+        align-items: center;
+        flex-wrap: nowrap;
+        gap: 8px;
       }
-      .masthead-top > span:nth-child(2) { padding-left: 0; }
+      .masthead-top-center,
+      .masthead-domain { display: none; }
     }
     .masthead h1 {
       margin: 4px 0 4px;
@@ -303,39 +312,50 @@
       display: inline-flex;
       align-items: center;
       gap: 6px;
-      border: 1px solid var(--rule);
-      background: #fbf9f5;
-      color: var(--ink);
+      border: none;
+      background: transparent;
+      color: #0B0C0E;
       font-family: system-ui, -apple-system, sans-serif;
       font-size: 0.72rem;
       font-weight: 700;
-      padding: 2px 8px 2px 4px;
+      letter-spacing: 0.04em;
+      text-transform: none;
+      padding: 0;
       cursor: pointer;
-      line-height: 1.45;
+      line-height: 1;
       vertical-align: middle;
       max-width: 100%;
       box-sizing: border-box;
       white-space: nowrap;
+      flex-shrink: 0;
     }
     .header-wallet-icon {
-      width: 22px;
-      height: 22px;
+      width: 24px;
+      height: 24px;
       flex-shrink: 0;
       display: block;
     }
-    .header-wallet-btn:hover,
-    .header-wallet-btn.is-active {
-      background: var(--ink);
-      color: #fbf8f1;
+    .header-wallet-btn:hover .header-wallet-label {
+      text-decoration: underline;
+    }
+    .header-wallet-btn.is-active .header-wallet-label {
+      text-decoration: underline;
     }
     .header-wallet-btn.is-connected {
-      border-color: #2f5d3a;
-      color: #1f4b2c;
-      background: #eef6ef;
+      border: none;
+      background: transparent;
+      padding: 0;
+    }
+    .header-wallet-btn.is-connected .header-wallet-icon {
+      width: 28px;
+      height: 28px;
+    }
+    .header-wallet-btn.is-connected:hover {
+      opacity: 0.8;
     }
     .header-wallet-btn.is-connected.is-active {
-      background: #2f5d3a;
-      color: #fff;
+      outline: 1.5px solid #0B0C0E;
+      outline-offset: 2px;
     }
 
     /* にすた史料編纂局 IDカード（モノクロ・フラット2D・極細罫線） */
@@ -3027,8 +3047,11 @@
       <header class="masthead">
         <div class="masthead-top">
           <span>EST. 2026</span>
-          <span>MONACOIN COMMUNITY DIGEST</span>
-          <span>PORTAL.N-ISTA.ORG</span>
+          <span class="masthead-top-center">MONACOIN COMMUNITY DIGEST</span>
+          <span class="masthead-top-right">
+            <span class="masthead-domain">PORTAL.N-ISTA.ORG</span>
+            <button type="button" id="header-wallet-btn" class="header-wallet-btn" onclick="openWalletSettings()" aria-label="ウォレット連携" title="ウォレット連携"></button>
+          </span>
         </div>
         <h1><a href="#top" onclick="goHomeFrontPage(event)">The Monacoinic Times</a></h1>
         <div class="masthead-motto" title="選択のうちに、自由あり — Libertas est posse eligere.">— In electione libertas. —</div>
@@ -3043,7 +3066,6 @@
         <span class="meta-bar-right">
           <span id="edition-count">配信中</span>
           <a href="./about.html" class="footer-link" style="margin-left:0;">この新聞について</a>
-          <button type="button" id="header-wallet-btn" class="header-wallet-btn" onclick="openWalletSettings()">ウォレット連携</button>
         </span>
       </div>
       <div id="header-sync-bar" class="header-sync-bar" aria-hidden="true"></div>
@@ -3981,18 +4003,27 @@
 
       const seq = ++walletIconRenderSeq;
       if (!connected) {
-        btn.innerHTML = `${generateIdenticonSvg(DEFAULT_GUEST_HASH, 'header-wallet-icon')}<span>ウォレット連携</span>`;
+        btn.innerHTML = `${generateIdenticonSvg(DEFAULT_GUEST_HASH, 'header-wallet-icon')}<span class="header-wallet-label">ウォレット連携</span>`;
+        btn.setAttribute('aria-label', 'ウォレット連携');
+        btn.setAttribute('title', 'ウォレット連携（Mpurse / Monakeys）');
         return;
       }
+
+      const applyConnectedIcon = (hex) => {
+        const meta = getIdenticonMeta(hex);
+        btn.innerHTML = generateIdenticonSvg(hex, 'header-wallet-icon');
+        btn.setAttribute('aria-label', `IDカードを開く（${meta.cardNo}）`);
+        btn.setAttribute('title', `にすた史料編纂局 IDカード（${meta.cardNo} / ${meta.roleClass}）`);
+      };
 
       const quickHex = walletIdentityCache.addr === addr && walletIdentityCache.hex
         ? walletIdentityCache.hex
         : DEFAULT_GUEST_HASH;
-      btn.innerHTML = `${generateIdenticonSvg(quickHex, 'header-wallet-icon')}<span>IDカード</span>`;
+      applyConnectedIcon(quickHex);
       if (walletIdentityCache.addr !== addr || !walletIdentityCache.hex) {
         getWalletHexHash(addr).then(hex => {
           if (seq !== walletIconRenderSeq || getSavedWalletAddress() !== addr) return;
-          btn.innerHTML = `${generateIdenticonSvg(hex, 'header-wallet-icon')}<span>IDカード</span>`;
+          applyConnectedIcon(hex);
         });
       }
     }
