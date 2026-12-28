@@ -3337,31 +3337,6 @@
       return Math.max(Number(myLoginDays) || 0, hmDays);
     }
 
-    // ポータル固有実績（動的CLASS判定からは MmsId 側で自動除外される）
-    function buildPortalExtraAchievementSlots(portalDays, heldVal) {
-      const isEventQualified = myEligibleReason !== 'blocked' && (
-        Boolean(myEventEligible) || portalDays >= 7 || (typeof heldVal === 'number' && heldVal >= 5)
-      );
-      if (isEventQualified) {
-        return [{
-          id: 'schedule',
-          label: '番組表資格',
-          tier: 'silver',
-          name: '番組表登録可',
-          tooltip: '番組表資格：達成（タイムズ累計7日以上 または モナカード／トークン5種以上保有）',
-          insertBefore: 'jan1'
-        }];
-      }
-      return [{
-        id: 'schedule',
-        label: '番組表資格',
-        tier: 'none',
-        name: '番組表資格',
-        tooltip: `番組表資格：未達成／条件：タイムズ7日以上（現在${portalDays}日）または カード／トークン5種以上保有`,
-        insertBefore: 'jan1'
-      }];
-    }
-
     async function renderWalletIdCard() {
       const slotEl = document.getElementById('mms-id-card-slot');
       if (!slotEl) return;
@@ -3397,11 +3372,16 @@
           archiveDays: mmsStats.d,
           blogCount: mmsStats.b,
           matomeCount: mmsStats.mt,
+          featuredCount: mmsStats.f,
+          clearanceGrantedAt: mmsStats.ga ? mmsStats.ga * 1000 : 0,
+          monameshiArc1: Boolean(mmsStats.mn),
           tipCount: mmsStats.tip,
           heldCount: heldVal,
           issuedCount: issuedVal,
+          eventEligible: Boolean(myEventEligible),
+          scheduleBlocked: myEligibleReason === 'blocked',
           jan1Attended
-        }, buildPortalExtraAchievementSlots(portalDays, heldVal));
+        });
 
         const headerBtn = document.getElementById('header-wallet-btn');
         if (headerBtn && getSavedWalletAddress() === addr) {
@@ -3424,9 +3404,7 @@
             { label: '史料編纂局 (n-ista.org)', value: archiveStatText },
             { label: '記録ブログ / まとめ', value: `${mmsStats.b} 記事（まとめ ${mmsStats.mt}/8）` },
             { label: 'モナカード保有 / 発行', value: cardStatText }
-          ],
-          achievementsHeading: 'ACHIEVEMENTS（9スロット／上位ランクで上書き）',
-          footerRightHtml: '<span>代表史料・機密開示・もなめし年代記読了を含む全11実績は <a href="https://n-ista.org/" target="_blank" rel="noopener noreferrer">にすた史料編纂局</a> で確認可能</span>'
+          ]
         });
       };
 
