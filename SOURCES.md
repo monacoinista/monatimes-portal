@@ -17,6 +17,7 @@
 | **MonaTools Articles** | https://mona-tools.com/articles/ | 公式 RSS（`/articles/feed/`）による 2026年以降の新着記事・アイキャッチ画像・要約 | 総合面 / Webサイト面 |
 | **モナダム Wiki\*** | https://wikiwiki.jp/monadom/ | 公式 RSS（`?cmd=rss`）による 2026年以降のページ更新（システムページ除外） | 総合面 / Webサイト面 / モナダム面 |
 | **Monacard chronicle（お知らせ）** | https://chronicle.coin-yomoyama.site/_news.php | 直近 30 日以内の公式お知らせ・更新情報 | 総合面最上部「アプデ速報」（既読非表示対応） / Webサイト面 |
+| **VIP Pool（お知らせ）** | https://vippool.net/ | 直近 30 日以内の公式メンテナンス・障害・復旧等のお知らせ | 総合面最上部「アプデ速報」（既読非表示対応） / Webサイト面 |
 | **秘密結社にすた ほか登録サイト** | Google スプレッドシート `sources` 管理 | 登録済みモナコイン関連サイトの 2026年以降の新着記事 | 総合面 / Webサイト面 |
 
 ---

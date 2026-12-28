@@ -417,7 +417,7 @@ function runCrawlAndSummarize() {
   }
 }
 
-const MT_SNAPSHOT_VERSION = 22;
+const MT_SNAPSHOT_VERSION = 23;
 
 // 既存の items シートに「無題」で保存された最新サイト記事があり、元サイト/RSSで後から正式タイトルが付いた場合に自動修復する（最大5件・高速実行）
 function mtRepairUntitledSheetRows() {
@@ -2892,9 +2892,10 @@ function refreshPortalSnapshot() {
   const chronicleNews = mtFetchChronicleNews(30);
   const monatalkNews = mtFetchMonatalkNews(30);
   const monachayaNews = mtFetchMonachayaNews(30);
-  const featuredUpdates = monatalkNews.concat(chronicleNews, monachayaNews)
+  const vippoolNews = mtFetchVippoolNews(30);
+  const featuredUpdates = monatalkNews.concat(chronicleNews, monachayaNews, vippoolNews)
     .sort((a, b) => new Date(b.publishedAt || 0).getTime() - new Date(a.publishedAt || 0).getTime())
-    .slice(0, 6);
+    .slice(0, 10);
   const prevPosMap = (prevFront && prevFront.monachayaPosMap) || {};
   const prevChayaItems = (prevFront && Array.isArray(prevFront.featuredMonachaya)) ? prevFront.featuredMonachaya : [];
   const chayaData = mtFetchMonachayaActiveThreads(8, prevPosMap, prevChayaItems);
@@ -5256,6 +5257,80 @@ function mtFetchChronicleNews(daysWindow) {
   return results.sort((a, b) => new Date(b.publishedAt).getTime() - new Date(a.publishedAt).getTime());
 }
 
+function mtFetchVippoolNews(daysWindow) {
+  const maxAgeDays = daysWindow || 30;
+  const cutoffMs = Math.max(MT_MIN_PUBLISHED_MS, Date.now() - maxAgeDays * 86400 * 1000);
+  const results = [];
+  try {
+    const res = UrlFetchApp.fetch('https://vippool.net/', {
+      muteHttpExceptions: true,
+      followRedirects: true,
+      headers: { 'User-Agent': 'Mozilla/5.0 (compatible; MonaTimesBot/1.0; +https://portal.n-ista.org/)' }
+    });
+    if (res.getResponseCode() !== 200) {
+      mtAppendLog('vippool_http', `status=${res.getResponseCode()}`);
+      return [];
+    }
+    const html = res.getContentText() || '';
+    const accIdx = html.indexOf('id="accordion"');
+    const section = accIdx >= 0 ? html.slice(accIdx) : html;
+    const chunks = section.split(/<div\s+class=["']panel\s+panel-default["'][^>]*>/i).slice(1);
+    const seenIds = new Set();
+    for (let chunk of chunks) {
+      // 末尾チャンクに後続要素（過去のお知らせリンク等）が混入しないようトリム
+      const tailCut = chunk.search(/<a[^>]+href=["'][^"']*page=oldnews|<div[^>]+class=["']panel-footer["']|<\/section>|<footer\b/i);
+      if (tailCut >= 0) chunk = chunk.slice(0, tailCut);
+
+      const titleMatch = chunk.match(/<a[^>]+href=["']#collapse\d+["'][^>]*>([\s\S]*?)<\/a>/i);
+      const dateMatch = chunk.match(/posted\s+(\d{2})\/(\d{2})\/(\d{4})\s+(\d{2}):(\d{2}):(\d{2})/i);
+      if (!titleMatch || !dateMatch) continue;
+
+      const title = mtDecodeHtmlEntities(mtStripTags(titleMatch[1] || '')).replace(/\s+/g, ' ').trim();
+      if (!title) continue;
+
+      const mm = dateMatch[1];
+      const dd = dateMatch[2];
+      const yyyy = dateMatch[3];
+      const HH = dateMatch[4];
+      const MM = dateMatch[5];
+      const SS = dateMatch[6];
+      const isoJst = `${yyyy}-${mm}-${dd}T${HH}:${MM}:${SS}+09:00`;
+      const pubMs = new Date(isoJst).getTime();
+      if (isNaN(pubMs) || pubMs < cutoffMs) continue;
+
+      const stampKey = `${yyyy}${mm}${dd}_${HH}${MM}${SS}`;
+      const updateId = `vippool_news_${stampKey}`;
+      if (seenIds.has(updateId)) continue;
+      seenIds.add(updateId);
+
+      let bodyText = '';
+      const bodyIdx = chunk.search(/<div[^>]+class=["']panel-body["'][^>]*>/i);
+      if (bodyIdx >= 0) {
+        const rawBody = chunk.slice(bodyIdx);
+        bodyText = mtDecodeHtmlEntities(mtStripTags(rawBody)).replace(/\s+/g, ' ').trim();
+        if (bodyText.length > 95) {
+          bodyText = bodyText.slice(0, 95).replace(/…+$/, '').trim() + '…';
+        }
+      }
+
+      results.push({
+        type: 'site',
+        kind: 'update',
+        updateId,
+        source: 'VIP Pool（お知らせ）',
+        title,
+        url: `https://vippool.net/#news-${stampKey}`,
+        image: '',
+        summary: bodyText || 'VIP Pool 公式お知らせ',
+        publishedAt: new Date(pubMs).toISOString()
+      });
+    }
+  } catch (err) {
+    mtAppendLog('vippool_news_error', String(err.message || err));
+  }
+  return results.sort((a, b) => new Date(b.publishedAt).getTime() - new Date(a.publishedAt).getTime());
+}
+
 function mtMonadomCardThumbUrl(asset, imageNo) {
   const a = String(asset || '').trim();
   if (!a) return '';
@@ -6409,7 +6484,7 @@ function mtReadSourcesSheet() {
 }
 
 function mtIsDedicatedCrawlerHost(url) {
-  return /^https?:\/\/(?:www\.)?(?:monatalk\.com|monachaya\.party|monaledge\.com|note\.com\/jungjung|mona-tools\.com\/articles|wikiwiki\.jp\/monadom|monacharat\.komikikaku\.com|monacotto\.monatoka\.com|knightsofmonadom\.monatoka\.com|card\.mona\.jp)(?:\/|$)/i.test(String(url || '').trim());
+  return /^https?:\/\/(?:www\.)?(?:monatalk\.com|monachaya\.party|monaledge\.com|note\.com\/jungjung|mona-tools\.com\/articles|vippool\.net|wikiwiki\.jp\/monadom|monacharat\.komikikaku\.com|monacotto\.monatoka\.com|knightsofmonadom\.monatoka\.com|card\.mona\.jp)(?:\/|$)/i.test(String(url || '').trim());
 }
 
 function mtIsPollutedSheetItem(item) {
