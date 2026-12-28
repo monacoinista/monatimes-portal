@@ -3637,12 +3637,13 @@
       const body = `<path d="M${24 - sw},45.5 C${24 - sw},34 ${24 - sw * 0.55},28.5 24,28.5 C${24 + sw * 0.55},28.5 ${24 + sw},34 ${24 + sw},45.5 Z"/>`;
       const collar = '<polygon points="24,34 19.5,28.5 28.5,28.5" fill="#FAF9F6"/>';
 
-      // 顔よりワイドな10×2モザイク帯（バーコードなし）
+      // 顔よりワイドな10×2モザイク帯（ヴィンテージ新聞・レトロ印刷6色／バーコードなし）
       const px = [];
       const cols = 10, rows = 2, mx = 10, my = 15.8, cw = 2.8, ch = 2.6;
+      const mosaicPalette = ["#c84b31", "#2b5b84", "#d9a441", "#3a7d5c", "#0B0C0E", "#FAF9F6"];
       for (let r = 0; r < rows; r++) {
         for (let c = 0; c < cols; c++) {
-          const shade = ["#0B0C0E", "#2B2E33", "#8E9299", "#FAF9F6"][byteAt(6 + r * cols + c) % 4];
+          const shade = mosaicPalette[byteAt(6 + r * cols + c) % mosaicPalette.length];
           px.push(`<rect x="${(mx + c * cw).toFixed(1)}" y="${(my + r * ch).toFixed(1)}" width="${cw}" height="${ch}" fill="${shade}"/>`);
         }
       }
