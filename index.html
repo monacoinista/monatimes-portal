@@ -138,6 +138,8 @@
       }
     }
     .masthead {
+      position: relative;
+      overflow: hidden;
       text-align: center;
       border-top: 4px solid var(--rule);
       border-bottom: 4px double var(--rule);
@@ -224,6 +226,133 @@
       }
       .masthead-sub .sub-sep { display: none; }
       .masthead-sub .sub-part { display: block; }
+    }
+    /* 三が日（JST 1/1〜1/3）モナコイン誕生日特別号マストヘッド（案A：祝賀特別号） */
+    .masthead > :not(.masthead-confetti-layer) {
+      position: relative;
+      z-index: 1;
+    }
+    .masthead-confetti-layer {
+      position: absolute;
+      inset: 0;
+      overflow: hidden;
+      pointer-events: none;
+      z-index: 0;
+    }
+    .masthead-title-row {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+    }
+    .masthead-coin-emblem {
+      display: none;
+      width: 34px;
+      height: 34px;
+      flex: 0 0 auto;
+      cursor: pointer;
+    }
+    .masthead-birthday-ribbon {
+      display: none;
+      margin: 4px 0 5px;
+    }
+    .masthead-birthday-ribbon-badge {
+      display: inline-block;
+      padding: 2px 12px;
+      background: #8b2635;
+      color: #fdf5dc;
+      border: 1px solid #d4af5a;
+      box-shadow: 0 1px 0 rgba(0, 0, 0, 0.15);
+      font-size: 0.72rem;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      font-family: "Playfair Display", Georgia, serif;
+    }
+    .masthead-preview-pill {
+      display: inline-block;
+      margin-left: 8px;
+      padding: 1px 7px;
+      border: 1px solid #a67c2e;
+      background: #faf1d6;
+      color: #6e1d28;
+      font-size: 0.68rem;
+      font-family: system-ui, -apple-system, sans-serif;
+      text-decoration: none;
+      vertical-align: middle;
+    }
+    .masthead-preview-pill:hover {
+      background: #f3e4b8;
+    }
+    .masthead.is-birthday-edition {
+      border-top: 4px solid #8b2635;
+      border-bottom: 4px double #a67c2e;
+      box-shadow: inset 0 2px 0 #d4af5a;
+      background: radial-gradient(ellipse at 50% 0%, rgba(212, 175, 90, 0.16), transparent 72%);
+    }
+    .masthead.is-birthday-edition .masthead-top {
+      border-bottom-color: #d6c29a;
+      color: #7d5b20;
+    }
+    .masthead.is-birthday-edition .masthead-top-center {
+      color: #8b2635;
+      font-weight: 700;
+    }
+    .masthead.is-birthday-edition .masthead-coin-emblem {
+      display: block;
+    }
+    .masthead.is-birthday-edition .masthead-birthday-ribbon {
+      display: block;
+    }
+    .masthead.is-birthday-edition h1 a {
+      display: inline-block;
+      background: linear-gradient(180deg, #1a1816 0%, #6e1d28 52%, #a67c2e 100%);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+    }
+    @media (max-width: 640px) {
+      .masthead.is-birthday-edition .masthead-title-row {
+        gap: 6px;
+      }
+      .masthead.is-birthday-edition .masthead-coin-emblem {
+        width: 24px;
+        height: 24px;
+      }
+      .masthead.is-birthday-edition h1 {
+        font-size: clamp(1.75rem, 6.2vw, 2.5rem);
+      }
+      .masthead-birthday-ribbon-badge {
+        font-size: 0.66rem;
+        letter-spacing: 0.05em;
+        padding: 2px 8px;
+      }
+    }
+    @keyframes mtBdayFall {
+      0% { transform: translateY(-14px) rotate(0deg); opacity: 0; }
+      15% { opacity: 0.85; }
+      85% { opacity: 0.85; }
+      100% { transform: translateY(240px) rotate(320deg); opacity: 0; }
+    }
+    .mt-bday-confetti {
+      position: absolute;
+      top: -10px;
+      pointer-events: none;
+      animation: mtBdayFall linear infinite;
+    }
+    @keyframes mtBdayBurst {
+      0% { transform: translate(0, 0) scale(1) rotate(0deg); opacity: 1; }
+      100% { transform: translate(var(--dx), var(--dy)) scale(0.7) rotate(var(--rot)); opacity: 0; }
+    }
+    .mt-bday-burst {
+      position: absolute;
+      pointer-events: none;
+      animation: mtBdayBurst 850ms cubic-bezier(0.16, 0.84, 0.32, 1) forwards;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .mt-bday-confetti,
+      .mt-bday-burst {
+        display: none !important;
+      }
     }
     .meta-bar {
       position: relative;
@@ -2814,18 +2943,24 @@
 <body>
   <div class="page">
     <div id="sticky-header" class="sticky-header">
-      <header class="masthead">
+      <header id="masthead" class="masthead">
+        <div id="masthead-confetti-layer" class="masthead-confetti-layer" aria-hidden="true"></div>
         <div class="masthead-top">
           <span>EST. 2026</span>
-          <span class="masthead-top-center">MONACOIN COMMUNITY DIGEST</span>
+          <span id="masthead-top-center" class="masthead-top-center">MONACOIN COMMUNITY DIGEST</span>
           <span class="masthead-top-right">
             <span class="masthead-domain">PORTAL.N-ISTA.ORG</span>
             <button type="button" id="header-wallet-btn" class="header-wallet-btn" onclick="openWalletSettings()" aria-label="ウォレット連携" title="ウォレット連携"></button>
           </span>
         </div>
-        <h1><a href="#top" onclick="goHomeFrontPage(event)">The Monacoinic Times</a></h1>
+        <div class="masthead-title-row">
+          <svg viewBox="0 0 44 44" class="masthead-coin-emblem" onclick="burstMastheadConfetti(event)" aria-hidden="true"><circle cx="22" cy="22" r="19.5" fill="#faf1d6" stroke="#a67c2e" stroke-width="2"/><circle cx="22" cy="22" r="15.5" fill="none" stroke="#a67c2e" stroke-width="0.9" stroke-dasharray="2.5 2"/><path d="M12 29V15l10 8.5L32 15v14h-3.6v-8.4L22 26l-6.4-5.4V29H12z" fill="#8b2635"/></svg>
+          <h1><a href="#top" onclick="handleMastheadLogoClick(event)">The Monacoinic Times</a></h1>
+          <svg viewBox="0 0 44 44" class="masthead-coin-emblem" onclick="burstMastheadConfetti(event)" aria-hidden="true"><circle cx="22" cy="22" r="19.5" fill="#faf1d6" stroke="#a67c2e" stroke-width="2"/><circle cx="22" cy="22" r="15.5" fill="none" stroke="#a67c2e" stroke-width="0.9" stroke-dasharray="2.5 2"/><path d="M12 29V15l10 8.5L32 15v14h-3.6v-8.4L22 26l-6.4-5.4V29H12z" fill="#8b2635"/></svg>
+        </div>
+        <div id="masthead-birthday-ribbon" class="masthead-birthday-ribbon" aria-live="polite"></div>
         <div class="masthead-motto" title="選択のうちに、自由あり — Libertas est posse eligere.">— In electione libertas. —</div>
-        <div class="masthead-sub"><span class="sub-part">モナコイニック・タイムズ（略称：モナタイムズ）</span><span class="sub-sep"> — </span><span class="sub-part">非公式モナコイン日刊情報紙</span></div>
+        <div id="masthead-sub" class="masthead-sub"><span class="sub-part">モナコイニック・タイムズ（略称：モナタイムズ）</span><span class="sub-sep"> — </span><span class="sub-part">非公式モナコイン日刊情報紙</span></div>
       </header>
 
       <div class="meta-bar">
@@ -6174,6 +6309,128 @@
       }
     }
 
+    // 三が日（JST 1月1日〜1月3日）モナコイン誕生日特別号マストヘッド制御
+    let birthdayEditionActive = false;
+
+    function getEnglishOrdinal(n) {
+      const num = Math.abs(Math.floor(Number(n) || 0));
+      const mod100 = num % 100;
+      if (mod100 >= 11 && mod100 <= 13) return `${num}TH`;
+      const mod10 = num % 10;
+      if (mod10 === 1) return `${num}ST`;
+      if (mod10 === 2) return `${num}ND`;
+      if (mod10 === 3) return `${num}RD`;
+      return `${num}TH`;
+    }
+
+    function getBirthdayEditionState(nowDate, searchStr) {
+      const now = nowDate instanceof Date ? nowDate : new Date();
+      const jst = new Date(now.getTime() + 9 * 3600 * 1000);
+      const y = jst.getUTCFullYear();
+      const m = jst.getUTCMonth() + 1;
+      const d = jst.getUTCDate();
+      const sp = new URLSearchParams(
+        typeof searchStr === 'string'
+          ? searchStr
+          : (typeof location !== 'undefined' ? location.search : '')
+      );
+      const pv = String(sp.get('preview') || '').toLowerCase();
+      const isPreview = (pv === 'birthday' || pv === 'jan1');
+      const isSanganichi = (m === 1 && d >= 1 && d <= 3);
+      const active = isSanganichi || isPreview;
+      const qYearRaw = sp.get('year');
+      const qYear = qYearRaw && /^\d{4}$/.test(qYearRaw) ? parseInt(qYearRaw, 10) : NaN;
+      let targetYear = (!isNaN(qYear) && qYear >= 2015 && qYear <= 2100)
+        ? qYear
+        : (isPreview && m !== 1 ? y + 1 : y);
+      const anniv = Math.max(1, targetYear - 2014);
+      return {
+        active,
+        isPreview,
+        isSanganichi,
+        year: targetYear,
+        anniv,
+        ordinal: getEnglishOrdinal(anniv)
+      };
+    }
+
+    function populateMastheadConfetti(layer, count) {
+      if (!layer) return;
+      layer.innerHTML = '';
+      if (!count) return;
+      const colors = ['#a67c2e', '#8b2635', '#d4af5a', '#2b5b84', '#3a7d5c'];
+      for (let i = 0; i < count; i++) {
+        const el = document.createElement('span');
+        el.className = 'mt-bday-confetti';
+        const size = 5 + (i % 4);
+        el.style.left = ((i * 17 + 7) % 96) + '%';
+        el.style.width = size + 'px';
+        el.style.height = (size * 0.65).toFixed(1) + 'px';
+        el.style.background = colors[i % colors.length];
+        el.style.borderRadius = (i % 3 === 0) ? '50%' : '1px';
+        el.style.animationDuration = (4.8 + (i % 5) * 1.1).toFixed(1) + 's';
+        el.style.animationDelay = (-1 * (i * 0.65)).toFixed(2) + 's';
+        layer.appendChild(el);
+      }
+    }
+
+    function burstMastheadConfetti(ev) {
+      if (!birthdayEditionActive) return;
+      const masthead = document.getElementById('masthead');
+      const layer = document.getElementById('masthead-confetti-layer');
+      if (!masthead || !layer) return;
+      const rect = masthead.getBoundingClientRect();
+      const cx = (ev && typeof ev.clientX === 'number') ? (ev.clientX - rect.left) : rect.width / 2;
+      const cy = (ev && typeof ev.clientY === 'number') ? (ev.clientY - rect.top) : rect.height / 2;
+      const colors = ['#a67c2e', '#8b2635', '#d4af5a', '#2b5b84', '#3a7d5c', '#c84b31'];
+      for (let i = 0; i < 20; i++) {
+        const p = document.createElement('span');
+        p.className = 'mt-bday-burst';
+        const angle = (Math.PI * 2 * i) / 20 + (Math.random() - 0.5) * 0.25;
+        const dist = 48 + Math.random() * 88;
+        p.style.left = cx + 'px';
+        p.style.top = cy + 'px';
+        p.style.width = (6 + Math.random() * 4).toFixed(1) + 'px';
+        p.style.height = (4 + Math.random() * 3).toFixed(1) + 'px';
+        p.style.background = colors[i % colors.length];
+        p.style.borderRadius = (i % 3 === 0) ? '50%' : '1px';
+        p.style.setProperty('--dx', (Math.cos(angle) * dist).toFixed(1) + 'px');
+        p.style.setProperty('--dy', (Math.sin(angle) * dist - 18).toFixed(1) + 'px');
+        p.style.setProperty('--rot', ((Math.random() - 0.5) * 520).toFixed(0) + 'deg');
+        layer.appendChild(p);
+        setTimeout(() => p.remove(), 900);
+      }
+    }
+
+    function handleMastheadLogoClick(ev) {
+      if (birthdayEditionActive) burstMastheadConfetti(ev);
+      goHomeFrontPage(ev);
+    }
+
+    function initBirthdayEdition() {
+      const state = getBirthdayEditionState(new Date(), typeof location !== 'undefined' ? location.search : '');
+      birthdayEditionActive = Boolean(state.active);
+      if (!state.active) return;
+      const masthead = document.getElementById('masthead');
+      if (masthead) masthead.classList.add('is-birthday-edition');
+      const topCenter = document.getElementById('masthead-top-center');
+      if (topCenter) topCenter.textContent = '★ SPECIAL ANNIVERSARY EDITION — JAN 1–3 ★';
+      const ribbon = document.getElementById('masthead-birthday-ribbon');
+      if (ribbon) {
+        const previewHtml = state.isPreview
+          ? '<a class="masthead-preview-pill" href="./">プレビュー中・通常へ戻る</a>'
+          : '';
+        ribbon.innerHTML = `<span class="masthead-birthday-ribbon-badge">★ HAPPY ${escapeHtml(state.ordinal)} BIRTHDAY MONACOIN! (2014–${state.year}) ★</span>${previewHtml}`;
+      }
+      const sub = document.getElementById('masthead-sub');
+      if (sub) {
+        sub.innerHTML = `<span class="sub-part">モナコイニック・タイムズ（略称：モナタイムズ）</span><span class="sub-sep"> — </span><span class="sub-part">新春・モナコイン生誕${state.anniv}周年特別号</span>`;
+      }
+      populateMastheadConfetti(document.getElementById('masthead-confetti-layer'), 12);
+      if (typeof updateStickySideOffset === 'function') updateStickySideOffset();
+    }
+
+    initBirthdayEdition();
     initWalletEvents();
 
     const isPreviewMaint = new URLSearchParams(location.search).get('preview') === 'maintenance';
