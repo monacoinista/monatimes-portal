@@ -1082,8 +1082,8 @@
     .update-banner-box {
       border: 2px solid var(--accent);
       background: #fffdf9;
-      padding: 10px 12px;
-      margin-bottom: 16px;
+      padding: 8px 11px;
+      margin-bottom: 12px;
       font-family: system-ui, -apple-system, sans-serif;
     }
     .update-banner-header {
@@ -1092,8 +1092,8 @@
       align-items: center;
       flex-wrap: wrap;
       gap: 6px;
-      margin-bottom: 8px;
-      padding-bottom: 5px;
+      margin-bottom: 6px;
+      padding-bottom: 4px;
       border-bottom: 1px solid var(--rule-light);
     }
     .update-banner-title {
@@ -1117,14 +1117,14 @@
     .update-banner-list {
       display: flex;
       flex-direction: column;
-      gap: 8px;
+      gap: 5px;
     }
     .update-banner-item {
       display: flex;
       justify-content: space-between;
       align-items: flex-start;
-      gap: 10px;
-      padding-top: 6px;
+      gap: 8px;
+      padding-top: 5px;
       border-top: 1px dotted var(--rule-light);
     }
     .update-banner-item:first-child {
@@ -1156,8 +1156,9 @@
     }
     .update-banner-link {
       color: var(--ink);
-      font-size: 0.88rem;
+      font-size: 0.84rem;
       font-weight: 700;
+      line-height: 1.35;
       text-decoration: none;
       overflow-wrap: anywhere;
     }
@@ -1171,11 +1172,19 @@
       text-decoration: underline;
     }
     .update-banner-summary {
-      margin: 2px 0 0;
-      font-size: 0.76rem;
+      margin: 1px 0 0;
+      font-size: 0.73rem;
       color: #3f3a35;
-      line-height: 1.45;
-      overflow-wrap: anywhere;
+      line-height: 1.35;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .update-banner-more-row {
+      margin-top: 6px;
+      padding-top: 5px;
+      border-top: 1px dotted var(--rule-light);
+      text-align: center;
     }
     .update-dismiss-btn {
       flex-shrink: 0;
@@ -3123,7 +3132,7 @@
     const MMS_WALLET_COOKIE = 'mms_wallet';
     const FEED_CACHE_KEY = 'monatimes_feed_cache_v1';
     const DISMISSED_UPDATES_KEY = 'monatimes_dismissed_updates_v1';
-    const PORTAL_UPDATE_TTL_DAYS = 14;
+    const PORTAL_UPDATE_TTL_DAYS = 7;
     // モナコイニック・タイムズ本体のアップデート通知（publishedAt から ttlDays 日間バナーに表示）
     // もなとーくに「モナコイニック・タイムズ更新」または旧「モナタイムズ更新」タグ・タイトルの記事を公開すると自動検知してバナー昇格します
     const PORTAL_UPDATES = [
@@ -3134,7 +3143,7 @@
         summary: '公式RSS（mona-tools.com/articles/feed/）経由で、MonaTools Articlesの新着記事（アイキャッチ画像・要約付き）を総合面・Webサイト面で自動チェックできるようになりました。フッターのリンク集にも追加しています。',
         publishedAt: '2026-12-29T04:45:00+09:00',
         url: 'https://mona-tools.com/articles/',
-        ttlDays: 14,
+        ttlDays: 7,
         isPortalUpdate: true
       },
       {
@@ -3144,7 +3153,7 @@
         summary: '公式RSS（videos.xml）経由で、ちょめじチャンネルの新着動画（サムネイル・説明文付き）を総合面・Webサイト面で自動チェックできるようになりました。フッターのリンク集にも追加しています。',
         publishedAt: '2026-12-26T21:47:00+09:00',
         url: 'https://www.youtube.com/@ch0meji11',
-        ttlDays: 14,
+        ttlDays: 7,
         isPortalUpdate: true
       },
       {
@@ -3154,7 +3163,7 @@
         summary: 'にすた史料編纂局（n-ista.org）由来の記事限定で「自局記録 / 検閲済み」角印を表示し、『もなめし年代記』の未連携時は黒塗り演出となります（※いずれも『もなめし年代記』の世界観を楽しむためのフィクション演出であり、実際の検閲・送金・秘密鍵の取得・サーバー保存は一切ありません。全文はもなとーくからもお読みいただけます）。',
         publishedAt: '2026-12-26T11:32:00+09:00',
         url: '',
-        ttlDays: 14,
+        ttlDays: 7,
         isPortalUpdate: true
       },
       {
@@ -3165,7 +3174,7 @@
         publishedAt: '2026-12-21T23:00:00+09:00',
         url: 'https://monatalk.com/article.php?id=66',
         replacedByMonatalkUrl: 'https://monatalk.com/article.php?id=66',
-        ttlDays: 14,
+        ttlDays: 7,
         isPortalUpdate: true
       }
     ];
@@ -3355,6 +3364,14 @@
       render();
     }
 
+    const UPDATE_BANNER_DEFAULT_LIMIT = 3;
+    let updateBannerExpanded = false;
+
+    function toggleUpdateBannerExpand() {
+      updateBannerExpanded = !updateBannerExpanded;
+      render();
+    }
+
     function buildUpdateBannerHtml() {
       const pool = getUpdateBannerPool();
       if (!pool.length) return '';
@@ -3368,7 +3385,9 @@
           : '';
       }
 
-      const itemsHtml = unread.slice(0, 5).map(item => {
+      const hiddenCount = Math.max(0, unread.length - UPDATE_BANNER_DEFAULT_LIMIT);
+      const visibleList = updateBannerExpanded ? unread : unread.slice(0, UPDATE_BANNER_DEFAULT_LIMIT);
+      const itemsHtml = visibleList.map(item => {
         const key = getUpdateItemKey(item);
         const dateText = formatDate(getItemDate(item));
         const badgeCls = item.isPortalUpdate ? 'update-banner-badge is-portal' : 'update-banner-badge';
@@ -3389,7 +3408,7 @@
                 <span>${escapeHtml(dateText)}</span>
               </div>
               ${titleHtml}
-              ${item.summary ? `<p class="update-banner-summary">${escapeHtml(item.summary)}</p>` : ''}
+              ${item.summary ? `<p class="update-banner-summary" title="${escapeAttr(item.summary)}">${escapeHtml(item.summary)}</p>` : ''}
             </div>
             <button type="button" class="update-dismiss-btn" onclick="dismissUpdateItem('${escapeAttr(key.replace(/\\/g, '\\\\').replace(/'/g, "\\'"))}')" title="既読にして非表示" aria-label="既読にして非表示">× 既読</button>
           </div>
@@ -3402,6 +3421,9 @@
       const restoreHint = dismissedCount > 0
         ? `<button type="button" class="update-banner-clear" onclick="restoreDismissedUpdates()">既読を再表示(${dismissedCount})</button>`
         : '';
+      const moreRowHtml = hiddenCount > 0
+        ? `<div class="update-banner-more-row"><button type="button" class="update-banner-clear" onclick="toggleUpdateBannerExpand()">${updateBannerExpanded ? `${UPDATE_BANNER_DEFAULT_LIMIT}件表示に戻す` : `他 ${hiddenCount} 件のお知らせを見る`}</button></div>`
+        : '';
 
       return `
         <section class="update-banner-box" aria-label="コンテンツ・アプデ速報">
@@ -3410,6 +3432,7 @@
             <span style="display:flex; gap:6px; flex-wrap:wrap;">${restoreHint}${clearAllBtn}</span>
           </div>
           <div class="update-banner-list">${itemsHtml}</div>
+          ${moreRowHtml}
         </section>
       `;
     }
