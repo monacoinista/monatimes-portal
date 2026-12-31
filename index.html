@@ -1683,6 +1683,240 @@
       line-height: 1.55;
       color: var(--muted);
     }
+    .solar-card {
+      border: 1px solid var(--rule);
+      border-top: 3px solid var(--rule);
+      background: #fbf9f5;
+      padding: 10px 12px;
+      font-family: system-ui, -apple-system, sans-serif;
+      color: var(--ink);
+    }
+    .solar-card[data-state="online"] {
+      border-top-color: #2f7d57;
+    }
+    .solar-card[data-state="standby"] {
+      border-top-color: var(--rule);
+    }
+    .solar-card[data-state="night"] {
+      border-top-color: var(--muted);
+    }
+    .solar-card-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+      border-bottom: 1px solid var(--rule-light);
+      padding-bottom: 5px;
+      margin-bottom: 7px;
+    }
+    .solar-card-title-wrap {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+    }
+    .solar-card-badge {
+      font-size: 0.72rem;
+      font-weight: 700;
+      color: var(--accent);
+      letter-spacing: 0.04em;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .solar-badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 1px 6px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.65rem;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      border: 1px solid var(--rule-light);
+      color: var(--muted);
+      background: transparent;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .solar-card[data-state="online"] .solar-badge {
+      color: #fbf9f5;
+      background: var(--ink);
+      border-color: var(--ink);
+    }
+    .solar-card[data-state="standby"] .solar-badge {
+      color: var(--ink);
+      border-color: var(--rule);
+    }
+    .solar-card[data-state="night"] .solar-badge {
+      color: var(--muted);
+      border-color: var(--rule-light);
+    }
+    .solar-card-meter {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 6px;
+    }
+    .solar-card-meter-left {
+      display: inline-flex;
+      align-items: flex-end;
+      gap: 8px;
+      min-width: 0;
+    }
+    .solar-hashrate {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.92rem;
+      font-weight: 600;
+      line-height: 1.1;
+      font-variant-numeric: tabular-nums;
+      color: var(--ink);
+      white-space: nowrap;
+    }
+    .solar-hashrate:empty {
+      display: none;
+    }
+    .solar-card[data-state="standby"] .solar-hashrate,
+    .solar-card[data-state="night"] .solar-hashrate {
+      color: var(--muted);
+    }
+    .solar-card-link {
+      font-size: 0.68rem;
+      color: var(--ink);
+      text-decoration: none;
+      border: 1px solid var(--rule-light);
+      padding: 2px 6px;
+      white-space: nowrap;
+      flex-shrink: 0;
+      background: transparent;
+    }
+    .solar-card-link:hover {
+      border-color: var(--rule);
+      text-decoration: underline;
+    }
+    .solar-card-sub {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 2px 6px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.69rem;
+      line-height: 1.45;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+    }
+    .solar-lamp {
+      position: relative;
+      display: inline-flex;
+      width: 11px;
+      height: 11px;
+      flex: 0 0 auto;
+      align-items: center;
+      justify-content: center;
+    }
+    .solar-lamp__core {
+      width: 8px;
+      height: 8px;
+      border-radius: 9999px;
+      background-color: #8e9299;
+      transition: background-color 0.2s ease;
+    }
+    .solar-lamp__ring {
+      position: absolute;
+      inset: 0;
+      border-radius: 9999px;
+      border: 1.5px solid #2f7d57;
+      opacity: 0;
+      pointer-events: none;
+    }
+    .solar-card[data-state="online"] .solar-lamp__core {
+      background-color: #2f7d57;
+    }
+    .solar-card[data-state="online"] .solar-lamp__ring {
+      animation: solarPulseRing 2.8s cubic-bezier(0.25, 0.65, 0.35, 1) infinite;
+    }
+    @keyframes solarPulseRing {
+      0% { transform: scale(1); opacity: 0.65; }
+      100% { transform: scale(2.4); opacity: 0; }
+    }
+    .solar-bars {
+      display: inline-flex;
+      align-items: flex-end;
+      gap: 2px;
+      height: 22px;
+      width: 69px;
+      flex: 0 0 auto;
+      padding-bottom: 1px;
+      border-bottom: 1px solid var(--rule-light);
+    }
+    .solar-bar-seg {
+      display: block;
+      width: 4px;
+      height: 3px;
+      border-radius: 0;
+      background-color: var(--muted);
+      opacity: 0.85;
+    }
+    .solar-card[data-state="standby"] .solar-bar-seg {
+      height: 3px;
+      opacity: 0.4;
+    }
+    .solar-card[data-state="night"] .solar-bar-seg {
+      height: 2px;
+      opacity: 0.28;
+    }
+    .solar-card[data-state="online"] .solar-bar-seg:nth-child(1)  { animation: solarHashStep1 7.2s steps(1, end) -0.5s infinite; }
+    .solar-card[data-state="online"] .solar-bar-seg:nth-child(2)  { animation: solarHashStep2 8.4s steps(1, end) -2.1s infinite; }
+    .solar-card[data-state="online"] .solar-bar-seg:nth-child(3)  { animation: solarHashStep3 6.8s steps(1, end) -1.3s infinite; }
+    .solar-card[data-state="online"] .solar-bar-seg:nth-child(4)  { animation: solarHashStep1 9.0s steps(1, end) -4.2s infinite; }
+    .solar-card[data-state="online"] .solar-bar-seg:nth-child(5)  { animation: solarHashStep2 7.6s steps(1, end) -3.0s infinite; }
+    .solar-card[data-state="online"] .solar-bar-seg:nth-child(6)  { animation: solarHashStep3 8.8s steps(1, end) -5.4s infinite; }
+    .solar-card[data-state="online"] .solar-bar-seg:nth-child(7)  { animation: solarHashStep1 6.4s steps(1, end) -2.8s infinite; }
+    .solar-card[data-state="online"] .solar-bar-seg:nth-child(8)  { animation: solarHashStep2 8.0s steps(1, end) -6.1s infinite; }
+    .solar-card[data-state="online"] .solar-bar-seg:nth-child(9)  { animation: solarHashStep3 7.4s steps(1, end) -3.6s infinite; }
+    .solar-card[data-state="online"] .solar-bar-seg:nth-child(10) { animation: solarHashStep1 8.6s steps(1, end) -1.8s infinite; }
+    .solar-card[data-state="online"] .solar-bar-seg:nth-child(11) { animation: solarHashStep2 6.6s steps(1, end) -4.9s infinite; }
+    .solar-card[data-state="online"] .solar-bar-seg:nth-child(12) { animation: solarHashStep3 9.2s steps(1, end) -2.4s infinite; }
+    @keyframes solarHashStep1 {
+      0%   { height: 14px; }
+      25%  { height: 17px; }
+      50%  { height: 11px; }
+      75%  { height: 20px; }
+      100% { height: 14px; }
+    }
+    @keyframes solarHashStep2 {
+      0%   { height: 17px; }
+      20%  { height: 14px; }
+      45%  { height: 20px; }
+      70%  { height: 10px; }
+      85%  { height: 16px; }
+      100% { height: 17px; }
+    }
+    @keyframes solarHashStep3 {
+      0%   { height: 12px; }
+      30%  { height: 18px; }
+      55%  { height: 15px; }
+      80%  { height: 19px; }
+      100% { height: 12px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .solar-card[data-state="online"] .solar-lamp__ring,
+      .solar-card[data-state="online"] .solar-bar-seg {
+        animation: none !important;
+      }
+      .solar-card[data-state="online"] .solar-bar-seg:nth-child(1)  { height: 12px; }
+      .solar-card[data-state="online"] .solar-bar-seg:nth-child(2)  { height: 15px; }
+      .solar-card[data-state="online"] .solar-bar-seg:nth-child(3)  { height: 18px; }
+      .solar-card[data-state="online"] .solar-bar-seg:nth-child(4)  { height: 14px; }
+      .solar-card[data-state="online"] .solar-bar-seg:nth-child(5)  { height: 20px; }
+      .solar-card[data-state="online"] .solar-bar-seg:nth-child(6)  { height: 16px; }
+      .solar-card[data-state="online"] .solar-bar-seg:nth-child(7)  { height: 13px; }
+      .solar-card[data-state="online"] .solar-bar-seg:nth-child(8)  { height: 18px; }
+      .solar-card[data-state="online"] .solar-bar-seg:nth-child(9)  { height: 16px; }
+      .solar-card[data-state="online"] .solar-bar-seg:nth-child(10) { height: 19px; }
+      .solar-card[data-state="online"] .solar-bar-seg:nth-child(11) { height: 14px; }
+      .solar-card[data-state="online"] .solar-bar-seg:nth-child(12) { height: 17px; }
+    }
     .daily-corners {
       margin-top: 26px;
       padding-top: 18px;
@@ -4724,8 +4958,8 @@
         return;
       }
       const parts = buildDailyCornerParts(daily, 'side');
-      // 右サイドバーにモナコイン天気予報、勢い・過去ログ倉庫、モナ茶屋 掲示板短信（常設・約10分更新）、流石兄弟（2コマ）、もなめし新聞/モナコイン史を配置
-      rightEl.innerHTML = (parts.weatherHtml || '') + (parts.headerBar || '') + (parts.monachayaDigestHtml || '') + (parts.sasugaHtml || '') + (parts.historyHtml || '');
+      // 右サイドバーにモナコイン天気予報、編纂局 太陽光採掘室、勢い・過去ログ倉庫、モナ茶屋 掲示板短信（常設・約10分更新）、流石兄弟（2コマ）、もなめし新聞/モナコイン史を配置
+      rightEl.innerHTML = (parts.weatherHtml || '') + (parts.solarHtml || '') + (parts.headerBar || '') + (parts.monachayaDigestHtml || '') + (parts.sasugaHtml || '') + (parts.historyHtml || '');
       updateStickySideOffset();
     }
 
@@ -5132,8 +5366,215 @@
       `;
     }
 
+    let solarMiningData = null;
+    let solarMiningStarted = false;
+    const SOLAR_STALE_MS = 45 * 60 * 1000;
+
+    function solarWeatherLabelFromCode(code) {
+      const c = Number(code);
+      if (c === 0) return '快晴';
+      if (c === 1) return '晴れ';
+      if (c === 2) return '薄曇り';
+      if (c === 3) return '曇り';
+      if (c === 45 || c === 48) return '霧';
+      if ((c >= 51 && c <= 67) || (c >= 80 && c <= 82)) return '雨';
+      if ((c >= 71 && c <= 77) || (c >= 85 && c <= 86)) return '雪';
+      if (c >= 95 && c <= 99) return '雷雨';
+      return '晴れ';
+    }
+
+    function formatSolarJstTimestamp(ts) {
+      return String(ts).replace('T', ' ').replace('+09:00', ' JST');
+    }
+
+    function isSolarStatusStale(data) {
+      if (!data || !data.updatedAt) return true;
+      const updatedMs = Date.parse(String(data.updatedAt));
+      if (Number.isNaN(updatedMs)) return true;
+      return Date.now() - updatedMs > SOLAR_STALE_MS;
+    }
+
+    function computeSolarDisplay(data) {
+      if (!data) {
+        return {
+          state: 'standby',
+          badge: '確認中',
+          statusText: '状況を確認中...',
+          hashText: '-- MH/s',
+          radText: '',
+          title: '',
+        };
+      }
+      const state = data.state === 'online' || data.state === 'standby' || data.state === 'night'
+        ? data.state
+        : 'standby';
+      const weatherLabel = data.weather && data.weather.label ? String(data.weather.label) : '';
+      const hasMhs = data.worker && data.worker.hashrateMhs !== null && data.worker.hashrateMhs !== undefined && Number.isFinite(Number(data.worker.hashrateMhs));
+      const mhs = hasMhs ? Number(data.worker.hashrateMhs) : null;
+
+      let badge = '待機中';
+      let statusText = '';
+      let hashText = '';
+      if (state === 'online') {
+        badge = '稼働中';
+        statusText = weatherLabel || '太陽光発電中';
+        hashText = mhs !== null && mhs > 0 ? `${mhs.toFixed(1)} MH/s` : '';
+      } else if (state === 'night') {
+        badge = '夜間休止';
+        statusText = weatherLabel ? `翌 06:00 判定（${weatherLabel}）` : '翌 06:00 判定';
+        hashText = mhs !== null ? '0.0 MH/s' : '';
+      } else {
+        badge = '待機中';
+        statusText = weatherLabel ? `省電力スリープ（${weatherLabel}）` : '省電力スリープ';
+        hashText = mhs !== null ? '0.0 MH/s' : '';
+      }
+
+      const rad = data.weather && data.weather.radiationWm2 !== null && data.weather.radiationWm2 !== undefined
+        ? Number(data.weather.radiationWm2)
+        : NaN;
+      const radText = Number.isFinite(rad) ? `・ 日射 ${Math.round(rad)} W/m²` : '';
+
+      const tips = [];
+      if (data.pool) {
+        const p = data.pool;
+        if (p.hashrateGhs !== null && p.hashrateGhs !== undefined) {
+          tips.push(`${p.name || 'VIP Pool'}: ${p.hashrateGhs} GH/s${p.workers !== null && p.workers !== undefined ? ` (${p.workers} workers)` : ''}`);
+        }
+        if (p.networkHashrateGhs !== null && p.networkHashrateGhs !== undefined) {
+          tips.push(`Net: ${p.networkHashrateGhs} GH/s`);
+        }
+      }
+      if (data.updatedAt) {
+        tips.push(`更新: ${formatSolarJstTimestamp(data.updatedAt)}`);
+      }
+      if (data.fallbackNote) {
+        tips.push(String(data.fallbackNote));
+      }
+
+      return { state, badge, statusText, hashText, radText, title: tips.join(' / ') };
+    }
+
+    function buildSolarCardHtml() {
+      const d = computeSolarDisplay(solarMiningData);
+      const bars = '<span class="solar-bar-seg"></span>'.repeat(12);
+      const titleAttr = d.title ? ` title="${escapeAttr(d.title)}"` : '';
+      return `
+          <section class="solar-card" data-solar-card data-state="${escapeAttr(d.state)}"${titleAttr} aria-label="にすた史料編纂局 太陽光採掘室の稼働状況">
+            <div class="solar-card-head">
+              <span class="solar-card-title-wrap">
+                <span class="solar-lamp" aria-hidden="true">
+                  <span class="solar-lamp__ring"></span>
+                  <span class="solar-lamp__core"></span>
+                </span>
+                <span class="solar-card-badge">◆ 編纂局 太陽光採掘室</span>
+              </span>
+              <span class="solar-badge" data-solar-badge>${escapeHtml(d.badge)}</span>
+            </div>
+            <div class="solar-card-meter">
+              <div class="solar-card-meter-left">
+                <span class="solar-hashrate" data-solar-hashrate>${escapeHtml(d.hashText)}</span>
+                <span class="solar-bars" aria-hidden="true">${bars}</span>
+              </div>
+              <a class="solar-card-link" href="https://n-ista.org/blog/2026/12/post-0910.html" target="_blank" rel="noopener noreferrer">記録を読む ↗</a>
+            </div>
+            <div class="solar-card-sub">
+              <span data-solar-status>${escapeHtml(d.statusText)}</span>
+              <span data-solar-rad>${escapeHtml(d.radText)}</span>
+            </div>
+          </section>
+        `;
+    }
+
+    function refreshSolarCardElements() {
+      const d = computeSolarDisplay(solarMiningData);
+      document.querySelectorAll('[data-solar-card]').forEach((card) => {
+        card.setAttribute('data-state', d.state);
+        if (d.title) card.setAttribute('title', d.title);
+        else card.removeAttribute('title');
+        const badgeEl = card.querySelector('[data-solar-badge]');
+        const hashEl = card.querySelector('[data-solar-hashrate]');
+        const statusEl = card.querySelector('[data-solar-status]');
+        const radEl = card.querySelector('[data-solar-rad]');
+        if (badgeEl) badgeEl.textContent = d.badge;
+        if (hashEl) hashEl.textContent = d.hashText;
+        if (statusEl) statusEl.textContent = d.statusText;
+        if (radEl) radEl.textContent = d.radText;
+      });
+    }
+
+    function buildTimeOnlySolarFallback(staleData) {
+      const jst = new Date(Date.now() + 9 * 3600 * 1000);
+      const minutes = jst.getUTCHours() * 60 + jst.getUTCMinutes();
+      const inWindow = minutes >= 360 && minutes <= 930;
+      const fallbackNote = staleData && staleData.updatedAt
+        ? `時刻判定（最終実測: ${formatSolarJstTimestamp(staleData.updatedAt)}）`
+        : '時刻判定';
+      return {
+        state: inWindow ? 'standby' : 'night',
+        mode: 'time-fallback',
+        worker: { active: false, hashrateMhs: null },
+        weather: { label: '', radiationWm2: null, isDay: inWindow },
+        pool: staleData && staleData.pool ? staleData.pool : null,
+        updatedAt: null,
+        fallbackNote,
+      };
+    }
+
+    async function fetchLiveSolarFallback(staleData) {
+      const url = 'https://api.open-meteo.com/v1/forecast?latitude=35.4437&longitude=139.6380&current=is_day,shortwave_radiation,weather_code&daily=weather_code,sunshine_duration&forecast_days=1&timezone=Asia%2FTokyo';
+      const res = await fetch(url, { cache: 'no-store' });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const meteo = await res.json();
+      const cur = meteo.current || {};
+      const jst = new Date(Date.now() + 9 * 3600 * 1000);
+      const minutes = jst.getUTCHours() * 60 + jst.getUTCMinutes();
+      const inWindow = minutes >= 360 && minutes <= 930;
+      const wcode = Number(cur.weather_code ?? 0);
+      const rad = Math.round(Number(cur.shortwave_radiation ?? 0));
+      const isDay = Number(cur.is_day ?? 0) === 1;
+      const dailyCode = Number((meteo.daily && meteo.daily.weather_code && meteo.daily.weather_code[0]) ?? wcode);
+      const sunHours = Number((meteo.daily && meteo.daily.sunshine_duration && meteo.daily.sunshine_duration[0]) ?? 0) / 3600;
+      let state = 'standby';
+      if (!inWindow) state = 'night';
+      else if (minutes < 540) state = dailyCode <= 2 && sunHours >= 5 && wcode <= 2 ? 'online' : 'standby';
+      else state = isDay && (wcode <= 2 || rad >= 350) && rad >= 200 ? 'online' : 'standby';
+      const fallbackNote = staleData && staleData.updatedAt
+        ? `リアルタイム天気判定（最終実測: ${formatSolarJstTimestamp(staleData.updatedAt)}）`
+        : 'リアルタイム天気判定';
+      return {
+        state,
+        mode: 'weather-fallback',
+        worker: { active: state === 'online', hashrateMhs: null },
+        weather: { label: solarWeatherLabelFromCode(wcode), radiationWm2: rad, isDay },
+        pool: staleData && staleData.pool ? staleData.pool : null,
+        updatedAt: null,
+        fallbackNote,
+      };
+    }
+
+    function loadSolarMiningStatus() {
+      if (solarMiningStarted) return;
+      solarMiningStarted = true;
+      fetch('./data/mining-status.json', { cache: 'no-store' })
+        .then((res) => {
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          return res.json();
+        })
+        .then((data) => {
+          if (isSolarStatusStale(data)) {
+            return fetchLiveSolarFallback(data).catch(() => buildTimeOnlySolarFallback(data));
+          }
+          return data;
+        })
+        .catch(() => fetchLiveSolarFallback(null).catch(() => buildTimeOnlySolarFallback(null)))
+        .then((resolved) => {
+          solarMiningData = resolved;
+          refreshSolarCardElements();
+        });
+    }
+
     function buildDailyCornerParts(daily, idPrefix = 'main') {
-      if (!daily) return { weatherHtml: '', headerBar: '', sasugaHtml: '', monachayaDigestHtml: '', historyHtml: '' };
+      if (!daily) return { weatherHtml: '', solarHtml: '', headerBar: '', sasugaHtml: '', monachayaDigestHtml: '', historyHtml: '' };
       let weatherHtml = '';
       if (daily.weather && (daily.weather.label || daily.weather.comment)) {
         const w = daily.weather;
@@ -5293,15 +5734,16 @@
         `;
       }
 
-      return { weatherHtml, headerBar, sasugaHtml, monachayaDigestHtml, historyHtml };
+      return { weatherHtml, solarHtml: buildSolarCardHtml(), headerBar, sasugaHtml, monachayaDigestHtml, historyHtml };
     }
 
     function buildDailyCornersHtml(daily) {
       const parts = buildDailyCornerParts(daily, 'main');
-      if (!parts.weatherHtml && !parts.sasugaHtml && !parts.monachayaDigestHtml && !parts.historyHtml) return '';
+      if (!parts.weatherHtml && !parts.solarHtml && !parts.sasugaHtml && !parts.monachayaDigestHtml && !parts.historyHtml) return '';
       return `
         <div id="daily-corners" class="daily-corners daily-corners-mobile-only">
           ${parts.weatherHtml ? `<div style="margin-bottom:14px;">${parts.weatherHtml}</div>` : ''}
+          ${parts.solarHtml ? `<div style="margin-bottom:14px;">${parts.solarHtml}</div>` : ''}
           ${parts.headerBar}
           <div class="daily-corners-grid">
             ${parts.monachayaDigestHtml}
@@ -7089,6 +7531,7 @@
 
     initBirthdayEdition();
     initWalletEvents();
+    loadSolarMiningStatus();
     initStickyHeaderObserver();
 
     const isPreviewMaint = new URLSearchParams(location.search).get('preview') === 'maintenance';

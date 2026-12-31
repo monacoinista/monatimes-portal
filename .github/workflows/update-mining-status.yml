@@ -1,0 +1,50 @@
+name: Update Solar Mining Status
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - ".github/scripts/update_mining_status.mjs"
+      - ".github/workflows/update-mining-status.yml"
+  schedule:
+    # 30分おきに VIP Pool / 天気・日射量ステータスを更新（:00 / :30 の混雑回避）
+    - cron: "17,47 * * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: update-solar-mining-status
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  update-status:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Fetch solar mining status
+        env:
+          VIPPOOL_API_KEY: ${{ secrets.VIPPOOL_API_KEY }}
+        run: node .github/scripts/update_mining_status.mjs --out-dir data
+
+      - name: Commit data/mining-status.json if changed
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/mining-status.json
+          if git diff --cached --quiet; then
+            echo "No changes to commit."
+          else
+            git commit -m "chore: update solar mining status"
+            git pull --rebase --autostash origin main
+            git push
+          fi
