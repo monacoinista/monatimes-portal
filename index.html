@@ -55,8 +55,82 @@
       top: 0;
       z-index: 30;
       background: var(--paper);
-      padding-top: 10px;
       margin-bottom: 16px;
+      border-bottom: 2px solid var(--rule);
+    }
+    .sticky-header.is-stuck {
+      box-shadow: 0 2px 8px rgba(26, 24, 22, 0.09);
+    }
+    #sticky-sentinel {
+      height: 1px;
+      margin-top: -1px;
+      pointer-events: none;
+    }
+    .sticky-nav-bar {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+      align-items: center;
+      gap: 8px 12px;
+      padding: 6px 0;
+    }
+    .sticky-nav-left,
+    .sticky-nav-right {
+      display: flex;
+      align-items: center;
+      min-width: 0;
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+      transition: opacity 0.16s ease;
+    }
+    .sticky-nav-right {
+      justify-content: flex-end;
+      gap: 8px;
+    }
+    .sticky-header.is-stuck .sticky-nav-left,
+    .sticky-header.is-stuck .sticky-nav-right {
+      opacity: 1;
+      visibility: visible;
+      pointer-events: auto;
+    }
+    .sticky-edition-date {
+      font-family: system-ui, -apple-system, sans-serif;
+      font-size: 0.72rem;
+      color: var(--muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .sticky-domain {
+      font-family: "Playfair Display", Georgia, serif;
+      font-size: 0.66rem;
+      letter-spacing: 0.14em;
+      color: var(--muted);
+      text-transform: uppercase;
+      text-decoration: none;
+      white-space: nowrap;
+    }
+    .sticky-domain:hover {
+      color: var(--ink);
+    }
+    .sticky-wallet-btn .header-wallet-icon {
+      width: 22px;
+      height: 22px;
+    }
+    .sticky-wallet-btn.is-connected .header-wallet-icon {
+      width: 24px;
+      height: 24px;
+    }
+    .sticky-wallet-btn .header-wallet-label {
+      font-size: 0.68rem;
+    }
+    @media (max-width: 1079px) {
+      .sticky-domain {
+        display: none;
+      }
+      .sticky-nav-bar {
+        gap: 6px 8px;
+      }
     }
     .content-layout {
       display: block;
@@ -76,8 +150,8 @@
         flex-direction: column;
         gap: 14px;
         position: sticky;
-        top: 178px;
-        max-height: calc(100vh - 190px);
+        top: 56px;
+        max-height: calc(100vh - 68px);
         overflow-y: auto;
         padding-right: 4px;
         scrollbar-width: thin;
@@ -126,15 +200,34 @@
       }
     }
     @media (max-width: 768px) {
-      .sticky-header {
-        position: static;
+      .sticky-nav-bar {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        align-items: center;
+        gap: 4px 8px;
+        padding: 6px 0;
       }
-      .tabs {
-        position: sticky;
-        top: 0;
-        z-index: 30;
-        background: var(--paper);
-        padding-top: 8px;
+      .sticky-nav-left,
+      .sticky-nav-right {
+        display: none;
+      }
+      .sticky-header.is-stuck .sticky-nav-left,
+      .sticky-header.is-stuck .sticky-nav-right {
+        display: inline-flex;
+        order: 1;
+      }
+      .sticky-nav-bar .tabs {
+        order: 2;
+        width: 100%;
+      }
+    }
+    @media (max-width: 640px) {
+      .sticky-edition-date {
+        font-size: 0.67rem;
+      }
+      .sticky-wallet-btn .header-wallet-label {
+        font-size: 0.65rem;
       }
     }
     .masthead {
@@ -144,6 +237,7 @@
       border-top: 4px solid var(--rule);
       border-bottom: 4px double var(--rule);
       padding: 6px 0 8px;
+      margin-top: 10px;
       margin-bottom: 8px;
     }
     .masthead-top {
@@ -169,6 +263,7 @@
       justify-content: flex-end;
       gap: 10px;
       min-width: 0;
+      padding-right: 4px;
     }
     @media (max-width: 640px) {
       .masthead-top {
@@ -494,9 +589,8 @@
       gap: 14px;
       flex-wrap: wrap;
       justify-content: center;
-      border-bottom: 2px solid var(--rule);
-      padding-bottom: 8px;
-      margin-bottom: 0;
+      padding: 0;
+      margin: 0;
       font-family: system-ui, -apple-system, sans-serif;
     }
     @media (max-width: 640px) {
@@ -522,6 +616,18 @@
     .tab.active {
       color: var(--ink);
       font-weight: 700;
+      border-bottom-color: var(--accent);
+    }
+    a.tab {
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+    }
+    .tab.tab-ext {
+      color: var(--accent);
+      font-weight: 700;
+    }
+    .tab.tab-ext:hover {
       border-bottom-color: var(--accent);
     }
     .wallet-panel {
@@ -2845,6 +2951,174 @@
       background: #fdf2f3;
       border-color: #8b2635;
     }
+    .schedule-interest-btn {
+      font-size: 0.7rem;
+      font-weight: 700;
+      padding: 2px 8px;
+      border: 1px solid #bdb2a3;
+      background: #fff;
+      color: #3f3a35;
+      cursor: pointer;
+      line-height: 1.4;
+      white-space: nowrap;
+    }
+    .schedule-interest-btn:hover {
+      border-color: #8b2635;
+      color: #8b2635;
+      background: #fdf8f8;
+    }
+    .schedule-interest-btn.is-interested {
+      border-color: #8b2635;
+      background: #fdf2f3;
+      color: #8b2635;
+    }
+    .schedule-interest-btn:disabled {
+      opacity: 0.6;
+      cursor: wait;
+    }
+    .schedule-interests-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 5px;
+      margin-top: 6px;
+    }
+    .schedule-interest-avatar {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 28px;
+      height: 28px;
+      padding: 1px;
+      border-radius: 4px;
+      background: #FAF9F6;
+      border: 1px solid #0B0C0E;
+      cursor: pointer;
+      box-sizing: border-box;
+      transition: transform 0.12s ease;
+    }
+    .schedule-interest-avatar:hover {
+      transform: translateY(-1px);
+    }
+    .schedule-interest-avatar.rank-standard { border: 1px solid #0B0C0E; }
+    .schedule-interest-avatar.rank-bronze { border: 1.5px solid #8c5a32; }
+    .schedule-interest-avatar.rank-silver { border: 1.5px solid #6e757e; }
+    .schedule-interest-avatar.rank-gold { border: 1.5px solid #a6842e; }
+    .schedule-interest-svg {
+      width: 24px;
+      height: 24px;
+      display: block;
+    }
+    .schedule-interest-self-dot {
+      position: absolute;
+      top: -3px;
+      right: -3px;
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #8b2635;
+      border: 1.5px solid #faf7f0;
+      pointer-events: none;
+    }
+    .schedule-interest-more {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.68rem;
+      font-weight: 700;
+      color: #4c5056;
+      background: #efeae0;
+      border: 1px solid #d5cab9;
+      padding: 2px 6px;
+      border-radius: 3px;
+    }
+    .schedule-interest-reset-note {
+      font-size: 0.66rem;
+      color: var(--muted);
+      margin-left: 2px;
+    }
+    .interest-id-modal {
+      max-width: 360px;
+      padding: 16px;
+    }
+    .interest-id-card {
+      background: #FAF9F6;
+      color: #0B0C0E;
+      border: 1px solid #0B0C0E;
+      font-family: system-ui, -apple-system, sans-serif;
+      overflow: hidden;
+    }
+    .interest-id-card.rank-standard { border: 1px solid #0B0C0E; }
+    .interest-id-card.rank-bronze { border: 1.5px solid #8c5a32; }
+    .interest-id-card.rank-silver { border: 1.5px solid #6e757e; }
+    .interest-id-card.rank-gold { border: 1.5px solid #a6842e; }
+    .interest-id-card-header {
+      background: #0B0C0E;
+      color: #FAF9F6;
+      padding: 6px 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.7rem;
+      letter-spacing: 0.05em;
+      border-bottom: 2px solid #0B0C0E;
+    }
+    .interest-id-card.rank-bronze .interest-id-card-header { border-bottom-color: #8c5a32; }
+    .interest-id-card.rank-silver .interest-id-card-header { border-bottom-color: #6e757e; }
+    .interest-id-card.rank-gold .interest-id-card-header { border-bottom-color: #a6842e; }
+    .interest-id-card-body {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 12px;
+    }
+    .interest-id-card-avatar {
+      width: 56px;
+      height: 56px;
+      flex-shrink: 0;
+      display: block;
+    }
+    .interest-id-card-meta {
+      min-width: 0;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      font-size: 0.76rem;
+    }
+    .interest-id-card-row {
+      display: flex;
+      align-items: baseline;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .interest-id-card-label {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.65rem;
+      color: #5c6066;
+      min-width: 56px;
+    }
+    .interest-id-card-value {
+      color: #0B0C0E;
+      font-weight: 600;
+      overflow-wrap: anywhere;
+    }
+    .interest-id-card-self {
+      display: inline-block;
+      color: #8b2635;
+      font-size: 0.68rem;
+      font-weight: 700;
+      margin-left: 4px;
+    }
+    .interest-id-card-note {
+      padding: 7px 10px;
+      background: #f3f1ec;
+      border-top: 1px solid #d7d4cc;
+      font-size: 0.68rem;
+      color: #4c5056;
+      line-height: 1.45;
+    }
     .event-trust-pill {
       font-family: system-ui, -apple-system, sans-serif;
       font-size: 0.76rem;
@@ -2951,46 +3225,57 @@
 </head>
 <body>
   <div class="page">
-    <div id="sticky-header" class="sticky-header">
-      <header id="masthead" class="masthead">
-        <div id="masthead-confetti-layer" class="masthead-confetti-layer" aria-hidden="true"></div>
-        <div class="masthead-top">
-          <span>EST. 2026</span>
-          <span id="masthead-top-center" class="masthead-top-center">MONACOIN COMMUNITY DIGEST</span>
-          <span class="masthead-top-right">
-            <span class="masthead-domain">PORTAL.N-ISTA.ORG</span>
-            <button type="button" id="header-wallet-btn" class="header-wallet-btn" onclick="openWalletSettings()" aria-label="ウォレット連携" title="ウォレット連携"></button>
-          </span>
-        </div>
-        <div class="masthead-title-row">
-          <svg viewBox="0 0 44 44" class="masthead-coin-emblem" onclick="burstMastheadConfetti(event)" aria-hidden="true"><circle cx="22" cy="22" r="19.5" fill="#faf1d6" stroke="#a67c2e" stroke-width="2"/><circle cx="22" cy="22" r="15.5" fill="none" stroke="#a67c2e" stroke-width="0.9" stroke-dasharray="2.5 2"/><path d="M12 29V15l10 8.5L32 15v14h-3.6v-8.4L22 26l-6.4-5.4V29H12z" fill="#8b2635"/></svg>
-          <h1><a href="#top" onclick="handleMastheadLogoClick(event)">The Monacoinic Times</a></h1>
-          <svg viewBox="0 0 44 44" class="masthead-coin-emblem" onclick="burstMastheadConfetti(event)" aria-hidden="true"><circle cx="22" cy="22" r="19.5" fill="#faf1d6" stroke="#a67c2e" stroke-width="2"/><circle cx="22" cy="22" r="15.5" fill="none" stroke="#a67c2e" stroke-width="0.9" stroke-dasharray="2.5 2"/><path d="M12 29V15l10 8.5L32 15v14h-3.6v-8.4L22 26l-6.4-5.4V29H12z" fill="#8b2635"/></svg>
-        </div>
-        <div id="masthead-birthday-ribbon" class="masthead-birthday-ribbon" aria-live="polite"></div>
-        <div class="masthead-motto" title="選択のうちに、自由あり — Libertas est posse eligere.">— In electione libertas. —</div>
-        <div id="masthead-sub" class="masthead-sub"><span class="sub-part">モナコイニック・タイムズ（略称：モナタイムズ）</span><span class="sub-sep"> — </span><span class="sub-part">非公式モナコイン日刊情報紙</span></div>
-      </header>
-
-      <div class="meta-bar">
-        <span style="display:inline-flex; align-items:center; flex-wrap:wrap; gap:6px 8px;">
-          <span id="edition-date">発行日: 読み込み中...</span>
-          <span id="feed-sync-pill" class="feed-sync-pill" role="status" aria-live="polite"></span>
-        </span>
-        <span class="meta-bar-right">
-          <span id="edition-count">配信中</span>
-          <a href="./about.html" class="footer-link" style="margin-left:0;">この新聞について</a>
+    <header id="masthead" class="masthead">
+      <div id="masthead-confetti-layer" class="masthead-confetti-layer" aria-hidden="true"></div>
+      <div class="masthead-top">
+        <span>EST. 2026</span>
+        <span id="masthead-top-center" class="masthead-top-center">MONACOIN COMMUNITY DIGEST</span>
+        <span class="masthead-top-right">
+          <span class="masthead-domain">PORTAL.N-ISTA.ORG</span>
+          <button type="button" id="header-wallet-btn" class="header-wallet-btn" onclick="openWalletSettings()" aria-label="ウォレット連携" title="ウォレット連携"></button>
         </span>
       </div>
-      <div id="header-sync-bar" class="header-sync-bar" aria-hidden="true"></div>
+      <div class="masthead-title-row">
+        <svg viewBox="0 0 44 44" class="masthead-coin-emblem" onclick="burstMastheadConfetti(event)" aria-hidden="true"><circle cx="22" cy="22" r="19.5" fill="#faf1d6" stroke="#a67c2e" stroke-width="2"/><circle cx="22" cy="22" r="15.5" fill="none" stroke="#a67c2e" stroke-width="0.9" stroke-dasharray="2.5 2"/><path d="M12 29V15l10 8.5L32 15v14h-3.6v-8.4L22 26l-6.4-5.4V29H12z" fill="#8b2635"/></svg>
+        <h1><a href="#top" onclick="handleMastheadLogoClick(event)">The Monacoinic Times</a></h1>
+        <svg viewBox="0 0 44 44" class="masthead-coin-emblem" onclick="burstMastheadConfetti(event)" aria-hidden="true"><circle cx="22" cy="22" r="19.5" fill="#faf1d6" stroke="#a67c2e" stroke-width="2"/><circle cx="22" cy="22" r="15.5" fill="none" stroke="#a67c2e" stroke-width="0.9" stroke-dasharray="2.5 2"/><path d="M12 29V15l10 8.5L32 15v14h-3.6v-8.4L22 26l-6.4-5.4V29H12z" fill="#8b2635"/></svg>
+      </div>
+      <div id="masthead-birthday-ribbon" class="masthead-birthday-ribbon" aria-live="polite"></div>
+      <div class="masthead-motto" title="選択のうちに、自由あり — Libertas est posse eligere.">— In electione libertas. —</div>
+      <div id="masthead-sub" class="masthead-sub"><span class="sub-part">モナコイニック・タイムズ（略称：モナタイムズ）</span><span class="sub-sep"> — </span><span class="sub-part">非公式モナコイン日刊情報紙</span></div>
+    </header>
 
-      <nav class="tabs" id="tabs">
-        <button class="tab active" data-type="all">総合面</button>
-        <button class="tab" data-type="site">Webサイト</button>
-        <button class="tab" data-type="monacard">モナカード</button>
-        <button class="tab" data-type="monadom">モナダム</button>
-        <button class="tab" data-type="onchain">オンチェーン</button>
-      </nav>
+    <div class="meta-bar">
+      <span style="display:inline-flex; align-items:center; flex-wrap:wrap; gap:6px 8px;">
+        <span id="edition-date">発行日: 読み込み中...</span>
+        <span id="feed-sync-pill" class="feed-sync-pill" role="status" aria-live="polite"></span>
+      </span>
+      <span class="meta-bar-right">
+        <span id="edition-count">配信中</span>
+        <a href="./about.html" class="footer-link" style="margin-left:0;">この新聞について</a>
+      </span>
+    </div>
+    <div id="header-sync-bar" class="header-sync-bar" aria-hidden="true"></div>
+
+    <div id="sticky-sentinel" aria-hidden="true"></div>
+    <div id="sticky-header" class="sticky-header">
+      <div class="sticky-nav-bar">
+        <div class="sticky-nav-left">
+          <span id="sticky-edition-date" class="sticky-edition-date"></span>
+        </div>
+        <nav class="tabs" id="tabs">
+          <button class="tab active" data-type="all">総合面</button>
+          <button class="tab" data-type="site">Webサイト</button>
+          <button class="tab" data-type="monacard">モナカード</button>
+          <button class="tab" data-type="monadom">モナダム</button>
+          <button class="tab" data-type="onchain">オンチェーン</button>
+          <a class="tab tab-ext" href="https://n-ista.org/monameshi/" target="_blank" rel="noopener noreferrer">連載小説 ↗</a>
+        </nav>
+        <div class="sticky-nav-right">
+          <a href="#top" class="sticky-domain" onclick="window.scrollTo({ top: 0, behavior: 'smooth' }); return false;" title="ページ上部へ戻る">PORTAL.N-ISTA.ORG</a>
+          <button type="button" id="sticky-wallet-btn" class="header-wallet-btn sticky-wallet-btn" onclick="openWalletSettings()" aria-label="ウォレット連携" title="ウォレット連携"></button>
+        </div>
+      </div>
     </div>
 
     <div class="content-layout">
@@ -3064,7 +3349,6 @@
               <a href="https://note.com/jungjung" target="_blank" rel="noopener noreferrer">じゅんじゅん(note)</a>
               <a href="https://www.youtube.com/@ch0meji11" target="_blank" rel="noopener noreferrer">ちょめじ(YouTube)</a>
               <a href="https://mona-tools.com/articles/" target="_blank" rel="noopener noreferrer">MonaTools Articles</a>
-              <a href="https://blog.n-ista.org/2018/06/201411.html" target="_blank" rel="noopener noreferrer">モナコイン史</a>
             </div>
           </div>
           <div class="footer-dir-group">
@@ -3082,6 +3366,15 @@
               <a href="https://knightsofmonadom.monatoka.com/" target="_blank" rel="noopener noreferrer">モナダム</a>
               <a href="https://wikiwiki.jp/monadom/" target="_blank" rel="noopener noreferrer">モナダム Wiki</a>
               <a href="https://chronicle.coin-yomoyama.site/" target="_blank" rel="noopener noreferrer">Monacard chronicle</a>
+            </div>
+          </div>
+          <div class="footer-dir-group">
+            <h4>にすた史料編纂局（姉妹サイト）</h4>
+            <div class="footer-dir-links">
+              <a href="https://n-ista.org/" target="_blank" rel="noopener noreferrer">編纂局トップ</a>
+              <a href="https://n-ista.org/blog/" target="_blank" rel="noopener noreferrer">記録ブログ</a>
+              <a href="https://n-ista.org/monameshi/" target="_blank" rel="noopener noreferrer">連載小説『もなめし年代記』</a>
+              <a href="https://n-ista.org/blog/2018/06/201411.html" target="_blank" rel="noopener noreferrer">モナコイン史</a>
             </div>
           </div>
         </div>
@@ -3126,6 +3419,19 @@
     </article>
   </div>
 
+  <div id="interest-id-modal" class="story-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="interest-id-modal-title" onclick="if (event.target === this) closeInterestIdModal()">
+    <article class="story-modal interest-id-modal">
+      <div class="story-modal-top">
+        <div>
+          <div class="story-modal-kicker">モナ番組表 — 興味あり</div>
+          <h2 id="interest-id-modal-title" class="story-modal-title">簡易ID情報</h2>
+        </div>
+        <button type="button" class="story-modal-close" onclick="closeInterestIdModal()">× 閉じる</button>
+      </div>
+      <div id="interest-id-modal-content"></div>
+    </article>
+  </div>
+
   <script>
     const GAS_API_URL = 'https://script.google.com/macros/s/AKfycbz3mA7vy5xVjY6789870DnpZhR0-IfaOujjy19RN7fzN3JYSYLB_65zSuY9Gy68P-iHOg/exec';
     const WALLET_STORAGE_KEY = 'monatimes_wallet_address';
@@ -3133,12 +3439,13 @@
     const FEED_CACHE_KEY = 'monatimes_feed_cache_v1';
     const DISMISSED_UPDATES_KEY = 'monatimes_dismissed_updates_v1';
     const PORTAL_UPDATE_TTL_DAYS = 7;
+    const MONAMESHI_ARCHIVE_INDEX_URL = 'https://n-ista.org/monameshi/';
     // モナコイニック・タイムズ本体のアップデート通知（publishedAt から ttlDays 日間バナーに表示）
-    // もなとーくに「モナコイニック・タイムズ更新」または旧「モナタイムズ更新」タグ・タイトルの記事を公開すると自動検知してバナー昇格します
+    // にすた史料編纂局（n-ista.org）にアップデート報告・お知らせ記事を公開すると自動検知してバナー昇格します
     const PORTAL_UPDATES = [
       {
         updateId: 'portal-2026-12-29-monatools-articles',
-        source: 'モナコイニック・タイムズ（アップデート）',
+        source: 'モナタイムズ（アップデート）',
         title: '巡回対象に「MonaTools Articles」を追加しました',
         summary: '公式RSS（mona-tools.com/articles/feed/）経由で、MonaTools Articlesの新着記事（アイキャッチ画像・要約付き）を総合面・Webサイト面で自動チェックできるようになりました。フッターのリンク集にも追加しています。',
         publishedAt: '2026-12-29T04:45:00+09:00',
@@ -3148,7 +3455,7 @@
       },
       {
         updateId: 'portal-2026-12-26-youtube-ch0meji',
-        source: 'モナコイニック・タイムズ（アップデート）',
+        source: 'モナタイムズ（アップデート）',
         title: '巡回対象に YouTube「ちょめじ」チャンネルを追加しました',
         summary: '公式RSS（videos.xml）経由で、ちょめじチャンネルの新着動画（サムネイル・説明文付き）を総合面・Webサイト面で自動チェックできるようになりました。フッターのリンク集にも追加しています。',
         publishedAt: '2026-12-26T21:47:00+09:00',
@@ -3158,9 +3465,9 @@
       },
       {
         updateId: 'portal-2026-12-26-censorship-seal',
-        source: 'モナコイニック・タイムズ（アップデート）',
+        source: 'モナタイムズ（アップデート）',
         title: '自局記事への「自局記録 / 検閲済み」印と、『もなめし年代記』黒塗り演出を追加しました',
-        summary: 'にすた史料編纂局（n-ista.org）由来の記事限定で「自局記録 / 検閲済み」角印を表示し、『もなめし年代記』の未連携時は黒塗り演出となります（※いずれも『もなめし年代記』の世界観を楽しむためのフィクション演出であり、実際の検閲・送金・秘密鍵の取得・サーバー保存は一切ありません。全文はもなとーくからもお読みいただけます）。',
+        summary: 'にすた史料編纂局（n-ista.org）由来の記事限定で「自局記録 / 検閲済み」角印を表示し、『もなめし年代記』の未連携時は黒塗り演出となります（※いずれも『もなめし年代記』の世界観を楽しむためのフィクション演出であり、実際の検閲・送金・秘密鍵の取得・サーバー保存は一切ありません。公開済みアーカイブ・全話目次はにすた史料編纂局（n-ista.org）をご覧ください）。',
         publishedAt: '2026-12-26T11:32:00+09:00',
         url: '',
         ttlDays: 7,
@@ -3168,12 +3475,11 @@
       },
       {
         updateId: 'portal-2026-12-21-broadsheet',
-        source: 'モナコイニック・タイムズ（アップデート）',
+        source: 'モナタイムズ（アップデート）',
         title: '紙面を新聞大組みレイアウトに刷新・モナ茶屋短信枠＆『もなめし年代記』日曜先行連載を開始',
         summary: 'ブログ記事の2〜3列ワイド表示、総合面の「モナ茶屋 掲示板短信」枠、4時間ごとの巡回調整、タイトル自動修復に対応しました。',
         publishedAt: '2026-12-21T23:00:00+09:00',
-        url: 'https://monatalk.com/article.php?id=66',
-        replacedByMonatalkUrl: 'https://monatalk.com/article.php?id=66',
+        url: 'https://n-ista.org/blog/2026/12/monatimes-update-broadsheet.html',
         ttlDays: 7,
         isPortalUpdate: true
       }
@@ -3192,6 +3498,7 @@
     let featuredMonachaya = [];
     let monachayaUpdatedAt = '';
     let featuredMonatalk = [];
+    let featuredNistaBlog = [];
     let featuredMonaledge = [];
     let featuredMonadomWiki = [];
     let featuredNoteJungjung = [];
@@ -3209,6 +3516,7 @@
     let eventFormSubmitting = false;
     let eventModalMessage = '';
     let eventModalMessageType = '';
+    const eventInterestPendingIds = new Set();
     let topicClusters = [];
     let dailyEdition = null;
     let selectedDailyDate = '';
@@ -3290,50 +3598,72 @@
       return String(url || '').trim().replace(/^https?:\/\//i, '').replace(/\/+$/, '').toLowerCase();
     }
 
-    function isMonatalkPortalUpdateArticle(item) {
+    function isNistaPortalUpdateArticle(item) {
       if (!item) return false;
+      const url = String(item.url || '').trim();
+      if (!/^https?:\/\/(?:www\.)?n-ista\.org(?:\/|$)/i.test(url)) return false;
       const title = String(item.title || '');
       const summary = String(item.summary || '');
-      if (/(?:モナコイニック[・\s]?タイムズ|モナタイムズ)更新/.test(title) || /(?:モナコイニック[・\s]?タイムズ|モナタイムズ)更新/.test(summary)) return true;
-      const mentionsPortal = /(モナコイニック[・\s]?タイムズ|Monacoinic\s*Times|モナタイムズ|Mona\s*Times)/i.test(title);
+      const tags = Array.isArray(item.tags) ? item.tags.map(t => String(t || '').trim()) : [];
+      const hasDedicatedTag = tags.some(t => /^(?:モナコイニック[・\s]?タイムズ更新|モナタイムズ更新|モナタイムズアップデート|portal-update)$/i.test(t));
+      if (hasDedicatedTag) return true;
+      const mentionsPortal = /(モナコイニック[・\s]?タイムズ|Monacoinic\s*Times|モナタイムズ|Mona\s*Times)/i.test(title)
+        || /(モナコイニック[・\s]?タイムズ|Monacoinic\s*Times|モナタイムズ|Mona\s*Times)/i.test(summary);
+      const hasNoticeTag = tags.some(t => /^お知らせ$/i.test(t));
+      if (hasNoticeTag && mentionsPortal) return true;
+      if (/(?:モナコイニック[・\s]?タイムズ|モナタイムズ)更新/.test(title)) return true;
+      const titleMentionsPortal = /(モナコイニック[・\s]?タイムズ|Monacoinic\s*Times|モナタイムズ|Mona\s*Times)/i.test(title);
       const isUpdateTopic = /(更新|アプデ|アップデート|機能追加|新機能|改修|刷新|改名)/.test(title);
-      return mentionsPortal && isUpdateTopic;
+      return titleMentionsPortal && isUpdateTopic;
     }
 
     function getUpdateBannerPool() {
       const nowMs = Date.now();
-      const autoPortalFromMonatalk = (featuredMonatalk || [])
+      const nistaCandidates = [];
+      const seenCand = new Set();
+      for (const item of [...(featuredNistaBlog || []), ...(allItems || [])]) {
+        if (!item) continue;
+        const k = normalizeUpdateUrlKey(item.url || item.title);
+        if (k && seenCand.has(k)) continue;
+        if (k) seenCand.add(k);
+        nistaCandidates.push(item);
+      }
+      const autoPortalFromNista = nistaCandidates
         .filter(item => {
-          if (!isMonatalkPortalUpdateArticle(item)) return false;
+          if (!isNistaPortalUpdateArticle(item)) return false;
           const ts = getItemTimestamp(item);
           return !ts || (nowMs - ts) <= PORTAL_UPDATE_TTL_DAYS * 86400000;
         })
         .map(item => {
           const rawTitle = String(item.title || '').trim();
-          const cleanedTitle = rawTitle.replace(/^[【\[]\s*(?:モナコイニック[・\s]?タイムズ|モナタイムズ)(?:更新|アップデート|アプデ)\s*[】\]]\s*/, '').trim() || rawTitle;
+          const cleanedTitle = rawTitle
+            .replace(/^[【\[]\s*(?:モナコイニック[・\s]?タイムズ|モナタイムズ)(?:更新|アップデート|アプデ)\s*[】\]]\s*/, '')
+            .replace(/^[【\[]\s*お知らせ\s*[】\]]\s*/, '')
+            .trim() || rawTitle;
           return {
             ...item,
             title: cleanedTitle,
-            updateId: item.updateId || ('monatalk-portal:' + normalizeUpdateUrlKey(item.url || item.title)),
-            source: 'モナコイニック・タイムズ（アップデート）',
+            updateId: item.updateId || ('nista-portal:' + normalizeUpdateUrlKey(item.url || item.title)),
+            source: 'モナタイムズ（アップデート）',
             isPortalUpdate: true
           };
         });
 
-      const autoUrlSet = new Set(autoPortalFromMonatalk.map(x => normalizeUpdateUrlKey(x.url)).filter(Boolean));
+      const autoUrlSet = new Set(autoPortalFromNista.map(x => normalizeUpdateUrlKey(x.url)).filter(Boolean));
 
       const manualPortal = (PORTAL_UPDATES || []).filter(item => {
         const ttl = Number(item.ttlDays || PORTAL_UPDATE_TTL_DAYS);
         const ts = getItemTimestamp(item);
         if (ts && (nowMs - ts) > ttl * 86400000) return false;
-        if (item.replacedByMonatalkUrl && autoUrlSet.has(normalizeUpdateUrlKey(item.replacedByMonatalkUrl))) {
+        const replacedUrl = item.replacedByUrl || item.replacedByMonatalkUrl;
+        if (replacedUrl && autoUrlSet.has(normalizeUpdateUrlKey(replacedUrl))) {
           return false;
         }
         return true;
       });
 
       const baseUpdates = featuredUpdates.length ? featuredUpdates : featuredChronicle;
-      const combined = [...autoPortalFromMonatalk, ...manualPortal, ...baseUpdates];
+      const combined = [...autoPortalFromNista, ...manualPortal, ...baseUpdates];
       const seen = new Set();
       const deduped = [];
       for (const item of combined) {
@@ -3543,8 +3873,13 @@
         });
 
         const headerBtn = document.getElementById('header-wallet-btn');
+        const stickyBtn = document.getElementById('sticky-wallet-btn');
+        const cardTitle = `にすた史料編纂局 IDカード（${meta.cardNo} / ${ach.dynamicClass}）`;
         if (headerBtn && getSavedWalletAddress() === addr) {
-          headerBtn.setAttribute('title', `にすた史料編纂局 IDカード（${meta.cardNo} / ${ach.dynamicClass}）`);
+          headerBtn.setAttribute('title', cardTitle);
+        }
+        if (stickyBtn && getSavedWalletAddress() === addr) {
+          stickyBtn.setAttribute('title', cardTitle);
         }
 
         const archiveStatText = (mmsStats.m > 0 || mmsStats.d > 0)
@@ -3585,12 +3920,16 @@
 
     function updateHeaderWalletButton() {
       const btn = document.getElementById('header-wallet-btn');
-      if (!btn) return;
+      const stickyBtn = document.getElementById('sticky-wallet-btn');
+      if (!btn && !stickyBtn) return;
       const addr = getSavedWalletAddress();
       const connected = Boolean(addr);
       document.body.classList.toggle('is-mpurse-verified', connected);
-      btn.classList.toggle('is-connected', connected);
-      btn.classList.toggle('is-active', currentType === 'wallet');
+      const targets = [btn, stickyBtn].filter(Boolean);
+      targets.forEach(el => {
+        el.classList.toggle('is-connected', connected);
+        el.classList.toggle('is-active', currentType === 'wallet');
+      });
       const connectBtn = document.getElementById('connect-mpurse');
       if (connectBtn) {
         connectBtn.textContent = connected ? 'ウォレット連携済' : 'ウォレット連携';
@@ -3598,25 +3937,29 @@
 
       const M = window.MmsId;
       if (!M) {
-        btn.textContent = connected ? 'IDカード' : 'ウォレット連携';
+        targets.forEach(el => { el.textContent = connected ? 'IDカード' : 'ウォレット連携'; });
         return;
       }
 
       const seq = ++walletIconRenderSeq;
       if (!connected) {
-        M.renderHeaderButton(btn, { connected: false, guestLabel: 'ウォレット連携' });
+        targets.forEach(el => M.renderHeaderButton(el, { connected: false, guestLabel: 'ウォレット連携' }));
+        if (typeof refreshScheduleWidgetIfVisible === 'function') refreshScheduleWidgetIfVisible();
         return;
       }
 
       const quickHex = walletIdentityCache.addr === addr && walletIdentityCache.hex
         ? walletIdentityCache.hex
         : M.DEFAULT_GUEST_HASH;
-      M.renderHeaderButton(btn, { connected: true, hex: quickHex, mode: 'icon-only' });
+      targets.forEach(el => M.renderHeaderButton(el, { connected: true, hex: quickHex, mode: 'icon-only' }));
       if (walletIdentityCache.addr !== addr || !walletIdentityCache.hex) {
         getWalletHexHash(addr).then(hex => {
           if (seq !== walletIconRenderSeq || getSavedWalletAddress() !== addr) return;
-          M.renderHeaderButton(btn, { connected: true, hex, mode: 'icon-only' });
+          targets.forEach(el => M.renderHeaderButton(el, { connected: true, hex, mode: 'icon-only' }));
+          if (typeof refreshScheduleWidgetIfVisible === 'function') refreshScheduleWidgetIfVisible();
         });
+      } else {
+        if (typeof refreshScheduleWidgetIfVisible === 'function') refreshScheduleWidgetIfVisible();
       }
     }
 
@@ -4087,12 +4430,14 @@
           if (featuredMonachaya.length > 0) return false;
           if (s !== 'モナ茶屋（スレッド更新）') return false;
         }
+        // 新 n-ista.org フィード取得時は旧 blog.n-ista.org のシート行を除外して二重掲載を防ぐ
+        if (featuredNistaBlog.length > 0 && /^https?:\/\/blog\.n-ista\.org(?:\/|$)/i.test(u)) return false;
         return true;
       });
 
       const merged = [];
       const seenBaseUrl = new Set();
-      const all = sortByNewest([...featuredMonatalk, ...featuredMonachaya, ...featuredMonaledge, ...featuredMonadomWiki, ...featuredNoteJungjung, ...featuredYoutube, ...featuredMonaTools, ...featuredUpdates, ...featuredChronicle, ...cleanBaseSite]);
+      const all = sortByNewest([...featuredMonatalk, ...featuredNistaBlog, ...featuredMonachaya, ...featuredMonaledge, ...featuredMonadomWiki, ...featuredNoteJungjung, ...featuredYoutube, ...featuredMonaTools, ...featuredUpdates, ...featuredChronicle, ...cleanBaseSite]);
       for (const item of all) {
         const rawUrl = String(item.url || '').trim();
         const baseKey = item.kind === 'update' && item.updateId
@@ -4324,6 +4669,17 @@
       ].join('\n');
     }
 
+    function setEditionDateText(text) {
+      const val = String(text || '');
+      const edEl = document.getElementById('edition-date');
+      if (edEl) edEl.textContent = val;
+      const stickyEdEl = document.getElementById('sticky-edition-date');
+      if (stickyEdEl) {
+        stickyEdEl.textContent = val;
+        stickyEdEl.setAttribute('title', val);
+      }
+    }
+
     function updateStickySideOffset() {
       const hdr = document.getElementById('sticky-header');
       const rail = document.getElementById('side-right');
@@ -4331,6 +4687,33 @@
       const h = Math.ceil(hdr.getBoundingClientRect().height) + 12;
       rail.style.top = h + 'px';
       rail.style.maxHeight = `calc(100vh - ${h + 12}px)`;
+    }
+
+    function initStickyHeaderObserver() {
+      const hdr = document.getElementById('sticky-header');
+      const sentinel = document.getElementById('sticky-sentinel');
+      if (!hdr || !sentinel) return;
+      const setStuck = (stuck) => {
+        const next = Boolean(stuck);
+        if (hdr.classList.contains('is-stuck') !== next) {
+          hdr.classList.toggle('is-stuck', next);
+          updateStickySideOffset();
+        }
+      };
+      if (typeof IntersectionObserver === 'function') {
+        const io = new IntersectionObserver((entries) => {
+          if (!entries || !entries.length) return;
+          setStuck(!entries[0].isIntersecting);
+        }, { threshold: 0 });
+        io.observe(sentinel);
+      } else {
+        const onScroll = () => {
+          setStuck(sentinel.getBoundingClientRect().bottom <= 0);
+        };
+        window.addEventListener('scroll', onScroll, { passive: true });
+        onScroll();
+      }
+      updateStickySideOffset();
     }
 
     function renderSideRails(daily) {
@@ -4677,13 +5060,31 @@
     function isMonameshiNovelArchiveItem(a) {
       if (!a || !a.url || safeUrl(a.url) === '#') return false;
       const ep = String(a.ep || '').trim();
-      if (ep && ep !== 'もなとーく') return true;
+      if (ep && ep !== 'もなとーく' && ep !== 'にすた史料編纂局') return true;
       const t = String(a.title || '').trim();
       if (!t) return false;
-      if (/モナコイニック[・\s]?タイムズ更新|モナタイムズ更新|アップデート|アプデ|機能追加|レイアウト対応|お知らせ/i.test(t)) return false;
-      const isSeries = /(もなめし年代記|常夏群島物語)/.test(t);
+      if (/(?:モナコイニック[・\s]?タイムズ更新|モナタイムズ更新|アップデート|アプデ|機能追加|レイアウト対応|お知らせ|移転)/i.test(t)) return false;
+      const tagsText = Array.isArray(a.tags) ? a.tags.join(' ') : String(a.tags || '');
+      const isSeries = /(もなめし年代記|常夏群島物語)/.test(t) || /(もなめし年代記|常夏群島物語)/.test(tagsText);
       const isEpisode = /(第[0-9０-９]+話|第[0-9０-９]+編|プロローグ|エピローグ|外伝|番外編)/.test(t);
       return isSeries && isEpisode;
+    }
+
+    function buildMonameshiArchiveBoxHtml(archiveList, indexUrl) {
+      const indexHref = safeUrl(indexUrl || MONAMESHI_ARCHIVE_INDEX_URL) !== '#'
+        ? safeUrl(indexUrl || MONAMESHI_ARCHIVE_INDEX_URL)
+        : MONAMESHI_ARCHIVE_INDEX_URL;
+      const items = (Array.isArray(archiveList) ? archiveList : []).filter(isMonameshiNovelArchiveItem);
+      const indexLinkHtml = `<a href="${escapeAttr(indexHref)}" target="_blank" rel="noopener noreferrer">📖 全話目次・正史アーカイブ（にすた史料編纂局 ↗）</a>`;
+      const epLinksHtml = items.map(a => {
+        const ep = String(a.ep || '').trim();
+        const title = String(a.title || '').trim();
+        let label = title;
+        if (ep === 'もなとーく') label = `${title}（もなとーく）`;
+        else if (ep && ep !== 'にすた史料編纂局') label = `${ep} ${title}`;
+        return `<a href="${escapeAttr(safeUrl(a.url))}" target="_blank" rel="noopener noreferrer">${escapeHtml(label)}</a>`;
+      }).join('');
+      return `<div class="monameshi-archives"><span class="monameshi-archives-label">📚 過去回アーカイブ（にすた史料編纂局）</span>${indexLinkHtml}${epLinksHtml}</div>`;
     }
 
     function buildMonachayaSidebarDigestHtml() {
@@ -4810,7 +5211,10 @@
       } else if (daily.monameshi && daily.monameshi.body) {
         const m = daily.monameshi;
         const cardHref = safeUrl(m.cardUrl);
-        const loreHref = safeUrl(m.loreUrl || 'https://github.com/monacoinista/monatimes-portal/blob/main/LORE_MONAMESHI.md');
+        const archiveIndexHref = safeUrl(m.archiveIndexUrl || MONAMESHI_ARCHIVE_INDEX_URL) !== '#'
+          ? safeUrl(m.archiveIndexUrl || MONAMESHI_ARCHIVE_INDEX_URL)
+          : MONAMESHI_ARCHIVE_INDEX_URL;
+        const loreHref = safeUrl(m.loreUrl || MONAMESHI_ARCHIVE_INDEX_URL);
         const imgSrc = safeUrl(m.image);
         const thumbHtml = imgSrc !== '#'
           ? `<a class="monameshi-thumb" href="${escapeAttr(cardHref !== '#' ? cardHref : loreHref)}" target="_blank" rel="noopener noreferrer"><img src="${escapeAttr(imgSrc)}" alt="${escapeAttr(m.cardName || m.company || 'もなめし')}" referrerpolicy="no-referrer" onerror="this.closest('.monameshi-thumb').style.display='none'" /></a>`
@@ -4818,14 +5222,12 @@
         const noTag = m.noLabel || (m.no ? ('No.' + String(m.no).padStart(3, '0')) : '');
         const metaParts = [noTag, m.category, m.era].filter(Boolean).join(' ｜ ');
         const storyHtml = (m.storyFeature && isMonameshiNovelArchiveItem(m.storyFeature))
-          ? `<div class="monameshi-story-box">📖 もなとーく連載：<a href="${escapeAttr(safeUrl(m.storyFeature.url))}" target="_blank" rel="noopener noreferrer">${escapeHtml(m.storyFeature.title || 'もなめし年代記を読む')}</a></div>`
+          ? `<div class="monameshi-story-box">📖 連載アーカイブ：<a href="${escapeAttr(safeUrl(m.storyFeature.url))}" target="_blank" rel="noopener noreferrer">${escapeHtml(m.storyFeature.title || 'もなめし年代記を読む')}</a></div>`
           : '';
         const teaser = m.storyTeaser;
         const loggedInAddr = getSavedWalletAddress();
         const archives = Array.isArray(m.storyArchives) ? m.storyArchives.filter(isMonameshiNovelArchiveItem) : [];
-        const archivesHtml = archives.length
-          ? `<div class="monameshi-archives"><span class="monameshi-archives-label">📚 過去回アーカイブ（もなとーく）</span>${archives.map(a => `<a href="${escapeAttr(safeUrl(a.url))}" target="_blank" rel="noopener noreferrer">${escapeHtml((a.ep ? a.ep + ' ' : '') + (a.title || ''))}</a>`).join('')}</div>`
-          : '';
+        const archivesHtml = buildMonameshiArchiveBoxHtml(archives, archiveIndexHref);
         const nextSchedHtml = (teaser && teaser.nextSchedule && teaser.nextSchedule.publishDate)
           ? `<div class="monameshi-next-schedule">次回予約：${escapeHtml(teaser.nextSchedule.ep || '次回')}（${escapeHtml(teaser.nextSchedule.publishDate)} 公開予定）</div>`
           : '';
@@ -4849,7 +5251,7 @@
                  <div class="monameshi-redaction-line is-short"></div>
                </div>
                <div class="monameshi-redaction-notice">
-                 本編はウォレット連携（Mpurse / Monakeys）の先行公開として黒塗りにしています。ログインなしで全文を読む場合は<a href="https://monatalk.com/article.php?id=49" target="_blank" rel="noopener noreferrer">モナトーク</a>をご覧ください。<br>
+                 本編はウォレット連携（Mpurse / Monakeys）の先行公開として黒塗りにしています。公開済みアーカイブ・全話目次は<a href="${escapeAttr(archiveIndexHref)}" target="_blank" rel="noopener noreferrer">にすた史料編纂局（n-ista.org）</a>をご覧ください。<br>
                  <span style="color:#6b5a49;">※世界観を楽しむための演出（ジョーク）であり、送金・秘密鍵の取得・サーバー保存は一切行いません。</span>
                </div>
                ${loggedInAddr
@@ -5427,6 +5829,7 @@
           setWalletStatus(`ウォレット連携済: ${addr}（演出用セッションCookieを保存／送金・秘密鍵取得は行いません）`);
           updateHeaderWalletButton();
           rerenderDailyWidgets();
+          refreshScheduleWidgetIfVisible();
           renderWalletIdCard();
           performReaderCheckin(addr);
           fetchWalletHistory(addr);
@@ -5445,6 +5848,7 @@
         setWalletStatus(`照会対象: ${addr}`);
         updateHeaderWalletButton();
         rerenderDailyWidgets();
+        refreshScheduleWidgetIfVisible();
         renderWalletIdCard();
         performReaderCheckin(addr);
         fetchWalletHistory(addr);
@@ -5474,7 +5878,9 @@
           }
         } catch (_) {}
         setWalletStatus('保存されたアドレスと連携状態を解除しました。');
+        closeInterestIdModal();
         rerenderDailyWidgets();
+        refreshScheduleWidgetIfVisible();
         renderWalletIdCard();
         document.getElementById('content').innerHTML = '<p style="text-align:center; color:#5c564f;">ウォレット連携を解除しました。</p>';
       });
@@ -5489,6 +5895,7 @@
       if (e.key === 'Escape') {
         closeMonameshiStoryModal();
         closeEventRegisterModal();
+        closeInterestIdModal();
       }
     });
 
@@ -5613,6 +6020,9 @@
         return `<span class="schedule-repeat-badge">🔁 毎週${wd ? wd + '曜' : ''}${untilLabel}</span>`;
       };
 
+      const myHex = getCurrentUserHexSync();
+      const M = window.MmsId;
+
       const itemsHtml = pubList.map(ev => {
         const cat = EVENT_CATEGORY_META[ev.category] || EVENT_CATEGORY_META.event;
         const ti = formatEventTimeInfo(ev.startAt, ev.endAt, nowMs);
@@ -5624,6 +6034,39 @@
         const isOwner = Boolean(myReaderAnonId && ev.ownerHash && myReaderAnonId === ev.ownerHash);
         const isWeekly = ev.recurrence === 'weekly';
         const safeIdJs = escapeAttr(String(ev.id).replace(/'/g, ''));
+
+        const rawInterests = Array.isArray(ev.interests) ? ev.interests.filter(p => p && p.iconHex) : [];
+        const interestCount = Math.max(Number(ev.interestCount) || 0, rawInterests.length);
+        const myIdx = myHex ? rawInterests.findIndex(p => String(p.iconHex || '').toLowerCase() === myHex) : -1;
+        const isInterested = myIdx >= 0;
+        const isPending = eventInterestPendingIds.has(String(ev.id));
+
+        const orderedInterests = rawInterests.slice();
+        if (myIdx >= 12) {
+          const [mine] = orderedInterests.splice(myIdx, 1);
+          orderedInterests.unshift(mine);
+        }
+        const visibleInterests = orderedInterests.slice(0, 12);
+        const overflowCount = Math.max(0, interestCount - visibleInterests.length);
+
+        const avatarsHtml = visibleInterests.map(p => {
+          const hex = String(p.iconHex || '').toLowerCase();
+          const rankNorm = normalizeInterestRank(p.rank);
+          const rankKey = rankNorm.toLowerCase();
+          const isMe = Boolean(myHex && hex === myHex);
+          const cardNo = M ? M.getIdenticonMeta(hex).cardNo : ('MMS-' + hex.slice(0, 4).toUpperCase() + '-' + hex.slice(4, 8).toUpperCase());
+          const roleLabel = p.roleClass || (M ? M.getIdenticonMeta(hex).roleClass : '閲覧員');
+          const safeHexJs = escapeAttr(hex.replace(/[^0-9a-f]/gi, ''));
+          const svgHtml = M
+            ? M.generateIdenticonSvg(hex, 'schedule-interest-svg')
+            : `<span style="font-size:0.65rem;font-weight:700;">ID</span>`;
+          return `<button type="button" class="schedule-interest-avatar rank-${escapeAttr(rankKey)}" title="${escapeAttr(cardNo + ' / ' + roleLabel + '（' + rankNorm + '）' + (isMe ? ' ・あなた' : ''))}" aria-label="${escapeAttr(cardNo + 'の簡易ID情報を表示')}" onclick="openInterestIdModal('${safeIdJs}', '${safeHexJs}')">${svgHtml}${isMe ? '<span class="schedule-interest-self-dot" aria-hidden="true"></span>' : ''}</button>`;
+        }).join('');
+
+        const interestsRowHtml = (interestCount > 0 || isWeekly)
+          ? `<div class="schedule-interests-row" aria-label="興味ありの読者">${avatarsHtml}${overflowCount > 0 ? `<span class="schedule-interest-more">+${overflowCount}名</span>` : ''}${isWeekly ? '<span class="schedule-interest-reset-note">※毎週リセット</span>' : ''}</div>`
+          : '';
+
         return `
           <div class="schedule-item">
             <div class="schedule-time-col">
@@ -5639,9 +6082,11 @@
               <h3 class="schedule-item-title">${titleHtml}</h3>
               ${ev.note ? `<p class="schedule-item-note">${escapeHtml(ev.note)}</p>` : ''}
               <div class="schedule-actions">
+                <button type="button" class="schedule-interest-btn${isInterested ? ' is-interested' : ''}" aria-pressed="${isInterested ? 'true' : 'false'}"${isPending ? ' disabled' : ''} onclick="toggleEventInterest('${safeIdJs}')">${isInterested ? '★ 興味あり済' : '☆ 興味あり'}（${interestCount}）</button>
                 <a class="schedule-action-link" href="${escapeAttr(gcalUrl)}" target="_blank" rel="noopener noreferrer">📅 Googleカレンダー追加</a>
                 ${isOwner ? `<button type="button" class="schedule-cancel-btn" onclick="cancelScheduledEvent('${safeIdJs}', ${isWeekly ? 'true' : 'false'})">× 取り消し</button>` : ''}
               </div>
+              ${interestsRowHtml}
             </div>
           </div>
         `;
@@ -6024,6 +6469,200 @@
       }
     }
 
+    async function postEventAction(payload) {
+      // GAS Web App は CORS preflight(OPTIONS) 非対応のため必ず text/plain で送信する
+      const res = await fetch(GAS_API_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify(payload)
+      });
+      return res.json();
+    }
+
+    function normalizeInterestRank(rank) {
+      const s = String(rank || '').trim().toUpperCase();
+      return (s === 'BRONZE' || s === 'SILVER' || s === 'GOLD') ? s : 'STANDARD';
+    }
+
+    function getCurrentUserHexSync() {
+      const addr = getSavedWalletAddress();
+      if (!addr) return '';
+      if (walletIdentityCache && walletIdentityCache.addr === addr && walletIdentityCache.hex) {
+        return String(walletIdentityCache.hex).toLowerCase();
+      }
+      return '';
+    }
+
+    async function getCurrentUserInterestProfile(addr) {
+      const hex = String((await getWalletHexHash(addr)) || '').toLowerCase();
+      const M = window.MmsId;
+      let roleClass = M ? M.getIdenticonMeta(hex).roleClass : '仮登録閲覧員';
+      let rank = 'STANDARD';
+      if (M && typeof M.evaluateAllAchievements === 'function') {
+        try {
+          const mmsStats = M.readStats();
+          const portalDays = getPortalLoginDaysEstimate();
+          const jan1Attended = M.checkAndRecordJan1Attendance(hex, JAN1_ATTEND_KEY);
+          const heldVal = walletMpv2State && walletMpv2State.addr === addr ? walletMpv2State.heldCount : null;
+          const issuedVal = walletMpv2State && walletMpv2State.addr === addr ? walletMpv2State.issuedCount : null;
+          const ach = M.evaluateAllAchievements({
+            addr,
+            portalDays,
+            archiveDays: mmsStats.d,
+            blogCount: mmsStats.b,
+            matomeCount: mmsStats.mt,
+            featuredCount: mmsStats.f,
+            clearanceGrantedAt: mmsStats.ga ? mmsStats.ga * 1000 : 0,
+            monameshiArc1: Boolean(mmsStats.mn),
+            tipCount: mmsStats.tip,
+            heldCount: heldVal,
+            issuedCount: issuedVal,
+            eventEligible: Boolean(myEventEligible),
+            scheduleBlocked: myEligibleReason === 'blocked',
+            jan1Attended
+          });
+          if (ach && ach.dynamicClass) roleClass = ach.dynamicClass;
+          if (ach && ach.rank && ach.rank.label) rank = normalizeInterestRank(ach.rank.label);
+        } catch (_) {}
+      }
+      return { hex, roleClass, rank };
+    }
+
+    async function toggleEventInterest(eventId) {
+      const id = String(eventId || '').trim();
+      if (!id) return;
+      const addr = getSavedWalletAddress();
+      if (!addr) {
+        const go = window.confirm('「興味あり」を押すにはウォレット連携（Mpurse / Monakeys）が必要です。\n初回訪問（1日目）から参加でき、生アドレスは保存・公開されません。\n\nウォレット連携画面を開きますか？');
+        if (go) openWalletSettings();
+        return;
+      }
+      if (eventInterestPendingIds.has(id)) return;
+
+      const idx = featuredEvents.findIndex(e => e && e.id === id);
+      if (idx < 0) return;
+
+      const prevEventsSnapshot = featuredEvents.map(e => e ? Object.assign({}, e, {
+        interests: Array.isArray(e.interests) ? e.interests.map(p => Object.assign({}, p)) : []
+      }) : e);
+
+      eventInterestPendingIds.add(id);
+      let profile = { hex: getCurrentUserHexSync(), roleClass: '', rank: 'STANDARD' };
+      try {
+        profile = await getCurrentUserInterestProfile(addr);
+        const curEv = featuredEvents[idx];
+        const curList = Array.isArray(curEv.interests) ? curEv.interests.slice() : [];
+        const curCount = Math.max(Number(curEv.interestCount) || 0, curList.length);
+        const myPos = profile.hex ? curList.findIndex(p => p && String(p.iconHex || '').toLowerCase() === profile.hex) : -1;
+
+        let nextList;
+        let nextCount;
+        if (myPos >= 0) {
+          nextList = curList.slice();
+          nextList.splice(myPos, 1);
+          nextCount = Math.max(0, curCount - 1);
+        } else {
+          nextList = [{
+            iconHex: profile.hex,
+            roleClass: profile.roleClass,
+            rank: profile.rank,
+            createdAt: new Date().toISOString()
+          }].concat(curList);
+          nextCount = curCount + 1;
+        }
+        featuredEvents[idx] = Object.assign({}, curEv, {
+          interestCount: nextCount,
+          interests: nextList
+        });
+        refreshScheduleWidgetIfVisible();
+
+        const data = await postEventAction({
+          action: 'toggle_event_interest',
+          address: addr,
+          eventId: id,
+          roleClass: profile.roleClass,
+          rank: profile.rank
+        });
+        if (!data || !data.ok) {
+          featuredEvents = prevEventsSnapshot;
+          eventInterestPendingIds.delete(id);
+          refreshScheduleWidgetIfVisible();
+          alert((data && data.error) ? data.error : '「興味あり」の更新に失敗しました。');
+          return;
+        }
+        if (Array.isArray(data.events)) {
+          featuredEvents = data.events;
+          syncEventsIntoFeedCache();
+        }
+      } catch (_) {
+        featuredEvents = prevEventsSnapshot;
+        alert('通信エラーにより「興味あり」を更新できませんでした。');
+      } finally {
+        eventInterestPendingIds.delete(id);
+        refreshScheduleWidgetIfVisible();
+      }
+    }
+
+    function openInterestIdModal(eventId, iconHex) {
+      const modal = document.getElementById('interest-id-modal');
+      const contentEl = document.getElementById('interest-id-modal-content');
+      if (!modal || !contentEl) return;
+      const ev = featuredEvents.find(e => e && e.id === eventId);
+      const targetHex = String(iconHex || '').toLowerCase();
+      const participant = (ev && Array.isArray(ev.interests))
+        ? ev.interests.find(p => p && String(p.iconHex || '').toLowerCase() === targetHex)
+        : null;
+      if (!participant) return;
+
+      const M = window.MmsId;
+      const cardNo = M ? M.getIdenticonMeta(targetHex).cardNo : ('MMS-' + targetHex.slice(0, 4).toUpperCase() + '-' + targetHex.slice(4, 8).toUpperCase());
+      const roleClass = participant.roleClass || (M ? M.getIdenticonMeta(targetHex).roleClass : '閲覧員');
+      const rankNorm = normalizeInterestRank(participant.rank);
+      const rankKey = rankNorm.toLowerCase();
+      const myHex = getCurrentUserHexSync();
+      const isMe = Boolean(myHex && targetHex === myHex);
+      const svgHtml = M ? M.generateIdenticonSvg(targetHex, 'interest-id-card-avatar') : '';
+
+      contentEl.innerHTML = `
+        <section class="interest-id-card rank-${escapeAttr(rankKey)}" aria-label="${escapeAttr(cardNo)}の簡易ID情報">
+          <div class="interest-id-card-header">
+            <span>ARCHIVE ID</span>
+            <span>NO. ${escapeHtml(cardNo)}</span>
+          </div>
+          <div class="interest-id-card-body">
+            ${svgHtml}
+            <div class="interest-id-card-meta">
+              <div class="interest-id-card-row">
+                <span class="interest-id-card-label">ID</span>
+                <span class="interest-id-card-value">${escapeHtml(cardNo)}${isMe ? '<span class="interest-id-card-self">● あなた</span>' : ''}</span>
+              </div>
+              <div class="interest-id-card-row">
+                <span class="interest-id-card-label">CLASS</span>
+                <span class="interest-id-card-value">${escapeHtml(roleClass)}</span>
+              </div>
+              <div class="interest-id-card-row">
+                <span class="interest-id-card-label">RANK</span>
+                <span class="interest-id-card-value">${escapeHtml(rankNorm)}</span>
+              </div>
+              <div class="interest-id-card-row">
+                <span class="interest-id-card-label">ADDRESS</span>
+                <span class="interest-id-card-value" style="color:#5c6066;">非公開</span>
+              </div>
+            </div>
+          </div>
+          <div class="interest-id-card-note">
+            ※プライバシー保護のため、生のウォレットアドレスはサーバーに保存されず、この画面にも公開されません。${ev && ev.recurrence === 'weekly' ? '<br>※毎週繰り返し予定の「興味あり」は開催回ごとに自動リセットされます。' : ''}
+          </div>
+        </section>
+      `;
+      modal.classList.add('is-open');
+    }
+
+    function closeInterestIdModal() {
+      const modal = document.getElementById('interest-id-modal');
+      if (modal) modal.classList.remove('is-open');
+    }
+
     async function cancelScheduledEvent(eventId, isWeekly = false) {
       const addr = getSavedWalletAddress();
       if (!addr) {
@@ -6035,16 +6674,11 @@
         : 'この予定を取り消しますか？';
       if (!window.confirm(confirmMsg)) return;
       try {
-        const res = await fetch(GAS_API_URL, {
-          method: 'POST',
-          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          body: JSON.stringify({
-            action: 'cancel_event',
-            address: addr,
-            eventId: String(eventId || '')
-          })
+        const data = await postEventAction({
+          action: 'cancel_event',
+          address: addr,
+          eventId: String(eventId || '')
         });
-        const data = await res.json();
         if (!data || !data.ok) {
           alert((data && data.error) ? data.error : '取り消しに失敗しました。');
           return;
@@ -6107,16 +6741,14 @@
         : '';
       const imgSrc = safeUrl(latest.image);
       const cardHref = safeUrl(latest.cardUrl);
-      const loreHref = safeUrl(latest.loreUrl || 'https://github.com/monacoinista/monatimes-portal/blob/main/LORE_MONAMESHI.md');
+      const loreHref = safeUrl(latest.loreUrl || MONAMESHI_ARCHIVE_INDEX_URL);
       const thumbHtml = imgSrc !== '#'
         ? `<a class="monameshi-thumb" href="${escapeAttr(cardHref !== '#' ? cardHref : loreHref)}" target="_blank" rel="noopener noreferrer"><img src="${escapeAttr(imgSrc)}" alt="${escapeAttr(latest.cardName || latest.company || '')}" referrerpolicy="no-referrer" onerror="this.closest('.monameshi-thumb').style.display='none'" /></a>`
         : '';
       const paras = String(latest.body || '').split(/\n{2,}/).map(p => p.trim()).filter(Boolean)
         .map(p => `<p>${escapeHtml(p).replace(/\n/g, '<br>')}</p>`).join('');
       const archives = Array.isArray(data.archiveList) ? data.archiveList.filter(isMonameshiNovelArchiveItem) : [];
-      const archHtml = archives.length
-        ? `<div class="monameshi-archives"><span class="monameshi-archives-label">📚 過去回アーカイブ（もなとーく）</span>${archives.map(a => `<a href="${escapeAttr(safeUrl(a.url))}" target="_blank" rel="noopener noreferrer">${escapeHtml((a.ep ? a.ep + ' ' : '') + (a.title || ''))}</a>`).join('')}</div>`
-        : '';
+      const archHtml = buildMonameshiArchiveBoxHtml(archives, data.archiveIndexUrl || MONAMESHI_ARCHIVE_INDEX_URL);
       const nextSched = data && data.nextSchedule && data.nextSchedule.publishDate
         ? `<div>次回公開予定：${escapeHtml(data.nextSchedule.ep || '次回')}${data.nextSchedule.title ? `『${escapeHtml(data.nextSchedule.title)}』` : ''}（${escapeHtml(data.nextSchedule.publishDate)} 公開予定）</div>`
         : '';
@@ -6145,7 +6777,7 @@
           <div class="monameshi-shop-box">
             <span class="monameshi-shop-kicker">売店案内</span>モナカード「もなめしシリーズ」は<a href="https://monacotto.monatoka.com/redirect?mainaddress=MVNkntjWCTEWJYyjZaLfztopgC6mMxjTyW&amp;mainimageno=0" target="_blank" rel="noopener noreferrer">もなこっと売店</a>にて頒布中（お支払いはモナコインにて）
           </div>
-          <div style="font-size:0.72rem; color:#7c6f62;">※最新話はモナコイニック・タイムズ・ログイン特典として先行公開し、過去回は順次もなとーくへアーカイブされます。</div>
+          <div style="font-size:0.72rem; color:#7c6f62;">※最新話はモナコイニック・タイムズ・ログイン特典として先行公開し、過去回は順次「にすた史料編纂局（n-ista.org）」へアーカイブされます。</div>
         </div>
       `;
       modal.classList.add('is-open');
@@ -6223,7 +6855,7 @@
     }
 
     document.getElementById('tabs').addEventListener('click', e => {
-      if (!e.target.classList.contains('tab')) return;
+      if (!e.target.classList.contains('tab') || !e.target.dataset.type) return;
       document.querySelectorAll('.tab').forEach(b => b.classList.remove('active'));
       e.target.classList.add('active');
       currentType = e.target.dataset.type;
@@ -6246,7 +6878,7 @@
         '　　｜ ｜　|',
         '　　（_＿）＿）'
       ].join('\n');
-      document.getElementById('edition-date').textContent = '発行状態: メンテナンス中';
+      setEditionDateText('発行状態: メンテナンス中');
       container.innerHTML = `
         <section class="maintenance-box" aria-label="メンテナンス中">
           <div class="maintenance-badge">MAINTENANCE</div>
@@ -6269,6 +6901,7 @@
       featuredMonachaya = Array.isArray(data.featuredMonachaya) ? data.featuredMonachaya : [];
       monachayaUpdatedAt = data.monachayaUpdatedAt || data.updatedAt || '';
       featuredMonatalk = Array.isArray(data.featuredMonatalk) ? data.featuredMonatalk : [];
+      featuredNistaBlog = Array.isArray(data.featuredNistaBlog) ? data.featuredNistaBlog : [];
       featuredMonaledge = Array.isArray(data.featuredMonaledge) ? data.featuredMonaledge : [];
       featuredMonadomWiki = Array.isArray(data.featuredMonadomWiki) ? data.featuredMonadomWiki : [];
       featuredNoteJungjung = Array.isArray(data.featuredNoteJungjung) ? data.featuredNoteJungjung : [];
@@ -6294,7 +6927,7 @@
       }
       renderWeatherStrip(dailyEdition);
       renderSideRails(dailyEdition);
-      document.getElementById('edition-date').textContent = `最終更新: ${formatDate(data.updatedAt)}`;
+      setEditionDateText(`最終更新: ${formatDate(data.updatedAt)}`);
       const visibleCount = buildBalancedFrontPageItems().length + (monadomSpotlight ? 1 : 0);
       document.getElementById('edition-count').textContent = `総合面ピックアップ: ${visibleCount}件`;
       if (currentType !== 'wallet') render();
@@ -6456,6 +7089,7 @@
 
     initBirthdayEdition();
     initWalletEvents();
+    initStickyHeaderObserver();
 
     const isPreviewMaint = new URLSearchParams(location.search).get('preview') === 'maintenance';
     if (MAINTENANCE_MODE || isPreviewMaint) {
@@ -6469,8 +7103,7 @@
           const cachedData = JSON.parse(cachedRaw);
           if (cachedData && Array.isArray(cachedData.items)) {
             applyFeedData(cachedData);
-            const edEl = document.getElementById('edition-date');
-            if (edEl) edEl.textContent = `最終更新: ${formatDate(cachedData.updatedAt)}（前回表示）`;
+            setEditionDateText(`最終更新: ${formatDate(cachedData.updatedAt)}（前回表示）`);
             renderedFromCache = true;
           }
         }

@@ -9,7 +9,8 @@ const MT_SHEETS = {
   monameshi_stories: 'monameshi_stories',
   admin_summary: 'admin_summary',
   events: 'events',
-  event_ng_words: 'event_ng_words'
+  event_ng_words: 'event_ng_words',
+  event_interests: 'event_interests'
 };
 
 const MT_PRIORITY_KEYWORDS = ['モナ茶屋', 'もなとーく', 'モナトーク', 'monachaya', 'monatalk'];
@@ -135,8 +136,11 @@ function doGet(e) {
     const address = String(params.address || '').trim();
     const frontSnap = mtReadSnapshotFromSheet('front_extras') || {};
     const monatalkList = Array.isArray(frontSnap.featuredMonatalk) ? frontSnap.featuredMonatalk : [];
+    const nistaList = (Array.isArray(frontSnap.featuredNistaBlog) && frontSnap.featuredNistaBlog.length)
+      ? frontSnap.featuredNistaBlog
+      : mtFetchNistaBlogArticles(50, { includeAllYears: true });
     const jstDate = mtGetJstDateString(new Date());
-    const bundle = mtBuildMonameshiStoryBundle(monatalkList, jstDate);
+    const bundle = mtBuildMonameshiStoryBundle(monatalkList, jstDate, nistaList);
     if (!address || !mtIsValidMonacoinAddress(address)) {
       return mtJsonResponse({
         ok: false,
@@ -144,6 +148,7 @@ function doGet(e) {
         error: 'もなめし年代記（最新話）の閲覧にはウォレット連携（Mpurse / Monakeys）が必要です。',
         teaser: bundle.teaser,
         nextSchedule: bundle.nextSchedule,
+        archiveIndexUrl: bundle.archiveIndexUrl,
         archiveList: bundle.archiveList
       });
     }
@@ -153,8 +158,11 @@ function doGet(e) {
       ok: true,
       loginRequired: false,
       latest: bundle.latest,
+      story: bundle.latest,
       publishedStories: bundle.publishedStories,
+      stories: bundle.publishedStories,
       nextSchedule: bundle.nextSchedule,
+      archiveIndexUrl: bundle.archiveIndexUrl,
       archiveList: bundle.archiveList,
       heatmap: mtBuildReaderHeatmap(84, anonId)
     });
@@ -191,6 +199,7 @@ function doGet(e) {
     featuredOnchain: frontExtras.featuredOnchain || [],
     featuredMonachaya: liveChaya.items,
     featuredMonatalk: frontExtras.featuredMonatalk || [],
+    featuredNistaBlog: frontExtras.featuredNistaBlog || [],
     featuredMonaledge: frontExtras.featuredMonaledge || [],
     featuredMonadomWiki: frontExtras.featuredMonadomWiki || [],
     featuredNoteJungjung: frontExtras.featuredNoteJungjung || [],
@@ -230,13 +239,155 @@ function doPost(e) {
   if (action === 'cancel_event') {
     return mtJsonResponse(mtCancelEvent(body));
   }
+  if (action === 'toggle_event_interest') {
+    return mtJsonResponse(mtToggleEventInterest(body));
+  }
 
   // 上記以外の公開Webフォーム経由のソース編集機能は廃止（管理はシート／ローカル環境から実施）
   return mtJsonResponse({ ok: false, error: 'method not allowed' });
 }
 
-// 12時間トリガーから呼ぶメイン関数
-function runCrawlAndSummarize() {
+// クロール・修復・スナップショットの実行時間バジェット＆AI呼び出し上限（GAS 6分上限対策）
+const MT_CRAWL_BUDGET_MS = 240000;               // ソフト上限 240秒（6分ハード上限まで120秒余白）
+const MT_CRAWL_REPAIR_BUDGET_MS = 60000;         // 修復フェーズは開始60秒以内のみ実行
+const MT_CRAWL_SNAPSHOT_MIN_REMAIN_MS = 60000;   // runCrawlAndSummarize末尾でスナップショットを回す最低残りバジェット（60秒＝ハード上限まで180秒余白）
+const MT_CRAWL_MAX_AI_SUMMARIES = 5;             // 1回の runCrawlAndSummarize あたりの記事AI要約上限
+const MT_REPAIR_SUMMARY_MAX_TARGETS = 3;         // 1回あたりの定型文サマリー修復上限（旧8→3）
+const MT_REPAIR_SUMMARY_MAX_FETCHES = 3;         // 1回あたりの定型文修復用HTML取得上限
+const MT_SLOW_FETCH_LOG_MS = 3000;               // 3秒以上かかった UrlFetchApp を slow_fetch として記録
+const MT_GEMINI_CIRCUIT_BREAKER_LIMIT = 2;       // 同一実行内でGemini非404エラーが2回続いたら残りをフォールバックへ切替
+
+function mtMaskUrlForLog(url) {
+  return String(url || '').replace(/[?#].*$/, '').slice(0, 140);
+}
+
+function mtCreateRunBudget(maxMs, label, options) {
+  const opts = options || {};
+  const nowFn = typeof opts.nowFn === 'function' ? opts.nowFn : () => Date.now();
+  const startMs = nowFn();
+  const limitMs = typeof maxMs === 'number' && maxMs > 0 ? maxMs : MT_CRAWL_BUDGET_MS;
+  const maxAiCalls = typeof opts.maxAiCalls === 'number' && opts.maxAiCalls >= 0
+    ? opts.maxAiCalls
+    : MT_CRAWL_MAX_AI_SUMMARIES;
+  const ctx = {
+    label: String(label || 'job'),
+    startMs,
+    maxMs: limitMs,
+    nowFn,
+    aiCalls: 0,
+    aiSkipped: 0,
+    maxAiCalls,
+    geminiFailures: 0,
+    geminiDisabled: false,
+    timings: [],
+    slowFetches: [],
+    elapsedMs() { return Math.max(0, nowFn() - startMs); },
+    remainingMs() { return Math.max(0, limitMs - Math.max(0, nowFn() - startMs)); },
+    isExpired(reserveMs) {
+      const r = typeof reserveMs === 'number' && reserveMs > 0 ? reserveMs : 0;
+      return (nowFn() - startMs) + r >= limitMs;
+    },
+    mark(step, ms) {
+      ctx.timings.push({ step: String(step), ms: Math.max(0, Math.round(ms)) });
+    },
+    formatTimings() {
+      return ctx.timings.map(t => `${t.step}:${t.ms}ms`).join(',');
+    },
+    recordSlowFetch(tag, url, ms, status) {
+      const entry = {
+        tag: String(tag || 'fetch'),
+        url: mtMaskUrlForLog(url),
+        ms: Math.max(0, Math.round(ms)),
+        status: status === undefined ? 'err' : status
+      };
+      ctx.slowFetches.push(entry);
+      if (ctx.slowFetches.length <= 10) {
+        mtAppendLog('slow_fetch', `tag=${entry.tag} ms=${entry.ms} status=${entry.status} url=${entry.url}`);
+      }
+    }
+  };
+  return ctx;
+}
+
+function mtTimedFetch(tag, url, fetchOptions, budgetCtx) {
+  const nowFn = (budgetCtx && typeof budgetCtx.nowFn === 'function') ? budgetCtx.nowFn : () => Date.now();
+  const t0 = nowFn();
+  try {
+    const res = UrlFetchApp.fetch(url, fetchOptions || { muteHttpExceptions: true });
+    const elapsed = nowFn() - t0;
+    const code = res && typeof res.getResponseCode === 'function' ? res.getResponseCode() : 0;
+    if (elapsed >= MT_SLOW_FETCH_LOG_MS) {
+      if (budgetCtx && typeof budgetCtx.recordSlowFetch === 'function') {
+        budgetCtx.recordSlowFetch(tag, url, elapsed, code);
+      } else {
+        mtAppendLog('slow_fetch', `tag=${tag} ms=${Math.round(elapsed)} status=${code} url=${mtMaskUrlForLog(url)}`);
+      }
+    }
+    return res;
+  } catch (err) {
+    const elapsed = nowFn() - t0;
+    if (budgetCtx && typeof budgetCtx.recordSlowFetch === 'function') {
+      budgetCtx.recordSlowFetch(tag, url, elapsed, 'err');
+    } else {
+      mtAppendLog('slow_fetch', `tag=${tag} ms=${Math.round(elapsed)} status=err url=${mtMaskUrlForLog(url)}`);
+    }
+    throw err;
+  }
+}
+
+// 別トリガー推奨①：巡回のみ実行（修復・スナップショットは別トリガーへ分離）
+function runCrawlOnly() {
+  return runCrawlAndSummarize({ runRepair: false, runSnapshot: false });
+}
+
+// 別トリガー推奨②：修復処理のみ単独実行（1日1回・深夜推奨）
+function runMaintenanceRepairs() {
+  const budget = mtCreateRunBudget(180000, 'runMaintenanceRepairs', { maxAiCalls: 5 });
+  const t0 = budget.nowFn();
+  let untitled = 0;
+  let summaries = 0;
+  let legacyRemoved = 0;
+  try {
+    untitled = mtRepairUntitledSheetRows({ maxTargets: 5, maxHtmlFetches: 2, budgetCtx: budget });
+  } catch (err) {
+    mtAppendLog('repair_untitled_error', String(err.message || err));
+  }
+  budget.mark('untitled', budget.nowFn() - t0);
+
+  if (!budget.isExpired(45000)) {
+    const t1 = budget.nowFn();
+    try {
+      summaries = mtRepairBoilerplateSummaries({ maxTargets: 5, maxHtmlFetches: 5, budgetCtx: budget });
+    } catch (err) {
+      mtAppendLog('repair_summary_error', String(err.message || err));
+    }
+    budget.mark('summary', budget.nowFn() - t1);
+  }
+
+  const t2 = budget.nowFn();
+  try {
+    legacyRemoved = mtRemoveLegacyMonachayaSheetRows();
+  } catch (err) {
+    mtAppendLog('monachaya_cleanup_error', String(err.message || err));
+  }
+  budget.mark('legacy_cleanup', budget.nowFn() - t2);
+
+  mtAppendLog('runMaintenanceRepairs', `untitled=${untitled} summaries=${summaries} legacy=${legacyRemoved} totalMs=${budget.elapsedMs()} ai=${budget.aiCalls}/${budget.maxAiCalls} steps=[${budget.formatTimings()}]`);
+  return { untitled, summaries, legacyRemoved, totalMs: budget.elapsedMs(), timings: budget.timings, slowFetches: budget.slowFetches };
+}
+
+// 12時間トリガーから呼ぶメイン関数（単独実行でも経過時間バジェット＋AI上限＋段階スキップで6分上限を回避）
+function runCrawlAndSummarize(options) {
+  const opts = options || {};
+  const runRepair = opts.runRepair !== false;
+  const runSnapshot = opts.runSnapshot !== false;
+  const budgetMs = typeof opts.budgetMs === 'number' && opts.budgetMs > 0 ? opts.budgetMs : MT_CRAWL_BUDGET_MS;
+  const maxAiSummaries = typeof opts.maxAiSummaries === 'number' && opts.maxAiSummaries >= 0
+    ? opts.maxAiSummaries
+    : MT_CRAWL_MAX_AI_SUMMARIES;
+  const budget = mtCreateRunBudget(budgetMs, 'runCrawlAndSummarize', { maxAiCalls: maxAiSummaries, nowFn: opts.nowFn });
+  const deferred = [];
+
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   const sourcesSheet = ss.getSheetByName(MT_SHEETS.sources);
   const itemsSheet = ss.getSheetByName(MT_SHEETS.items);
@@ -245,16 +396,33 @@ function runCrawlAndSummarize() {
   }
 
   // 0. 既存の「無題」行に後から正式タイトルが付いていれば自動修復
-  try {
-    mtRepairUntitledSheetRows();
-  } catch (err) {
-    mtAppendLog('repair_untitled_error', String(err.message || err));
+  if (runRepair && budget.elapsedMs() < MT_CRAWL_REPAIR_BUDGET_MS && !budget.isExpired(60000)) {
+    const tStep = budget.nowFn();
+    try {
+      mtRepairUntitledSheetRows({ budgetCtx: budget });
+    } catch (err) {
+      mtAppendLog('repair_untitled_error', String(err.message || err));
+    }
+    budget.mark('repair_untitled', budget.nowFn() - tStep);
+  } else if (runRepair) {
+    deferred.push('repair_untitled');
   }
-  // 0b. 既存の「〜の新着項目です。」固定文サマリーを RSS 抜粋または AI 要約で自動修復
-  try {
-    mtRepairBoilerplateSummaries();
-  } catch (err) {
-    mtAppendLog('repair_summary_error', String(err.message || err));
+
+  // 0b. 既存の「〜の新着項目です。」固定文サマリーを RSS 抜粋または AI 要約で自動修復（件数上限＋バジェット付き）
+  if (runRepair && budget.elapsedMs() < MT_CRAWL_REPAIR_BUDGET_MS && !budget.isExpired(60000)) {
+    const tStep = budget.nowFn();
+    try {
+      mtRepairBoilerplateSummaries({
+        maxTargets: MT_REPAIR_SUMMARY_MAX_TARGETS,
+        maxHtmlFetches: MT_REPAIR_SUMMARY_MAX_FETCHES,
+        budgetCtx: budget
+      });
+    } catch (err) {
+      mtAppendLog('repair_summary_error', String(err.message || err));
+    }
+    budget.mark('repair_summary', budget.nowFn() - tStep);
+  } else if (runRepair) {
+    deferred.push('repair_summary');
   }
 
   const sources = mtReadSourcesSheet().filter(s => mtIsEnabled(s.enabled) && !mtIsExcludedSource(s));
@@ -268,7 +436,12 @@ function runCrawlAndSummarize() {
   const newEntries = [];
 
   // 1. 専用API/RSS以外の登録サイトを巡回（専用取得済みサイトへの汎用HTMLスクレイプによるメニュー誤取得・偽日付混入を防止）
+  const tCrawl = budget.nowFn();
   for (const src of sortedSources) {
+    if (budget.isExpired(45000)) {
+      deferred.push('crawl_sources');
+      break;
+    }
     const url = String(src.url || '').trim();
     if (!url || mtIsDedicatedCrawlerHost(url)) continue;
 
@@ -278,15 +451,19 @@ function runCrawlAndSummarize() {
       const name = String(src.name || url);
 
       const candidates = mode === 'rss'
-        ? mtFetchRssCandidates(url, name, type)
-        : mtFetchTopPageLinkCandidates(url, name, type);
+        ? mtFetchRssCandidates(url, name, type, budget)
+        : mtFetchTopPageLinkCandidates(url, name, type, budget);
 
       const limit = mtPriorityScore(src) > 0 ? 8 : 5;
       for (const cand of candidates.slice(0, limit)) {
+        if (budget.isExpired(30000)) {
+          deferred.push('crawl_items');
+          break;
+        }
         if (!cand.url || existingUrls.has(cand.url)) continue;
         if (!mtIsFrom2026(cand.publishedAt)) continue;
         existingUrls.add(cand.url);
-        const summary = mtSummarizeWithGemini(cand.title, cand.url, name, cand.summary || '');
+        const summary = mtSummarizeWithGemini(cand.title, cand.url, name, cand.summary || '', { budgetCtx: budget });
         newEntries.push({
           type: cand.type || type || 'site',
           source: name,
@@ -301,81 +478,114 @@ function runCrawlAndSummarize() {
       mtAppendLog('crawl_error', `${src.name || src.url}: ${err.message || err}`);
     }
   }
+  budget.mark('crawl', budget.nowFn() - tCrawl);
 
   // 1b. モナ茶屋は公式RSSスナップショット(front_extras.featuredMonachaya)で常に最新状態へ同期する。
   // 非表示・削除投稿が items シートへ残留するのを防ぐため、シート上の旧モナ茶屋行を自動整理する
+  const tCleanup = budget.nowFn();
   try {
-    mtRemoveLegacyMonachayaSheetRows(sheet);
+    mtRemoveLegacyMonachayaSheetRows(itemsSheet);
   } catch (err) {
     mtAppendLog('monachaya_cleanup_error', String(err.message || err));
   }
+  budget.mark('cleanup', budget.nowFn() - tCleanup);
 
   // 1c. もなとーくの個別記事を公式RSS＋トップ画像から取得して追記
-  try {
-    const talkArticles = mtFetchMonatalkArticles(6);
-    for (const art of talkArticles) {
-      if (!art.url || existingUrls.has(art.url)) continue;
-      existingUrls.add(art.url);
-      newEntries.push(art);
+  if (!budget.isExpired(30000)) {
+    const tStep = budget.nowFn();
+    try {
+      const talkArticles = mtFetchMonatalkArticles(6);
+      for (const art of talkArticles) {
+        if (!art.url || existingUrls.has(art.url)) continue;
+        existingUrls.add(art.url);
+        newEntries.push(art);
+      }
+    } catch (err) {
+      mtAppendLog('monatalk_error', String(err.message || err));
     }
-  } catch (err) {
-    mtAppendLog('monatalk_error', String(err.message || err));
+    budget.mark('monatalk', budget.nowFn() - tStep);
+  } else {
+    deferred.push('monatalk');
   }
 
   // 1d. Monacard chronicle の直近お知らせ（30日以内）を取得して追記
-  try {
-    const chronicleNews = mtFetchChronicleNews(30);
-    for (const n of chronicleNews) {
-      if (!n.url || existingUrls.has(n.url)) continue;
-      existingUrls.add(n.url);
-      newEntries.push(n);
+  if (!budget.isExpired(30000)) {
+    const tStep = budget.nowFn();
+    try {
+      const chronicleNews = mtFetchChronicleNews(30);
+      for (const n of chronicleNews) {
+        if (!n.url || existingUrls.has(n.url)) continue;
+        existingUrls.add(n.url);
+        newEntries.push(n);
+      }
+    } catch (err) {
+      mtAppendLog('chronicle_error', String(err.message || err));
     }
-  } catch (err) {
-    mtAppendLog('chronicle_error', String(err.message || err));
+    budget.mark('chronicle', budget.nowFn() - tStep);
+  } else {
+    deferred.push('chronicle');
   }
 
   // 2. 新着モナカードを追加（モナダムタグ付きは自動で monadom 分類）
-  try {
-    const cards = mtFetchRecentMonacards(10);
-    for (const card of cards) {
-      const keyUrl = card.url || `https://card.mona.jp/#${encodeURIComponent(card.title)}`;
-      if (existingUrls.has(keyUrl)) continue;
-      existingUrls.add(keyUrl);
-      newEntries.push(card);
+  if (!budget.isExpired(30000)) {
+    const tStep = budget.nowFn();
+    try {
+      const cards = mtFetchRecentMonacards(10);
+      for (const card of cards) {
+        const keyUrl = card.url || `https://card.mona.jp/#${encodeURIComponent(card.title)}`;
+        if (existingUrls.has(keyUrl)) continue;
+        existingUrls.add(keyUrl);
+        newEntries.push(card);
+      }
+    } catch (err) {
+      mtAppendLog('monacard_error', String(err.message || err));
     }
-  } catch (err) {
-    mtAppendLog('monacard_error', String(err.message || err));
+    budget.mark('monacard', budget.nowFn() - tStep);
+  } else {
+    deferred.push('monacard');
   }
 
   // 3. 新着モナダム注目1試合＆公式カード3枚を追加（全試合はモナダム面でリアルタイム表示）
-  try {
-    const duels = mtFetchMonadomDuels(1);
-    for (const d of duels) {
-      if (!d.url || existingUrls.has(d.url)) continue;
-      existingUrls.add(d.url);
-      newEntries.push(d);
+  if (!budget.isExpired(30000)) {
+    const tStep = budget.nowFn();
+    try {
+      const duels = mtFetchMonadomDuels(1);
+      for (const d of duels) {
+        if (!d.url || existingUrls.has(d.url)) continue;
+        existingUrls.add(d.url);
+        newEntries.push(d);
+      }
+      const monadomCards = mtFetchMonadomOfficialCards(3);
+      for (const card of monadomCards) {
+        if (!card.url || existingUrls.has(card.url)) continue;
+        existingUrls.add(card.url);
+        newEntries.push(card);
+      }
+    } catch (err) {
+      mtAppendLog('monadom_error', String(err.message || err));
     }
-    const monadomCards = mtFetchMonadomOfficialCards(3);
-    for (const card of monadomCards) {
-      if (!card.url || existingUrls.has(card.url)) continue;
-      existingUrls.add(card.url);
-      newEntries.push(card);
-    }
-  } catch (err) {
-    mtAppendLog('monadom_error', String(err.message || err));
+    budget.mark('monadom', budget.nowFn() - tStep);
+  } else {
+    deferred.push('monadom');
   }
 
   // 4. オンチェーン新着イベント（Monapablock 優先：新規発行・ディスペンサー・購入・配当・告知）を追加
-  try {
-    const mbItems = mtFetchMonapablockOnchainEvents(6);
-    const onchainItems = mbItems.length ? mbItems : mtFetchOnchainEvents(6);
-    for (const ev of onchainItems) {
-      if (!ev.url || existingUrls.has(ev.url)) continue;
-      existingUrls.add(ev.url);
-      newEntries.push(ev);
+  if (!budget.isExpired(30000)) {
+    const tStep = budget.nowFn();
+    try {
+      const mbItems = mtFetchMonapablockOnchainEvents(6);
+      const onchainItems = mbItems.length ? mbItems : mtFetchOnchainEvents(6);
+      for (const ev of onchainItems) {
+        if (!ev.url || existingUrls.has(ev.url)) continue;
+        existingUrls.add(ev.url);
+        newEntries.push(ev);
+      }
+    } catch (err) {
+      mtAppendLog('onchain_error', String(err.message || err));
     }
-  } catch (err) {
-    mtAppendLog('onchain_error', String(err.message || err));
+    budget.mark('onchain', budget.nowFn() - tStep);
+  } else {
+    deferred.push('onchain');
   }
 
   // 5. items シートへ追記（実シートのヘッダー列順に合わせて動的マッピング、image列がなければ自動追加）
@@ -407,20 +617,44 @@ function runCrawlAndSummarize() {
     itemsSheet.getRange(itemsSheet.getLastRow() + 1, 1, rows.length, rows[0].length).setValues(rows);
   }
 
-  mtAppendLog('runCrawlAndSummarize', `added=${newEntries.length}`);
-
-  // 巡回後にスナップショット（オンチェーン・モナダム・モナカード・AI概況）も自動最新化
-  try {
-    refreshPortalSnapshot();
-  } catch (err) {
-    mtAppendLog('snapshot_error', String(err.message || err));
+  // 巡回後にスナップショット（残りバジェットが十分あるときだけ実行し、修復処理の二重実行も防止）
+  if (runSnapshot) {
+    if (budget.remainingMs() >= MT_CRAWL_SNAPSHOT_MIN_REMAIN_MS) {
+      const tStep = budget.nowFn();
+      try {
+        refreshPortalSnapshot({ skipRepairs: true, budgetCtx: budget });
+      } catch (err) {
+        mtAppendLog('snapshot_error', String(err.message || err));
+      }
+      budget.mark('snapshot', budget.nowFn() - tStep);
+    } else {
+      deferred.push('snapshot');
+      mtAppendLog('crawl_deferred', `skipped=snapshot elapsedMs=${budget.elapsedMs()} remainingMs=${budget.remainingMs()}`);
+    }
   }
+
+  const totalMs = budget.elapsedMs();
+  mtAppendLog('runCrawlAndSummarize', `added=${newEntries.length} totalMs=${totalMs} ai=${budget.aiCalls}/${budget.maxAiCalls} aiSkipped=${budget.aiSkipped} slowFetches=${budget.slowFetches.length} deferred=${deferred.join(',') || 'none'} steps=[${budget.formatTimings()}]`);
+  return {
+    added: newEntries.length,
+    totalMs,
+    aiCalls: budget.aiCalls,
+    aiSkipped: budget.aiSkipped,
+    deferred,
+    timings: budget.timings,
+    slowFetches: budget.slowFetches
+  };
 }
 
-const MT_SNAPSHOT_VERSION = 23;
+const MT_SNAPSHOT_VERSION = 24;
 
 // 既存の items シートに「無題」で保存された最新サイト記事があり、元サイト/RSSで後から正式タイトルが付いた場合に自動修復する（最大5件・高速実行）
-function mtRepairUntitledSheetRows() {
+function mtRepairUntitledSheetRows(options) {
+  const opts = options || {};
+  const maxTargets = typeof opts.maxTargets === 'number' && opts.maxTargets > 0 ? opts.maxTargets : 5;
+  const maxHtmlFetches = typeof opts.maxHtmlFetches === 'number' && opts.maxHtmlFetches >= 0 ? opts.maxHtmlFetches : 2;
+  const budgetCtx = opts.budgetCtx || null;
+
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   if (!ss) return 0;
   const itemsSheet = ss.getSheetByName(MT_SHEETS.items);
@@ -435,9 +669,9 @@ function mtRepairUntitledSheetRows() {
   const pubIdx = headers.indexOf('publishedAt') >= 0 ? headers.indexOf('publishedAt') : headers.indexOf('published_at');
   if (titleIdx < 0 || urlIdx < 0) return 0;
 
-  // 新しい行から最大5件のみ対象（site記事かつ2026年以降・専用APIホスト以外）
+  // 新しい行から最大 maxTargets 件のみ対象（site記事かつ2026年以降・専用APIホスト以外）
   const targets = [];
-  for (let r = values.length - 1; r >= 1 && targets.length < 5; r--) {
+  for (let r = values.length - 1; r >= 1 && targets.length < maxTargets; r--) {
     const rawTitle = String(values[r][titleIdx] || '').trim();
     const rawUrl = String(values[r][urlIdx] || '').trim();
     const rawType = typeIdx >= 0 ? String(values[r][typeIdx] || '').trim().toLowerCase() : 'site';
@@ -462,13 +696,14 @@ function mtRepairUntitledSheetRows() {
     }).filter(Boolean));
     const sources = mtReadSourcesSheet().filter(s => mtIsEnabled(s.enabled) && String(s.mode || '').toLowerCase() === 'rss');
     for (const src of sources) {
+      if (budgetCtx && budgetCtx.isExpired(30000)) break;
       const srcUrl = String(src.url || '').trim();
       const m = srcUrl.match(/^https?:\/\/([^\/]+)/i);
       const host = m ? m[1].toLowerCase() : '';
       if (!host || !targetHosts.has(host)) continue;
       checkedRssHosts.add(host);
       try {
-        const cands = mtFetchRssCandidates(srcUrl, String(src.name || srcUrl), String(src.type || 'site'));
+        const cands = mtFetchRssCandidates(srcUrl, String(src.name || srcUrl), String(src.type || 'site'), budgetCtx);
         for (const c of cands) {
           const u = String((c && c.url) || '').trim();
           const t = String((c && c.title) || '').trim();
@@ -484,14 +719,15 @@ function mtRepairUntitledSheetRows() {
   let repaired = 0;
   let htmlFetched = 0;
   for (const item of targets) {
+    if (budgetCtx && budgetCtx.isExpired(30000)) break;
     let fixedTitle = titleByUrl[item.url] || titleByUrl[item.url.replace(/^https?:\/\//i, '')] || '';
-    // RSS未登録ホストのみ最大2件まで記事HTMLの og:title / <title> から補完を試みる
+    // RSS未登録ホストのみ最大 maxHtmlFetches 件まで記事HTMLの og:title / <title> から補完を試みる
     const hostMatch = item.url.match(/^https?:\/\/([^\/]+)/i);
     const itemHost = hostMatch ? hostMatch[1].toLowerCase() : '';
-    if (!fixedTitle && !checkedRssHosts.has(itemHost) && htmlFetched < 2) {
+    if (!fixedTitle && !checkedRssHosts.has(itemHost) && htmlFetched < maxHtmlFetches) {
       htmlFetched++;
       try {
-        const res = UrlFetchApp.fetch(item.url, { muteHttpExceptions: true, followRedirects: true });
+        const res = mtTimedFetch('repair_untitled_html', item.url, { muteHttpExceptions: true, followRedirects: true }, budgetCtx);
         if (res.getResponseCode() >= 200 && res.getResponseCode() < 300) {
           const html = res.getContentText('UTF-8') || '';
           const og = html.match(/<meta[^>]+property=["']og:title["'][^>]+content=["']([^"']+)["']/i)
@@ -511,7 +747,7 @@ function mtRepairUntitledSheetRows() {
   return repaired;
 }
 
-function mtResolveGeminiCandidates(apiKey) {
+function mtResolveGeminiCandidates(apiKey, budgetCtx) {
   const cache = CacheService.getScriptCache();
   const workingKey = 'gemini_working_model_v2';
   const working = cache.get(workingKey);
@@ -528,9 +764,11 @@ function mtResolveGeminiCandidates(apiKey) {
 
   let candidates = ['gemini-flash-latest', 'gemini-3-flash-preview', 'gemini-2.5-flash-lite', 'gemini-2.0-flash'];
   try {
-    const res = UrlFetchApp.fetch(
+    const res = mtTimedFetch(
+      'gemini_models',
       'https://generativelanguage.googleapis.com/v1beta/models?key=' + encodeURIComponent(apiKey),
-      { muteHttpExceptions: true }
+      { muteHttpExceptions: true },
+      budgetCtx
     );
     if (res.getResponseCode() === 200) {
       const json = JSON.parse(res.getContentText() || '{}');
@@ -604,6 +842,10 @@ function mtResolveGeminiCandidates(apiKey) {
 
 function mtCallGeminiText(prompt, options) {
   const opts = options || {};
+  const budgetCtx = opts.budgetCtx || null;
+  if (budgetCtx && (budgetCtx.geminiDisabled || budgetCtx.isExpired(15000))) {
+    return null;
+  }
   const apiKey = PropertiesService.getScriptProperties().getProperty('GEMINI_API_KEY');
   if (!apiKey) return null;
 
@@ -616,21 +858,40 @@ function mtCallGeminiText(prompt, options) {
   const payload = JSON.stringify(bodyObj);
   const cache = CacheService.getScriptCache();
   const workingKey = 'gemini_working_model_v2';
-  const candidates = mtResolveGeminiCandidates(apiKey);
+  const candidates = mtResolveGeminiCandidates(apiKey, budgetCtx);
 
   for (let i = 0; i < candidates.length; i++) {
+    if (budgetCtx && (budgetCtx.geminiDisabled || budgetCtx.isExpired(15000))) {
+      return null;
+    }
     const model = candidates[i];
     const endpoint = 'https://generativelanguage.googleapis.com/v1beta/models/'
       + encodeURIComponent(model)
       + ':generateContent?key=' + encodeURIComponent(apiKey);
-    const res = UrlFetchApp.fetch(endpoint, {
-      method: 'post',
-      contentType: 'application/json',
-      payload,
-      muteHttpExceptions: true
-    });
+    let res;
+    try {
+      res = mtTimedFetch('gemini:' + model, endpoint, {
+        method: 'post',
+        contentType: 'application/json',
+        payload,
+        muteHttpExceptions: true
+      }, budgetCtx);
+    } catch (err) {
+      if (budgetCtx) {
+        budgetCtx.geminiFailures++;
+        if (budgetCtx.geminiFailures >= MT_GEMINI_CIRCUIT_BREAKER_LIMIT && !budgetCtx.geminiDisabled) {
+          budgetCtx.geminiDisabled = true;
+          mtAppendLog('gemini_circuit_open', `failures=${budgetCtx.geminiFailures} last=${String(err.message || err).slice(0, 80)}`);
+        }
+      }
+      if (opts.logTag) {
+        mtAppendLog(opts.logTag, `fetch_err model=${model} ${String(err.message || err).slice(0, 120)}`);
+      }
+      return null;
+    }
     const code = res.getResponseCode();
     if (code === 200) {
+      if (budgetCtx) budgetCtx.geminiFailures = 0;
       try {
         if (cache.get(workingKey) !== model) {
           cache.put(workingKey, model, 21600);
@@ -647,6 +908,13 @@ function mtCallGeminiText(prompt, options) {
         if (cache.get(workingKey) === model) cache.remove(workingKey);
       } catch (_) {}
       continue;
+    }
+    if (budgetCtx) {
+      budgetCtx.geminiFailures++;
+      if (budgetCtx.geminiFailures >= MT_GEMINI_CIRCUIT_BREAKER_LIMIT && !budgetCtx.geminiDisabled) {
+        budgetCtx.geminiDisabled = true;
+        mtAppendLog('gemini_circuit_open', `failures=${budgetCtx.geminiFailures} status=${code} model=${model}`);
+      }
     }
     if (opts.logTag) {
       const detail = String(res.getContentText() || '').replace(/\s+/g, ' ').slice(0, 140);
@@ -666,40 +934,40 @@ function mtGetJstDateString(dateObj) {
 }
 
 const MT_MONACOIN_HISTORY = [
-  { md: '01-01', era: '2014年1月1日', title: 'モナコイン正式リリース＆採掘開始', fact: '2014年元日、モナコインが正式リリースされ採掘が開始。開発者わたなべ氏の「プレマイン＝開発者のチートはNG」という言葉とともに公平なスタートを切った。', url: 'https://blog.n-ista.org/2018/06/201411.html', sourceLabel: 'モナコイン史（秘密結社にすた）' },
-  { md: '01-03', era: '2014年1月3日', title: 'Monacoin の夜明け（有志が立ち上がった日）', fact: '初日のトラブルと混乱で漂った「もう終わりかも」という空気を跳ね返し、モナコインを盛り上げようと初期の有志たちが動き出した記念日。', url: 'https://blog.n-ista.org/2018/06/monacoin201413.html', sourceLabel: 'モナコイン史（秘密結社にすた）' },
-  { md: '01-06', era: '2014年1月6日', title: 'MONA JUNK Parts shop オープン', fact: 'モナコイン誕生からわずか5日後、取引所すらない中、電気代レートをもとにモナコインで買い物ができる初のショップが開店し、実利用の第一歩となった。', url: 'https://blog.n-ista.org/2018/12/blog-post_21.html', sourceLabel: 'モナコイン史（秘密結社にすた）' },
+  { md: '01-01', era: '2014年1月1日', title: 'モナコイン正式リリース＆採掘開始', fact: '2014年元日、モナコインが正式リリースされ採掘が開始。開発者わたなべ氏の「プレマイン＝開発者のチートはNG」という言葉とともに公平なスタートを切った。', url: 'https://n-ista.org/blog/2018/06/201411.html', sourceLabel: 'モナコイン史（にすた史料編纂局）' },
+  { md: '01-03', era: '2014年1月3日', title: 'Monacoin の夜明け（有志が立ち上がった日）', fact: '初日のトラブルと混乱で漂った「もう終わりかも」という空気を跳ね返し、モナコインを盛り上げようと初期の有志たちが動き出した記念日。', url: 'https://n-ista.org/blog/2018/06/monacoin201413.html', sourceLabel: 'モナコイン史（にすた史料編纂局）' },
+  { md: '01-06', era: '2014年1月6日', title: 'MONA JUNK Parts shop オープン', fact: 'モナコイン誕生からわずか5日後、取引所すらない中、電気代レートをもとにモナコインで買い物ができる初のショップが開店し、実利用の第一歩となった。', url: 'https://n-ista.org/blog/2018/12/blog-post_21.html', sourceLabel: 'モナコイン史（にすた史料編纂局）' },
   { md: '01-08', era: '2014年1月8日', title: '国内取引所「もなとれ」オープン', fact: '初期のモナコイン取引を支えた取引所「もなとれ」がオープン（2018年6月末に閉鎖）。誕生直後から関連サービスが次々と立ち上がった。', url: 'https://cc.minkabu.jp/column/1597', sourceLabel: 'みんかぶ暗号資産' },
-  { md: '01-09', era: '2014年1月9日', title: '黎明期スレ「脇山珠美ちゃんカワイイ！」', fact: '誕生から1週間余り、黎明期のスレッドに独特の遊び心とコミュニティ文化が芽生え、のちのモナキャラ文化へ繋がる勢いが生まれた日。', url: 'https://blog.n-ista.org/2018/06/201419.html', sourceLabel: 'モナコイン史（秘密結社にすた）' },
-  { md: '01-12', era: '2014年1月12日', title: '「よう、わたなべ」――Mr.Watanabe 誕生の瞬間', fact: '開発者（2chpool ◆bzJIFpVqts）が「Mr.Watanabe」を名乗った瞬間として語り継がれる、モナコイン黎明期の名場面。', url: 'https://blog.n-ista.org/2018/06/blog-post.html', sourceLabel: 'モナコイン史（秘密結社にすた）' },
+  { md: '01-09', era: '2014年1月9日', title: '黎明期スレ「脇山珠美ちゃんカワイイ！」', fact: '誕生から1週間余り、黎明期のスレッドに独特の遊び心とコミュニティ文化が芽生え、のちのモナキャラ文化へ繋がる勢いが生まれた日。', url: 'https://n-ista.org/blog/2018/06/201419.html', sourceLabel: 'モナコイン史（にすた史料編纂局）' },
+  { md: '01-12', era: '2014年1月12日', title: '「よう、わたなべ」――Mr.Watanabe 誕生の瞬間', fact: '開発者（2chpool ◆bzJIFpVqts）が「Mr.Watanabe」を名乗った瞬間として語り継がれる、モナコイン黎明期の名場面。', url: 'https://n-ista.org/blog/2018/06/blog-post.html', sourceLabel: 'モナコイン史（にすた史料編纂局）' },
   { md: '01-17', era: '2014年1月17日', title: '初のウェブウォレット「もな(´∀｀)ばんく」開設', fact: 'モナコイン初のウェブウォレットサービス「もな(´∀｀)ばんく」が開設され、誰でも気軽にモナコインを扱える環境づくりが始まった。', url: 'https://dhpkww12.hatenablog.com/entry/2017/04/20/003432', sourceLabel: 'モナコイン歴史年表' },
   { md: '01-29', era: '2014年1月29日', title: '企業初のモナコイン決済対応（iLabFactory）', fact: 'iLabFactory が iPhone ケース販売でモナコイン決済を導入し、企業として初のモナコイン対応ショップとなった。', url: 'https://dhpkww12.hatenablog.com/entry/2017/04/20/003432', sourceLabel: 'モナコイン歴史年表' },
   { md: '02-07', era: '2020年2月7日', title: 'DMM Bitcoin モナコイン取り扱い発表', fact: '国内取引所 DMM Bitcoin がモナコインのレバレッジ取引開始を発表した日。', url: 'https://cc.minkabu.jp/column/1597', sourceLabel: 'みんかぶ暗号資産' },
   { md: '02-08', era: '2014年2月8日', title: '投げ銭文化の原点「tipmona」オープン', fact: 'チップ感覚で気軽にモナコインを贈り合える「tipmona」が誕生。日本独自の温かい投げ銭コミュニティ文化の礎となった。', url: 'https://cc.minkabu.jp/column/1597', sourceLabel: 'みんかぶ暗号資産' },
-  { md: '02-10', era: '2014年2月10日', title: '第1回モナキャラコンペ優勝「モナコインちゃん」誕生', fact: '脇山P氏主催の第1回モナキャラコンペで、われせんコースター氏の「モナコインちゃん」が優勝。今も界隈で愛され続ける看板キャラが誕生した日。', url: 'https://blog.n-ista.org/2018/07/blog-post_92.html', sourceLabel: 'モナコイン史（秘密結社にすた）' },
+  { md: '02-10', era: '2014年2月10日', title: '第1回モナキャラコンペ優勝「モナコインちゃん」誕生', fact: '脇山P氏主催の第1回モナキャラコンペで、われせんコースター氏の「モナコインちゃん」が優勝。今も界隈で愛され続ける看板キャラが誕生した日。', url: 'https://n-ista.org/blog/2018/07/blog-post_92.html', sourceLabel: 'モナコイン史（にすた史料編纂局）' },
   { md: '02-12', era: '2018年2月12日', title: '純プラチナモナコイン（9995・1オンス）お披露目', fact: 'Stafy 師製作によるメッキではない本物の純プラチナ（9995・31.1g）製モナコインメダルがお披露目され、界隈を驚かせた日。', url: 'https://spotlight.soy/detail?article_id=d09np0ogm', sourceLabel: 'フィジカルコイン名鑑（Spotlight）' },
   { md: '02-19', era: '2014年・2020年2月19日', title: 'ガジェット通信紹介＆DMM Bitcoin 取引開始', fact: '2014年にはガジェット通信でモナコインが紹介され、6年後の2020年同日には DMM Bitcoin でレバレッジ取引が開始された。', url: 'https://dhpkww12.hatenablog.com/entry/2017/04/20/003432', sourceLabel: 'モナコイン歴史年表' },
-  { md: '02-23', era: '2014年2月23日', title: '第2回モナキャラコンペ開催（優勝：もなこ氏）', fact: '第1回に続き第2回モナキャラコンペが開催され、もなこ氏の作品が優勝。モナキャラ創作の熱気が一気に広がった。', url: 'https://blog.n-ista.org/2018/07/blog-post_92.html', sourceLabel: 'モナコイン史（秘密結社にすた）' },
+  { md: '02-23', era: '2014年2月23日', title: '第2回モナキャラコンペ開催（優勝：もなこ氏）', fact: '第1回に続き第2回モナキャラコンペが開催され、もなこ氏の作品が優勝。モナキャラ創作の熱気が一気に広がった。', url: 'https://n-ista.org/blog/2018/07/blog-post_92.html', sourceLabel: 'モナコイン史（にすた史料編纂局）' },
   { md: '03-04', era: '2015年3月4日', title: 'etwings が「Zaif」へリニューアル', fact: 'モナコインを取り扱っていた etwings が買収され、国内取引所 Zaif としてリニューアルオープンした日。', url: 'https://cc.minkabu.jp/column/1597', sourceLabel: 'みんかぶ暗号資産' },
   { md: '03-08', era: '2017年3月8日', title: '世界で初めて SegWit の実装を完了', fact: 'ビットコインやライトコインに先駆け、モナコインが世界で初めて SegWit（セグウィット）の実装を完了した記念日。', url: 'https://cc.minkabu.jp/column/1597', sourceLabel: 'みんかぶ暗号資産' },
-  { md: '03-15', era: '2014年3月15日', title: '初のモナコインオフ会（東京＆大阪）開催', fact: '東京・大阪で初オフ会が開催され、採掘者や洋菓子店（kahon のシフォンケーキのモナ払い等）まで多彩な参加者が集まり交流が生まれた。', url: 'https://blog.n-ista.org/2019/05/kahon.html', sourceLabel: 'モナコイン史（秘密結社にすた）' },
+  { md: '03-15', era: '2014年3月15日', title: '初のモナコインオフ会（東京＆大阪）開催', fact: '東京・大阪で初オフ会が開催され、採掘者や洋菓子店（kahon のシフォンケーキのモナ払い等）まで多彩な参加者が集まり交流が生まれた。', url: 'https://n-ista.org/blog/2019/05/kahon.html', sourceLabel: 'モナコイン史（にすた史料編纂局）' },
   { md: '03-21', era: '2014年3月21日', title: '「モナオク！」に土地が出品される', fact: 'モナコイン建てオークションサイト「モナオク！」に実際の土地が出品され、国内外から大きな注目を集めた。', url: 'https://cc.minkabu.jp/column/1597', sourceLabel: 'みんかぶ暗号資産' },
-  { md: '03-29', era: '2014年3月29日', title: '投げ銭掲示板「Ask Mona」オープン', fact: 'モナコインを投げ合いながら語り合える名物掲示板「Ask Mona」が開設。現在のモナ茶屋などへ連なる掲示板文化が花開いた。', url: 'https://blog.n-ista.org/2018/07/askmona.html', sourceLabel: 'モナコイン史（秘密結社にすた）' },
+  { md: '03-29', era: '2014年3月29日', title: '投げ銭掲示板「Ask Mona」オープン', fact: 'モナコインを投げ合いながら語り合える名物掲示板「Ask Mona」が開設。現在のモナ茶屋などへ連なる掲示板文化が花開いた。', url: 'https://n-ista.org/blog/2018/07/askmona.html', sourceLabel: 'モナコイン史（にすた史料編纂局）' },
   { md: '04-04', era: '2014年・2018年4月4日', title: 'Monacoin麻雀大会＆Exvo.io 上場', fact: '2014年には有志による Monacoin 麻雀大会が開催され、2018年同日には Exvo.io 上場（同月にツイキャス対応も開始）と話題が続いた。', url: 'https://dhpkww12.hatenablog.com/entry/2017/04/20/003432', sourceLabel: 'モナコイン歴史年表' },
-  { md: '04-06', era: '2014年4月6日', title: '第3回モナキャラコンペ優勝「CPU miner さん」', fact: '第3回モナキャラコンペで「CPU miner さん」が優勝し、黎明期のマイニング文化を象徴するキャラクターが誕生した。', url: 'https://blog.n-ista.org/2018/07/blog-post_92.html', sourceLabel: 'モナコイン史（秘密結社にすた）' },
+  { md: '04-06', era: '2014年4月6日', title: '第3回モナキャラコンペ優勝「CPU miner さん」', fact: '第3回モナキャラコンペで「CPU miner さん」が優勝し、黎明期のマイニング文化を象徴するキャラクターが誕生した。', url: 'https://n-ista.org/blog/2018/07/blog-post_92.html', sourceLabel: 'モナコイン史（にすた史料編纂局）' },
   { md: '04-11', era: '2014年4月11日', title: '取引所「もなっくす」オープン', fact: 'MONA/JPY の円建て取引ができる取引所「もなっくす」が開設され、価格形成と取引が一気に活発化した。', url: 'https://cc.minkabu.jp/column/1597', sourceLabel: 'みんかぶ暗号資産' },
   { md: '04-16', era: '2017年4月16日', title: '世界初の SegWit 承認を達成', fact: '3月の実装に続き、世界で初めて SegWit の承認（ロックイン）を達成。コミュニティとマイナーの結束を示した。', url: 'https://cc.minkabu.jp/column/1597', sourceLabel: 'みんかぶ暗号資産' },
   { md: '04-19', era: '2014年4月19日', title: '海外大手取引所 Bittrex に上場', fact: '誕生からわずか3ヶ月半で海外取引所 Bittrex へ上場し、日本発コインとして世界へ知られるきっかけになった。', url: 'https://monaledge.com/article/169', sourceLabel: 'モナレッジ年表' },
   { md: '04-21', era: '2014年4月21日', title: '伝説の「土地 3万2001 MONA 落札」＆日経掲載', fact: 'モナオク！に出品されていた土地が 3万2001 MONA で落札され、日本経済新聞にも紹介される大きな話題となった。', url: 'https://cc.minkabu.jp/column/1597', sourceLabel: 'みんかぶ暗号資産' },
   { md: '04-26', era: '2014年4月26日', title: '初代リアルモナコイン「ごーるどもにゃコイン」誕生', fact: 'ごーるどもにゃー さっくす氏製作の初代物理モナコインが到着。夏コミ合同誌「モナコミ創刊号」へ200枚が寄贈され、豊かな物理コイン文化の幕が開いた。', url: 'https://spotlight.soy/detail?article_id=d09np0ogm', sourceLabel: 'フィジカルコイン名鑑（Spotlight）' },
   { md: '04-27', era: '2017年4月27日', title: '世界初の SegWit アクティベート完了', fact: 'モナコインのメインネットで世界初の SegWit アクティベートが完了。歴史に残る技術的マイルストーンとなった。', url: 'https://cc.minkabu.jp/column/1597', sourceLabel: 'みんかぶ暗号資産' },
-  { md: '04-30', era: '2014年4月30日', title: '「Monappy」オープン', fact: 'モナコインのショッピング・イラスト・チップ文化を一堂に集め、独特の生態系を育んだ伝説のポータル「Monappy」が誕生した日。', url: 'https://blog.n-ista.org/2020/02/monappy.html', sourceLabel: 'モナコイン史（秘密結社にすた）' },
+  { md: '04-30', era: '2014年4月30日', title: '「Monappy」オープン', fact: 'モナコインのショッピング・イラスト・チップ文化を一堂に集め、独特の生態系を育んだ伝説のポータル「Monappy」が誕生した日。', url: 'https://n-ista.org/blog/2020/02/monappy.html', sourceLabel: 'モナコイン史（にすた史料編纂局）' },
   { md: '05-12', era: '2014年5月12日', title: 'モナコインちゃん CM 動画公開', fact: 'Ask Mona での声優募集を経て、有志（声：ちゃこ氏・作：rinrin氏）によるモナコインちゃんの CM 動画が完成・公開された日。', url: 'https://dhpkww12.hatenablog.com/entry/2017/04/20/003432', sourceLabel: 'モナコイン歴史年表' },
-  { md: '05-17', era: '2018年5月17日', title: 'ブロックチェーン攻撃（Withholding Attack）の試練', fact: 'モナコインのブロックチェーンが攻撃を受けた日。開発者とコミュニティの迅速な対応と検証により、セキュリティ意識がさらに深まった。', url: 'https://blog.n-ista.org/2019/02/monacoinwithholding-attacklivecoin.html', sourceLabel: 'モナコイン史（秘密結社にすた）' },
+  { md: '05-17', era: '2018年5月17日', title: 'ブロックチェーン攻撃（Withholding Attack）の試練', fact: 'モナコインのブロックチェーンが攻撃を受けた日。開発者とコミュニティの迅速な対応と検証により、セキュリティ意識がさらに深まった。', url: 'https://n-ista.org/blog/2019/02/monacoinwithholding-attacklivecoin.html', sourceLabel: 'モナコイン史（にすた史料編纂局）' },
   { md: '05-20', era: '2014年5月20日', title: 'etwings がモナコイン取り扱い開始', fact: 'のちの Zaif となる etwings がモナコインの取り扱いを開始した日。', url: 'https://cc.minkabu.jp/column/1597', sourceLabel: 'みんかぶ暗号資産' },
   { md: '05-27', era: '2014年5月27日', title: '週刊 SPA!・朝日新聞で相次ぎ紹介', fact: '週刊 SPA! でモナコイン特集が掲載され、翌28日には朝日新聞でも紹介されるなど、黎明期のメディア露出が一気に増えた。', url: 'https://dhpkww12.hatenablog.com/entry/2017/04/20/003432', sourceLabel: 'モナコイン歴史年表' },
   { md: '06-04', era: '2019年6月4日', title: 'コインチェックがモナコイン取り扱いを発表', fact: '国内大手取引所コインチェックがモナコインの上場・取り扱い開始を発表し、界隈が大きく沸いた日。', url: 'https://cc.minkabu.jp/column/1597', sourceLabel: 'みんかぶ暗号資産' },
-  { md: '06-08', era: '2014年6月8日', title: 'モナコイン合同誌「モナコミ」企画発足', fact: '夏コミ出展を目指した有志合同誌「モナコミ」の企画が Ask Mona で発足。多数の絵師と寄付が集まる名物プロジェクトとなった。', url: 'https://blog.n-ista.org/2018/12/blog-post.html', sourceLabel: 'モナコイン史（秘密結社にすた）' },
+  { md: '06-08', era: '2014年6月8日', title: 'モナコイン合同誌「モナコミ」企画発足', fact: '夏コミ出展を目指した有志合同誌「モナコミ」の企画が Ask Mona で発足。多数の絵師と寄付が集まる名物プロジェクトとなった。', url: 'https://n-ista.org/blog/2018/12/blog-post.html', sourceLabel: 'モナコイン史（にすた史料編纂局）' },
   { md: '06-14', era: '2014年6月14日', title: '「モナコイン神社」の祠を設置＆WATANABEAT 発足', fact: 'モナオクで落札された長野の土地を有志が開拓して「モナコイン神社」の祠を設置。同日コンピアルバム「WATANABEAT」企画も始動した。', url: 'https://dhpkww12.hatenablog.com/entry/2017/04/20/003432', sourceLabel: 'モナコイン歴史年表' },
   { md: '06-26', era: '2014年6月26日', title: '大手同人サイト DiGiket.com がモナコイン対応', fact: '大手同人ダウンロード販売サイト DiGiket.com がモナコイン決済に対応し、創作経済圏との親和性を示した。', url: 'https://dhpkww12.hatenablog.com/entry/2017/04/20/003432', sourceLabel: 'モナコイン歴史年表' },
   { md: '06-27', era: '2017年6月27日', title: 'bitbank がモナコイン取り扱い開始を発表', fact: '国内取引所 bitbank でのモナコイン取り扱い開始が発表された日（同月には秋葉原のパソコンショップアークも決済対応）。', url: 'https://cc.minkabu.jp/column/1597', sourceLabel: 'みんかぶ暗号資産' },
@@ -713,11 +981,11 @@ const MT_MONACOIN_HISTORY = [
   { md: '08-05', era: '2018年8月5日', title: '造幣局＆田中貴金属刻印入り「純金モナメダル」完成', fact: 'cocoそばちょく師による1オンス（31.1g）純金モナメダルが4枚限定で完成。ウィーン金貨と同サイズで造幣局・田中貴金属の純金証明刻印入り。', url: 'https://spotlight.soy/detail?article_id=d09np0ogm', sourceLabel: 'フィジカルコイン名鑑（Spotlight）' },
   { md: '08-06', era: '2017年8月6日', title: '秋葉原「モナ・クマ祭り」物理メダル無料配布', fact: 'cocoそばちょく師の企画で秋葉原にてリアルモナコインとクマコインの無料配布イベントが開催され、多くのモナコイナーが行列を作った。', url: 'https://spotlight.soy/detail?article_id=d09np0ogm', sourceLabel: 'フィジカルコイン名鑑（Spotlight）' },
   { md: '08-08', era: '2018年8月8日', title: '東京マイスター彫刻「SAKAMOTO 純銀モナコイン」', fact: '東京マイスターの金型職人によるレリーフ彫刻と磨き仕上げが施された純銀製（SILVER1000）モナコインが登場した日。', url: 'https://spotlight.soy/detail?article_id=d09np0ogm', sourceLabel: 'フィジカルコイン名鑑（Spotlight）' },
-  { md: '08-17', era: '2014年8月17日', title: '夏コミ（C86）で合同誌「モナコミ」創刊号を出展', fact: '絵師17名・寄付46名の協力で作られた合同誌「モナコミ」が夏コミで300部無料配布（＋30 MONA＆リアルモナコイン付）された伝説の日。', url: 'https://blog.n-ista.org/2018/12/blog-post.html', sourceLabel: 'モナコイン史（秘密結社にすた）' },
+  { md: '08-17', era: '2014年8月17日', title: '夏コミ（C86）で合同誌「モナコミ」創刊号を出展', fact: '絵師17名・寄付46名の協力で作られた合同誌「モナコミ」が夏コミで300部無料配布（＋30 MONA＆リアルモナコイン付）された伝説の日。', url: 'https://n-ista.org/blog/2018/12/blog-post.html', sourceLabel: 'モナコイン史（にすた史料編纂局）' },
   { md: '08-19', era: '2014年8月19日', title: 'コンピアルバム「WATANABEAT」販売開始', fact: '開発者わたなべ氏にちなんだ有志コンピレーションアルバム「WATANABEAT」が自由価格方式（1 MONA〜）で販売開始された。', url: 'https://dhpkww12.hatenablog.com/entry/2017/04/20/003432', sourceLabel: 'モナコイン歴史年表' },
-  { md: '09-01', era: '2018年9月1日', title: 'Monappy ギフトコードハッキング事件', fact: 'Monappy がハッキング被害（約9万3078 MONA 流出）を受けた日。セルフカストディやセキュリティの大切さを界隈全体で再認識する教訓となった。', url: 'https://blog.n-ista.org/2018/09/monappy.html', sourceLabel: 'モナコイン史（秘密結社にすた）' },
-  { md: '09-20', era: '2018年9月20日', title: 'Zaif 仮想通貨盗取事件の公表', fact: 'テックビューロ社が取引所 Zaif からの仮想通貨（モナコイン含む）盗取被害を公表。取引所リスクとセルフカストディの教訓を深く刻んだ日。', url: 'https://blog.n-ista.org/2018/09/zaif.html', sourceLabel: 'モナコイン史（秘密結社にすた）' },
-  { md: '09-30', era: '2019年9月30日', title: '「Monappy サービス再開のお知らせ」発表', fact: 'ハッキング事件から約1年越しに Monappy 復活のアナウンスが行われ、当時の界隈が大きく反応した日。', url: 'https://blog.n-ista.org/2019/10/monappy.html', sourceLabel: 'モナコイン史（秘密結社にすた）' },
+  { md: '09-01', era: '2018年9月1日', title: 'Monappy ギフトコードハッキング事件', fact: 'Monappy がハッキング被害（約9万3078 MONA 流出）を受けた日。セルフカストディやセキュリティの大切さを界隈全体で再認識する教訓となった。', url: 'https://n-ista.org/blog/2018/09/monappy.html', sourceLabel: 'モナコイン史（にすた史料編纂局）' },
+  { md: '09-20', era: '2018年9月20日', title: 'Zaif 仮想通貨盗取事件の公表', fact: 'テックビューロ社が取引所 Zaif からの仮想通貨（モナコイン含む）盗取被害を公表。取引所リスクとセルフカストディの教訓を深く刻んだ日。', url: 'https://n-ista.org/blog/2018/09/zaif.html', sourceLabel: 'モナコイン史（にすた史料編纂局）' },
+  { md: '09-30', era: '2019年9月30日', title: '「Monappy サービス再開のお知らせ」発表', fact: 'ハッキング事件から約1年越しに Monappy 復活のアナウンスが行われ、当時の界隈が大きく反応した日。', url: 'https://n-ista.org/blog/2019/10/monappy.html', sourceLabel: 'モナコイン史（にすた史料編纂局）' },
   { md: '10-02', era: '2017年10月2日', title: 'bitFlyer にモナコイン上場', fact: '国内最大手取引所 bitFlyer にモナコインが上場し、2017年秋の大相場とコミュニティ拡大の起爆剤となった。', url: 'https://cc.minkabu.jp/column/1597', sourceLabel: 'みんかぶ暗号資産' },
   { md: '10-11', era: '2017年10月11日', title: 'モナコインが再び 100 円を突破', fact: 'bitFlyer 上場後の勢いに乗り、モナコインが 2014 年以来となる 100 円台を再び突破した日。', url: 'https://cc.minkabu.jp/column/1597', sourceLabel: 'みんかぶ暗号資産' },
   { md: '10-25', era: '2017年10月25日', title: '秋葉原 UDX「モナコイン広告ジャック」開始', fact: '2017年10月25日〜31日、コミュニティ有志の熱量によって秋葉原 UDX にモナコインの広告が登場し大きな話題を呼んだ。', url: 'https://monaledge.com/article/169', sourceLabel: 'モナレッジ年表' },
@@ -727,20 +995,21 @@ const MT_MONACOIN_HISTORY = [
   { md: '11-25', era: '2017年11月25日', title: 'アルトさん作「真鍮無垢・賽銭用リアルモナコイン」誕生', fact: 'メッキではなく真鍮無垢で気兼ねなく投げられる「リアル投げ用」モナコインが誕生し、オフ会や布教の定番アイテムとなった。', url: 'https://spotlight.soy/detail?article_id=d09np0ogm', sourceLabel: 'フィジカルコイン名鑑（Spotlight）' },
   { md: '12-05', era: '2017年12月5日', title: 'モナコインが 1000 円を突破', fact: '2017年末の暗号資産ブームの中、モナコインが 1000 円の大台を突破した伝説の一日。', url: 'https://cc.minkabu.jp/column/1597', sourceLabel: 'みんかぶ暗号資産' },
   { md: '12-13', era: '2014年・2017年12月13日', title: 'MonacoinMiner 公開＆UPbit 上場', fact: '2014年には「MonacoinMiner」がリリースされ、3年後の2017年同日には韓国の大手取引所 UPbit へ上場した記念日。', url: 'https://cc.minkabu.jp/column/1597', sourceLabel: 'みんかぶ暗号資産' },
-  { md: '12-23', era: '2013年12月23日', title: 'Monacoin 誕生前夜（β版リリース）', fact: '2ch にて開発者わたなべ氏が Monacoin プロジェクトと β 版を公開。元日の正式誕生へ向けたカウントダウンが始まった伝説の夜。', url: 'https://blog.n-ista.org/2018/06/monacoin20131223.html', sourceLabel: 'モナコイン史（秘密結社にすた）' },
+  { md: '12-23', era: '2013年12月23日', title: 'Monacoin 誕生前夜（β版リリース）', fact: '2ch にて開発者わたなべ氏が Monacoin プロジェクトと β 版を公開。元日の正式誕生へ向けたカウントダウンが始まった伝説の夜。', url: 'https://n-ista.org/blog/2018/06/monacoin20131223.html', sourceLabel: 'モナコイン史（にすた史料編纂局）' },
   { md: '12-28', era: '2019年12月28日', title: '「純銀モナコインゴールド（24金仕上げ）」受注開始', fact: '株式会社 SAKAMOTO から純銀製・24金仕上げ・造幣局刻印入りの限定受注モデル「純銀モナコインゴールド」の受付が始まった日。', url: 'https://spotlight.soy/detail?article_id=d09np0ogm', sourceLabel: 'フィジカルコイン名鑑（Spotlight）' },
-  { md: '12-30', era: '2013年12月30日', title: '新 Monacoin の公式アナウンス', fact: '正式リリース 2 日前、新生 Monacoin の公式アナウンスが行われ、年明けの採掘開始を前に掲示板が期待で沸いた日。', url: 'https://blog.n-ista.org/2018/06/monacoin20131223.html', sourceLabel: 'モナコイン史（秘密結社にすた）' }
+  { md: '12-30', era: '2013年12月30日', title: '新 Monacoin の公式アナウンス', fact: '正式リリース 2 日前、新生 Monacoin の公式アナウンスが行われ、年明けの採掘開始を前に掲示板が期待で沸いた日。', url: 'https://n-ista.org/blog/2018/06/monacoin20131223.html', sourceLabel: 'モナコイン史（にすた史料編纂局）' }
 ];
 
 function mtPickMonacoinHistoryForDate(jstDate) {
-  // 記念日（MM-DD一致）がある日だけ表示するレアコンテンツ扱い。同日に複数ある場合は秘密結社にすたブログのモナコイン史を最優先
+  // 記念日（MM-DD一致）がある日だけ表示するレアコンテンツ扱い。同日に複数ある場合はにすた史料編纂局のモナコイン史を最優先
   const md = String(jstDate || '').slice(5, 10);
   const matches = MT_MONACOIN_HISTORY.filter(h => h.md === md);
   if (!matches.length) return null;
-  return matches.find(h => /blog\.n-ista\.org/i.test(String(h.url || ''))) || matches[0];
+  return matches.find(h => /(?:blog\.)?n-ista\.org/i.test(String(h.url || ''))) || matches[0];
 }
 
-const MT_MONAMESHI_LORE_URL = 'https://github.com/monacoinista/monatimes-portal/blob/main/LORE_MONAMESHI.md';
+const MT_MONAMESHI_ARCHIVE_INDEX_URL = 'https://n-ista.org/monameshi/';
+const MT_MONAMESHI_LORE_URL = 'https://n-ista.org/monameshi/';
 
 const MT_MONAMESHI_CARD_META = {
   'MONAMESHI.COFFEE': {
@@ -2226,7 +2495,7 @@ function mtReadMonameshiStoriesSheet() {
   return custom;
 }
 
-function mtBuildMonameshiStoryBundle(monatalkArticles, jstDateInput) {
+function mtBuildMonameshiStoryBundle(monatalkArticles, jstDateInput, nistaBlogArticles) {
   const todayJst = String(jstDateInput || mtGetJstDateString(new Date())).slice(0, 10);
   const sheetRows = mtReadMonameshiStoriesSheet();
   const byId = {};
@@ -2314,7 +2583,7 @@ function mtBuildMonameshiStoryBundle(monatalkArticles, jstDateInput) {
       }
     : null;
 
-  // 過去回アーカイブ（公開済みシートの archiveUrl ＋ もなとーくの「もなめし年代記」記事を自動統合）
+  // 過去回アーカイブ（①公開済みシート/デフォルトの archiveUrl → ②にすた史料編纂局 → ③もなとーく［移行期併記］）
   const archiveList = [];
   const seenUrl = {};
   for (const s of publishedRaw) {
@@ -2326,6 +2595,19 @@ function mtBuildMonameshiStoryBundle(monatalkArticles, jstDateInput) {
       url: s.archiveUrl
     });
   }
+  const nistaList = Array.isArray(nistaBlogArticles) ? nistaBlogArticles : [];
+  for (const a of nistaList) {
+    if (!a || !a.url || seenUrl[a.url]) continue;
+    if (mtIsMonameshiNovelArticle(a)) {
+      seenUrl[a.url] = true;
+      archiveList.push({
+        ep: 'にすた史料編纂局',
+        source: 'にすた史料編纂局',
+        title: String(a.title || '').trim(),
+        url: String(a.url || '').trim()
+      });
+    }
+  }
   const talkList = Array.isArray(monatalkArticles) ? monatalkArticles : [];
   for (const a of talkList) {
     if (!a || !a.url || seenUrl[a.url]) continue;
@@ -2333,26 +2615,44 @@ function mtBuildMonameshiStoryBundle(monatalkArticles, jstDateInput) {
       seenUrl[a.url] = true;
       archiveList.push({
         ep: 'もなとーく',
+        source: 'もなとーく',
         title: String(a.title || '').trim(),
         url: String(a.url || '').trim()
       });
     }
   }
 
-  return { latest, publishedStories, teaser, nextSchedule, archiveList: archiveList.slice(0, 12) };
+  return {
+    latest,
+    publishedStories,
+    teaser,
+    nextSchedule,
+    archiveIndexUrl: MT_MONAMESHI_ARCHIVE_INDEX_URL,
+    archiveList: archiveList.slice(0, 12)
+  };
 }
 
 function mtIsMonameshiNovelArticle(a) {
   if (!a || !a.url) return false;
   const title = String(a.title || '').trim();
   if (!title) return false;
-  if (/モナコイニック[・\s]?タイムズ更新|モナタイムズ更新|アップデート|アプデ|機能追加|レイアウト対応|お知らせ/i.test(title)) return false;
-  const isSeries = /(もなめし年代記|常夏群島物語)/.test(title);
+  if (/(?:モナコイニック[・\s]?タイムズ更新|モナタイムズ更新|アップデート|アプデ|機能追加|レイアウト対応|お知らせ|移転)/i.test(title)) return false;
+  const tagsText = Array.isArray(a.tags) ? a.tags.join(' ') : String(a.tags || '');
+  const isSeries = /(もなめし年代記|常夏群島物語)/.test(title) || /(もなめし年代記|常夏群島物語)/.test(tagsText);
   const isEpisode = /(第[0-9０-９]+話|第[0-9０-９]+編|プロローグ|エピローグ|外伝|番外編)/.test(title);
   return isSeries && isEpisode;
 }
 
-function mtFindMonameshiMonatalkFeature(monatalkArticles) {
+function mtFindMonameshiMonatalkFeature(monatalkArticles, nistaBlogArticles) {
+  const nistaList = Array.isArray(nistaBlogArticles) ? nistaBlogArticles : [];
+  for (const a of nistaList) {
+    if (!mtIsMonameshiNovelArticle(a)) continue;
+    return {
+      title: String(a.title || '').trim(),
+      url: String(a.url || '').trim(),
+      publishedAt: String(a.publishedAt || '').trim()
+    };
+  }
   const list = Array.isArray(monatalkArticles) ? monatalkArticles : [];
   for (const a of list) {
     if (!mtIsMonameshiNovelArticle(a)) continue;
@@ -2451,8 +2751,8 @@ function mtPickMonameshiCornerForDate(jstDate, ctx) {
   }
 
   const meta = (picked.asset && MT_MONAMESHI_CARD_META[picked.asset]) || {};
-  const storyFeature = mtFindMonameshiMonatalkFeature(ctx && ctx.monatalk);
-  const storyBundle = mtBuildMonameshiStoryBundle(ctx && ctx.monatalk, jstDate);
+  const storyFeature = mtFindMonameshiMonatalkFeature(ctx && ctx.monatalk, ctx && ctx.nistaBlog);
+  const storyBundle = mtBuildMonameshiStoryBundle(ctx && ctx.monatalk, jstDate, ctx && ctx.nistaBlog);
   return {
     id: picked.id || '',
     no: picked.no || 0,
@@ -2467,6 +2767,7 @@ function mtPickMonameshiCornerForDate(jstDate, ctx) {
     title: picked.title || '',
     body: picked.body || '',
     loreUrl: MT_MONAMESHI_LORE_URL,
+    archiveIndexUrl: storyBundle.archiveIndexUrl,
     storyFeature: storyFeature || null,
     storyTeaser: storyBundle.teaser || null,
     storyArchives: storyBundle.archiveList || []
@@ -2656,7 +2957,7 @@ function mtBuildRuleTopicClusters(items) {
   return clusters;
 }
 
-function mtClusterRelatedArticles(rawCandidates, prevFront) {
+function mtClusterRelatedArticles(rawCandidates, prevFront, budgetCtx) {
   // 重複URLを除外して最新20件に絞る
   const seen = {};
   const list = [];
@@ -2702,7 +3003,7 @@ function mtClusterRelatedArticles(rawCandidates, prevFront) {
       JSON.stringify(compact)
     ].join('\n');
 
-    const text = mtCallGeminiText(prompt, { jsonMode: true, logTag: 'gemini_cluster_error' });
+    const text = mtCallGeminiText(prompt, { jsonMode: true, logTag: 'gemini_cluster_error', budgetCtx });
     if (!text) return { clusters: ruleClusters, sig };
     const parsed = JSON.parse(text || '{}');
     const rawGroups = Array.isArray(parsed.groups) ? parsed.groups : [];
@@ -2730,7 +3031,7 @@ function mtClusterRelatedArticles(rawCandidates, prevFront) {
   }
 }
 
-function mtGenerateDailyEdition(jstDate, ctx) {
+function mtGenerateDailyEdition(jstDate, ctx, budgetCtx) {
   const fallback = mtBuildFallbackDailyEdition(jstDate, ctx);
   const pickedHist = mtPickMonacoinHistoryForDate(jstDate);
   try {
@@ -2780,7 +3081,7 @@ function mtGenerateDailyEdition(jstDate, ctx) {
     }
     const prompt = promptLines.join('\n');
 
-    const text = mtCallGeminiText(prompt, { jsonMode: true, logTag: 'gemini_daily_error' });
+    const text = mtCallGeminiText(prompt, { jsonMode: true, logTag: 'gemini_daily_error', budgetCtx });
     if (!text) return fallback;
     const parsed = JSON.parse(text || '{}');
     if (!parsed.weather || !parsed.column || !parsed.sasuga || !Array.isArray(parsed.sasuga.panels) || parsed.sasuga.panels.length < 1) {
@@ -2827,17 +3128,25 @@ function mtGenerateDailyEdition(jstDate, ctx) {
 }
 
 // 30分〜1時間トリガーでも単独実行できるスナップショット事前生成関数
-function refreshPortalSnapshot() {
-  // スナップショット更新前に「無題」行があれば最新RSS/ページから自動修復
-  try {
-    mtRepairUntitledSheetRows();
-  } catch (err) {
-    mtAppendLog('repair_untitled_error', String(err.message || err));
-  }
-  try {
-    mtRemoveLegacyMonachayaSheetRows();
-  } catch (err) {
-    mtAppendLog('monachaya_cleanup_error', String(err.message || err));
+function refreshPortalSnapshot(options) {
+  const opts = options || {};
+  const skipRepairs = opts.skipRepairs === true;
+  const ownBudget = !opts.budgetCtx;
+  const snapBudget = opts.budgetCtx || mtCreateRunBudget(MT_CRAWL_BUDGET_MS, 'refreshPortalSnapshot', { maxAiCalls: 4 });
+  const tSnapStart = snapBudget.nowFn();
+
+  if (!skipRepairs) {
+    // スナップショット単独実行時のみ「無題」行修復と旧モナ茶屋行クリーンアップを実施（runCrawlAndSummarize経由の二重実行を防止）
+    try {
+      mtRepairUntitledSheetRows({ budgetCtx: snapBudget });
+    } catch (err) {
+      mtAppendLog('repair_untitled_error', String(err.message || err));
+    }
+    try {
+      mtRemoveLegacyMonachayaSheetRows();
+    } catch (err) {
+      mtAppendLog('monachaya_cleanup_error', String(err.message || err));
+    }
   }
   const nowIso = new Date().toISOString();
   const jstDate = mtGetJstDateString(new Date());
@@ -2866,7 +3175,7 @@ function refreshPortalSnapshot() {
     merged.sort((a, b) => new Date(b.publishedAt || 0).getTime() - new Date(a.publishedAt || 0).getTime());
     onchainItems = merged.slice(0, 20);
   }
-  const aiSummary = mtSummarizeOnchainWithGemini(network, onchainItems);
+  const aiSummary = mtSummarizeOnchainWithGemini(network, onchainItems, snapBudget);
   const onchainDigest = {
     updatedAt: nowIso,
     blockHeight: (network && network.blockHeight) || null,
@@ -2884,7 +3193,7 @@ function refreshPortalSnapshot() {
   const latestDuel = monadomDuels.length ? monadomDuels[0] : null;
   // 前回と同じ試合かつAI執筆済みならGeminiを再実行せず再利用してAIリソースを節約
   const monadomSpotlight = latestDuel
-    ? (prevSpot && prevSpot.url === latestDuel.url && prevSpot.sportsHeadline && prevSpot.usedAI ? prevSpot : mtWriteSportsArticleForDuel(latestDuel))
+    ? (prevSpot && prevSpot.url === latestDuel.url && prevSpot.sportsHeadline && prevSpot.usedAI ? prevSpot : mtWriteSportsArticleForDuel(latestDuel, snapBudget))
     : null;
   const recentMonacards = mtFetchRecentMonacards(12);
   const monacottoListings = mtFetchMonacottoNewListings(12);
@@ -2900,6 +3209,8 @@ function refreshPortalSnapshot() {
   const prevChayaItems = (prevFront && Array.isArray(prevFront.featuredMonachaya)) ? prevFront.featuredMonachaya : [];
   const chayaData = mtFetchMonachayaActiveThreads(8, prevPosMap, prevChayaItems);
   const monatalkArticles = mtFetchMonatalkArticles(6);
+  const nistaBlogAll = mtFetchNistaBlogArticles(50, { includeAllYears: true });
+  const nistaBlogArticles = nistaBlogAll.filter(x => mtIsFrom2026(x.publishedAt)).slice(0, 10);
   const monaledgeArticles = mtFetchMonaledgeArticles(6);
   const monadomWikiUpdates = mtFetchMonadomWikiUpdates(6);
   const noteJungjungArticles = mtFetchNoteJungjungArticles(6);
@@ -2922,8 +3233,8 @@ function refreshPortalSnapshot() {
   // 複数サイトにまたがる同趣旨の記事を話題クラスタリング（AI＋ルール併用・前回同一候補ならキャッシュ再利用）
   const sheetSiteRecent = mtReadItemsSheet().filter(i => i.type === 'site').slice(0, 8);
   const clusterCandidates = monatalkArticles
-    .concat(chayaData.items, monaledgeArticles, noteJungjungArticles, youtubeVideos, monaToolsArticles, monadomWikiUpdates, sheetSiteRecent, featuredMonacotto, monacharatRecent.slice(0, 2));
-  const clusterResult = mtClusterRelatedArticles(clusterCandidates, prevFront);
+    .concat(chayaData.items, nistaBlogArticles, monaledgeArticles, noteJungjungArticles, youtubeVideos, monaToolsArticles, monadomWikiUpdates, sheetSiteRecent, featuredMonacotto, monacharatRecent.slice(0, 2));
+  const clusterResult = mtClusterRelatedArticles(clusterCandidates, prevFront, snapBudget);
 
   // 日替わり朝刊コーナー（JST日付が変わった1回目だけ生成。同日内でAI執筆済み＋2コマ化済みなら既存を再利用）
   const prevDaily = mtReadSnapshotFromSheet('daily_edition');
@@ -2931,6 +3242,7 @@ function refreshPortalSnapshot() {
   const dailyCtx = {
     network,
     monatalk: monatalkArticles,
+    nistaBlog: nistaBlogAll,
     monachaya: chayaData.items,
     monacards: recentMonacards,
     duels: monadomDuels,
@@ -2946,7 +3258,7 @@ function refreshPortalSnapshot() {
     prevDaily.sasuga.panels.length === 2
   )
     ? prevDaily
-    : mtGenerateDailyEdition(jstDate, dailyCtx);
+    : mtGenerateDailyEdition(jstDate, dailyCtx, snapBudget);
   // 同日キャッシュ再利用時も、もなめし枠（シート追記・もなとーく連載新着）はAI消費なしで最新を反映し、非記念日の旧history残留を防ぐ
   if (dailyEdition) {
     dailyEdition = Object.assign({}, dailyEdition, {
@@ -2969,6 +3281,7 @@ function refreshPortalSnapshot() {
       featuredOnchain: onchainItems.slice(0, 3),
       featuredMonachaya: chayaData.items,
       featuredMonatalk: monatalkArticles,
+      featuredNistaBlog: nistaBlogArticles,
       featuredMonaledge: monaledgeArticles,
       featuredMonadomWiki: monadomWikiUpdates,
       featuredNoteJungjung: noteJungjungArticles,
@@ -3023,7 +3336,7 @@ function refreshPortalSnapshot() {
   } catch (err) {
     mtAppendLog('admin_summary_error', String(err.message || err));
   }
-  mtAppendLog('refreshPortalSnapshot', `onchain=${onchainItems.length}, duels=${monadomDuels.length}, cards=${recentMonacards.length}`);
+  mtAppendLog('refreshPortalSnapshot', `onchain=${onchainItems.length}, duels=${monadomDuels.length}, cards=${recentMonacards.length}, ms=${snapBudget.nowFn() - tSnapStart}${ownBudget ? ', slowFetches=' + snapBudget.slowFetches.length : ''}`);
   return payloads;
 }
 
@@ -3388,6 +3701,12 @@ const MT_EVENT_HEADERS = [
   'organizer', 'url', 'note', 'submitter_hash', 'created_at',
   'recurrence', 'repeat_until'
 ];
+const MT_EVENT_INTEREST_HEADERS = [
+  'event_id', 'occurrence_key', 'anon_id', 'icon_hex', 'role_class', 'rank', 'created_at'
+];
+const MT_EVENT_INTEREST_MAX_RETURN = 30;
+const MT_EVENT_INTEREST_CLEANUP_DAYS = 30;
+const MT_EVENT_INTEREST_VALID_RANKS = ['STANDARD', 'BRONZE', 'SILVER', 'GOLD'];
 const MT_EVENT_CATEGORIES = ['monadom', 'live', 'event'];
 const MT_EVENT_ALLOWED_DOMAINS = [
   'youtube.com',
@@ -3430,6 +3749,89 @@ function mtGetOrCreateEventsSheet() {
     sheet.getRange(1, lastCol + 1, 1, missing.length).setValues([missing]);
   }
   return sheet;
+}
+
+function mtComputeIconHex(address) {
+  const raw = String(address || '').trim();
+  const digest = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, raw, Utilities.Charset.UTF_8);
+  return digest
+    .map(b => ('0' + ((b + 256) % 256).toString(16)).slice(-2))
+    .join('');
+}
+
+function mtNormalizeEventInterestRank(val) {
+  const s = String(val === null || val === undefined ? '' : val).trim().toUpperCase();
+  return MT_EVENT_INTEREST_VALID_RANKS.indexOf(s) >= 0 ? s : 'STANDARD';
+}
+
+function mtNormalizeEventInterestRoleClass(val) {
+  return String(val === null || val === undefined ? '' : val)
+    .replace(/[\r\n\t]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 24);
+}
+
+function mtBuildEventOccurrenceKey(recurrence, activeStartMs) {
+  if (recurrence === 'weekly' && typeof activeStartMs === 'number' && !isNaN(activeStartMs)) {
+    return mtGetJstDateString(new Date(activeStartMs));
+  }
+  return '';
+}
+
+function mtNormalizeOccurrenceKey(val) {
+  if (val === null || val === undefined || val === '') return '';
+  if (val instanceof Date) {
+    return isNaN(val.getTime()) ? '' : mtGetJstDateString(val);
+  }
+  const s = mtStripLeadingQuote(val).trim();
+  if (!s) return '';
+  if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+  const parsed = mtFormatSheetDateKey(s);
+  return /^\d{4}-\d{2}-\d{2}$/.test(parsed) ? parsed : '';
+}
+
+function mtGetOrCreateEventInterestsSheet() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  let sheet = ss.getSheetByName(MT_SHEETS.event_interests);
+  if (!sheet) {
+    sheet = ss.insertSheet(MT_SHEETS.event_interests);
+    sheet.getRange(1, 1, 1, MT_EVENT_INTEREST_HEADERS.length).setValues([MT_EVENT_INTEREST_HEADERS]);
+    return sheet;
+  }
+  const lastCol = Math.max(0, sheet.getLastColumn());
+  if (lastCol === 0) {
+    sheet.getRange(1, 1, 1, MT_EVENT_INTEREST_HEADERS.length).setValues([MT_EVENT_INTEREST_HEADERS]);
+    return sheet;
+  }
+  const existingHeaders = sheet.getRange(1, 1, 1, lastCol).getValues()[0].map(h => String(h || '').trim());
+  const missing = MT_EVENT_INTEREST_HEADERS.filter(h => existingHeaders.indexOf(h) < 0);
+  if (missing.length > 0) {
+    sheet.getRange(1, lastCol + 1, 1, missing.length).setValues([missing]);
+  }
+  return sheet;
+}
+
+function mtDeleteEventInterestsByEventId(eventId) {
+  const targetId = String(eventId || '').trim();
+  if (!targetId) return 0;
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const sheet = ss.getSheetByName(MT_SHEETS.event_interests);
+  if (!sheet) return 0;
+  const rows = sheet.getDataRange().getValues();
+  if (rows.length < 2) return 0;
+  const headers = rows[0].map(h => String(h || '').trim());
+  const evIdIdx = headers.indexOf('event_id');
+  if (evIdIdx < 0) return 0;
+  let deleted = 0;
+  for (let r = rows.length - 1; r >= 1; r--) {
+    const rid = String(rows[r][evIdIdx] || '').trim();
+    if (rid === targetId) {
+      sheet.deleteRow(r + 1);
+      deleted++;
+    }
+  }
+  return deleted;
 }
 
 function mtNormalizeRepeatUntilDate(val) {
@@ -3686,6 +4088,8 @@ function mtReadEventsFromSheet(options) {
     const catRaw = catIdx >= 0 ? String(rows[r][catIdx] || '').trim().toLowerCase() : 'event';
     const category = MT_EVENT_CATEGORIES.indexOf(catRaw) >= 0 ? catRaw : 'event';
 
+    const occurrenceKey = mtBuildEventOccurrenceKey(recurrence, activeOcc.startMs);
+
     const ev = {
       id: idIdx >= 0 ? String(rows[r][idIdx] || '').trim() : '',
       category,
@@ -3698,16 +4102,87 @@ function mtReadEventsFromSheet(options) {
       ownerHash,
       createdAt: createdIdx >= 0 ? mtNormalizeEventIso(rows[r][createdIdx]) : '',
       recurrence,
-      repeatUntil
+      repeatUntil,
+      occurrenceKey,
+      interestCount: 0,
+      interests: []
     };
     if (!ev.id || !ev.title) continue;
     publicEvents.push(ev);
   }
 
   publicEvents.sort((a, b) => new Date(a.startAt).getTime() - new Date(b.startAt).getTime());
+  const sliced = publicEvents.slice(0, 20);
+
+  if (sliced.length > 0) {
+    const interestSheet = opts.interestSheet || ss.getSheetByName(MT_SHEETS.event_interests);
+    if (interestSheet) {
+      const iRows = interestSheet.getDataRange().getValues();
+      if (iRows.length >= 2) {
+        const iHeaders = iRows[0].map(h => String(h || '').trim());
+        const iIdx = (name) => iHeaders.indexOf(name);
+        const iEvIdIdx = iIdx('event_id');
+        const iOccIdx = iIdx('occurrence_key');
+        const iAnonIdx = iIdx('anon_id');
+        const iHexIdx = iIdx('icon_hex');
+        const iRoleIdx = iIdx('role_class');
+        const iRankIdx = iIdx('rank');
+        const iCreatedIdx = iIdx('created_at');
+
+        const bucketMap = new Map();
+        for (let i = 0; i < sliced.length; i++) {
+          const e = sliced[i];
+          bucketMap.set(e.id + '::' + e.occurrenceKey, {
+            ev: e,
+            count: 0,
+            seen: new Set(),
+            list: []
+          });
+        }
+
+        for (let r = 1; r < iRows.length; r++) {
+          const rowEvId = iEvIdIdx >= 0 ? String(iRows[r][iEvIdIdx] || '').trim() : '';
+          if (!rowEvId) continue;
+          const rowOccKey = iOccIdx >= 0 ? mtNormalizeOccurrenceKey(iRows[r][iOccIdx]) : '';
+          const bucket = bucketMap.get(rowEvId + '::' + rowOccKey);
+          if (!bucket) continue;
+
+          const rowIconHex = iHexIdx >= 0 ? String(iRows[r][iHexIdx] || '').trim().toLowerCase() : '';
+          if (!/^[0-9a-f]{16,64}$/i.test(rowIconHex)) continue;
+          const rowAnonId = iAnonIdx >= 0 ? String(iRows[r][iAnonIdx] || '').trim() : '';
+          const dedupKey = rowAnonId || rowIconHex;
+          if (bucket.seen.has(dedupKey) || bucket.seen.has('hex:' + rowIconHex)) continue;
+          bucket.seen.add(dedupKey);
+          bucket.seen.add('hex:' + rowIconHex);
+
+          const rowRoleClass = iRoleIdx >= 0 ? mtStripLeadingQuote(iRows[r][iRoleIdx]).trim() : '';
+          const rowRank = iRankIdx >= 0 ? mtNormalizeEventInterestRank(iRows[r][iRankIdx]) : 'STANDARD';
+          const rowCreatedAt = iCreatedIdx >= 0 ? mtNormalizeEventIso(iRows[r][iCreatedIdx]) : '';
+
+          bucket.count++;
+          bucket.list.push({
+            iconHex: rowIconHex,
+            roleClass: rowRoleClass,
+            rank: rowRank,
+            createdAt: rowCreatedAt
+          });
+        }
+
+        bucketMap.forEach(bucket => {
+          bucket.list.sort((a, b) => {
+            const ta = a.createdAt ? new Date(a.createdAt).getTime() : 0;
+            const tb = b.createdAt ? new Date(b.createdAt).getTime() : 0;
+            return (isNaN(tb) ? 0 : tb) - (isNaN(ta) ? 0 : ta);
+          });
+          bucket.ev.interestCount = bucket.count;
+          bucket.ev.interests = bucket.list.slice(0, MT_EVENT_INTEREST_MAX_RETURN);
+        });
+      }
+    }
+  }
 
   return {
-    publicEvents: publicEvents.slice(0, 20)
+    publicEvents: sliced
   };
 }
 
@@ -4029,7 +4504,10 @@ function mtRegisterEvent(payload) {
         ownerHash: anonId,
         createdAt: createdIso,
         recurrence,
-        repeatUntil
+        repeatUntil,
+        occurrenceKey: mtBuildEventOccurrenceKey(recurrence, startMs),
+        interestCount: 0,
+        interests: []
       },
       anonId,
       loginDays: trust.loginDays,
@@ -4093,6 +4571,7 @@ function mtCancelEvent(payload) {
     }
 
     sheet.getRange(targetRow, stIdx + 1).setValue('cancelled');
+    mtDeleteEventInterestsByEventId(eventId);
     mtInvalidateEventsCache();
     mtAppendLog('event_cancel', `id=${eventId}`);
 
@@ -4100,6 +4579,162 @@ function mtCancelEvent(payload) {
     return {
       ok: true,
       cancelledId: eventId,
+      events: fresh.publicEvents
+    };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function mtToggleEventInterest(payload, options) {
+  const p = payload || {};
+  const address = String(p.address || '').trim();
+  if (!address || !mtIsValidMonacoinAddress(address)) {
+    return { ok: false, error: '有効なモナコインアドレス（ウォレット連携）が必要です。' };
+  }
+  const eventId = String(p.eventId || '').trim();
+  if (!/^ev_[a-f0-9]{12}$/.test(eventId)) {
+    return { ok: false, error: '無効な予定IDです。' };
+  }
+
+  const roleClass = mtNormalizeEventInterestRoleClass(p.roleClass);
+  const rank = mtNormalizeEventInterestRank(p.rank);
+  const anonId = mtHashReaderAddress(address);
+  const iconHex = mtComputeIconHex(address);
+
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(10000)) {
+    return { ok: false, error: '混み合っています。少し待ってから再度お試しください。' };
+  }
+
+  try {
+    const nowMs = (options && typeof options.nowMs === 'number') ? options.nowMs : Date.now();
+    const maxStartMs = nowMs + MT_EVENT_MAX_FUTURE_DAYS * 86400 * 1000;
+    const ss = SpreadsheetApp.getActiveSpreadsheet();
+    const eventsSheet = ss.getSheetByName(MT_SHEETS.events);
+    if (!eventsSheet) {
+      return { ok: false, error: '対象の予定が見つかりませんでした。' };
+    }
+
+    const eRows = eventsSheet.getDataRange().getValues();
+    if (eRows.length < 2) {
+      return { ok: false, error: '対象の予定が見つかりませんでした。' };
+    }
+
+    const eHeaders = eRows[0].map(h => String(h || '').trim());
+    const eIdx = (name) => eHeaders.indexOf(name);
+    const idIdx = eIdx('id');
+    const stIdx = eIdx('status');
+    const startIdx = eIdx('start_at');
+    const endIdx = eIdx('end_at');
+    const subIdx = eIdx('submitter_hash');
+    const recIdx = eIdx('recurrence');
+    const repeatUntilIdx = eIdx('repeat_until');
+
+    let isBlocked = false;
+    let targetRowData = null;
+
+    for (let r = 1; r < eRows.length; r++) {
+      const st = stIdx >= 0 ? String(eRows[r][stIdx] || '').trim().toLowerCase() : '';
+      const sh = subIdx >= 0 ? String(eRows[r][subIdx] || '').trim() : '';
+      if (sh === anonId && st === 'blocked') {
+        isBlocked = true;
+      }
+      if (!targetRowData && st === 'approved') {
+        const rid = idIdx >= 0 ? String(eRows[r][idIdx] || '').trim() : '';
+        if (rid === eventId) {
+          targetRowData = eRows[r];
+        }
+      }
+    }
+
+    if (isBlocked) {
+      return { ok: false, error: 'このアドレスからの操作は現在制限されています。' };
+    }
+    if (!targetRowData) {
+      return { ok: false, error: '対象の予定が見つからないか、すでに終了しています。' };
+    }
+
+    const startIso = startIdx >= 0 ? mtNormalizeEventIso(targetRowData[startIdx]) : '';
+    const rawStartMs = startIso ? new Date(startIso).getTime() : NaN;
+    if (isNaN(rawStartMs)) {
+      return { ok: false, error: '対象の予定が見つからないか、すでに終了しています。' };
+    }
+    const endIso = endIdx >= 0 ? mtNormalizeEventIso(targetRowData[endIdx]) : '';
+    let rawEndMs = endIso ? new Date(endIso).getTime() : NaN;
+    if (isNaN(rawEndMs) || rawEndMs <= rawStartMs) {
+      rawEndMs = rawStartMs + MT_EVENT_DEFAULT_DURATION_MS;
+    }
+    const recRaw = recIdx >= 0 ? String(targetRowData[recIdx] || '').trim().toLowerCase() : '';
+    const recurrence = recRaw === 'weekly' ? 'weekly' : '';
+    const repeatUntil = (recurrence === 'weekly' && repeatUntilIdx >= 0)
+      ? mtNormalizeRepeatUntilDate(targetRowData[repeatUntilIdx])
+      : '';
+
+    const activeOcc = mtResolveActiveEventOccurrence(rawStartMs, rawEndMs, recurrence, repeatUntil, nowMs, maxStartMs);
+    if (!activeOcc) {
+      return { ok: false, error: '対象の予定が見つからないか、すでに終了しています。' };
+    }
+
+    const occurrenceKey = mtBuildEventOccurrenceKey(recurrence, activeOcc.startMs);
+    const interestSheet = mtGetOrCreateEventInterestsSheet();
+    const cutoffDateStr = mtGetJstDateString(new Date(nowMs - MT_EVENT_INTEREST_CLEANUP_DAYS * 86400 * 1000));
+
+    const iRows = interestSheet.getDataRange().getValues();
+    let matched = false;
+    let staleDeleted = 0;
+
+    if (iRows.length >= 2) {
+      const iHeaders = iRows[0].map(h => String(h || '').trim());
+      const iEvIdIdx = iHeaders.indexOf('event_id');
+      const iOccIdx = iHeaders.indexOf('occurrence_key');
+      const iAnonIdx = iHeaders.indexOf('anon_id');
+
+      for (let r = iRows.length - 1; r >= 1; r--) {
+        const rowEvId = iEvIdIdx >= 0 ? String(iRows[r][iEvIdIdx] || '').trim() : '';
+        const rowOccKey = iOccIdx >= 0 ? mtNormalizeOccurrenceKey(iRows[r][iOccIdx]) : '';
+        const rowAnonId = iAnonIdx >= 0 ? String(iRows[r][iAnonIdx] || '').trim() : '';
+
+        if (rowEvId === eventId && rowOccKey === occurrenceKey && rowAnonId === anonId) {
+          matched = true;
+          interestSheet.deleteRow(r + 1);
+        } else if (/^\d{4}-\d{2}-\d{2}$/.test(rowOccKey) && rowOccKey < cutoffDateStr && staleDeleted < 20) {
+          interestSheet.deleteRow(r + 1);
+          staleDeleted++;
+        }
+      }
+    }
+
+    let interested = false;
+    if (!matched) {
+      interested = true;
+      const createdIso = mtFormatJstIso(new Date(nowMs));
+      const nextRow = interestSheet.getLastRow() + 1;
+      interestSheet.getRange(nextRow, 2, 1, 1).setNumberFormat('@');
+      interestSheet.getRange(nextRow, 7, 1, 1).setNumberFormat('@');
+      interestSheet.getRange(nextRow, 1, 1, MT_EVENT_INTEREST_HEADERS.length).setValues([[
+        eventId,
+        occurrenceKey,
+        anonId,
+        iconHex,
+        mtSanitizeCell(roleClass),
+        rank,
+        createdIso
+      ]]);
+    }
+
+    mtInvalidateEventsCache();
+    mtAppendLog('event_interest', `id=${eventId} occ=${occurrenceKey || 'once'} interested=${interested ? '1' : '0'}`);
+
+    const fresh = mtReadEventsFromSheet({ sheet: eventsSheet, interestSheet, nowMs });
+    const updatedEv = fresh.publicEvents.find(e => e.id === eventId) || null;
+    return {
+      ok: true,
+      eventId,
+      occurrenceKey,
+      interested,
+      interestCount: updatedEv ? updatedEv.interestCount : 0,
+      iconHex,
       events: fresh.publicEvents
     };
   } finally {
@@ -4246,12 +4881,12 @@ function mtPriorityScore(src) {
   return score;
 }
 
-function mtFetchTopPageLinkCandidates(pageUrl, sourceName, type) {
-  const res = UrlFetchApp.fetch(pageUrl, {
+function mtFetchTopPageLinkCandidates(pageUrl, sourceName, type, budgetCtx) {
+  const res = mtTimedFetch('html_top', pageUrl, {
     muteHttpExceptions: true,
     followRedirects: true,
     headers: { 'User-Agent': 'MonaTimesBot/1.0 (+https://portal.n-ista.org/)' }
-  });
+  }, budgetCtx);
   if (res.getResponseCode() < 200 || res.getResponseCode() >= 300) return [];
 
   const html = res.getContentText() || '';
@@ -4294,8 +4929,8 @@ function mtExtractOgImage(html, baseUrl) {
   return mtIsSafeHttpUrl(resolved) ? resolved : '';
 }
 
-function mtFetchRssCandidates(feedUrl, sourceName, type) {
-  const res = UrlFetchApp.fetch(feedUrl, { muteHttpExceptions: true, followRedirects: true });
+function mtFetchRssCandidates(feedUrl, sourceName, type, budgetCtx) {
+  const res = mtTimedFetch('rss', feedUrl, { muteHttpExceptions: true, followRedirects: true }, budgetCtx);
   if (res.getResponseCode() < 200 || res.getResponseCode() >= 300) return [];
 
   const xml = XmlService.parse(res.getContentText());
@@ -5027,6 +5662,120 @@ function mtDecodeHtmlEntities(text) {
       const k = String(name).toLowerCase();
       return Object.prototype.hasOwnProperty.call(named, k) ? named[k] : m;
     });
+}
+
+function mtFetchNistaBlogArticles(limit, options) {
+  const maxItems = limit || 10;
+  const opts = options || {};
+  const includeAllYears = opts.includeAllYears === true;
+  const results = [];
+
+  const normalizeSummary = (raw) => {
+    const clean = mtDecodeHtmlEntities(mtStripTags(String(raw || ''))).replace(/\s+/g, ' ').trim();
+    if (!clean) return 'にすた史料編纂局 記録ブログの新着記事です。';
+    return clean.length > 95 ? clean.slice(0, 95).replace(/…+$/, '').trim() + '…' : clean;
+  };
+
+  // 1. 第一候補: JSON Feed 1.1 (https://n-ista.org/feed.json)
+  try {
+    const res = UrlFetchApp.fetch('https://n-ista.org/feed.json', {
+      muteHttpExceptions: true,
+      followRedirects: true,
+      headers: { 'User-Agent': 'Mozilla/5.0 (compatible; MonaTimesBot/1.0; +https://portal.n-ista.org/)' }
+    });
+    if (res.getResponseCode() === 200) {
+      const json = JSON.parse(res.getContentText() || '{}');
+      const items = Array.isArray(json.items) ? json.items : [];
+      for (const item of items) {
+        if (!item) continue;
+        const title = mtDecodeHtmlEntities(mtStripTags(String(item.title || ''))).replace(/\s+/g, ' ').trim();
+        const url = String(item.url || item.id || '').trim();
+        const rawDate = String(item.date_published || item.date_modified || '').trim();
+        const parsedDate = rawDate ? new Date(rawDate) : null;
+        if (!title || !mtIsSafeHttpUrl(url) || !parsedDate || isNaN(parsedDate.getTime())) continue;
+        const publishedAt = parsedDate.toISOString();
+        if (!includeAllYears && !mtIsFrom2026(publishedAt)) continue;
+        const rawImg = String(item.image || '').trim();
+        const image = mtIsSafeHttpUrl(rawImg) ? rawImg : '';
+        const tags = Array.isArray(item.tags) ? item.tags.map(t => String(t || '').trim()).filter(Boolean) : [];
+        results.push({
+          type: 'site',
+          source: 'にすた史料編纂局',
+          title,
+          url,
+          image,
+          summary: normalizeSummary(item.summary || item.content_text || item.content_html || ''),
+          tags,
+          publishedAt
+        });
+        if (results.length >= maxItems) break;
+      }
+      if (results.length > 0) {
+        return results.sort((a, b) => new Date(b.publishedAt).getTime() - new Date(a.publishedAt).getTime());
+      }
+    } else if (res.getResponseCode() !== 404) {
+      mtAppendLog('nista_feed_error', `feed.json HTTP ${res.getResponseCode()}`);
+    }
+  } catch (err) {
+    mtAppendLog('nista_feed_error', `feed.json: ${String(err.message || err)}`);
+  }
+
+  // 2. フォールバック: RSS 2.0 (https://n-ista.org/feed.xml)
+  // 3. 切替前の保険フォールバック: 旧 Blogger RSS (https://blog.n-ista.org/feeds/posts/default?alt=rss)
+  const rssFallbacks = [
+    { url: 'https://n-ista.org/feed.xml', source: 'にすた史料編纂局', logTag: 'feed.xml' },
+    { url: 'https://blog.n-ista.org/feeds/posts/default?alt=rss', source: '秘密結社にすた', logTag: 'blog_rss' }
+  ];
+  for (let f = 0; f < rssFallbacks.length; f++) {
+    const fb = rssFallbacks[f];
+    try {
+      const res = UrlFetchApp.fetch(fb.url, {
+        muteHttpExceptions: true,
+        followRedirects: true,
+        headers: { 'User-Agent': 'Mozilla/5.0 (compatible; MonaTimesBot/1.0; +https://portal.n-ista.org/)' }
+      });
+      if (res.getResponseCode() !== 200) {
+        if (res.getResponseCode() !== 404) mtAppendLog('nista_feed_error', `${fb.logTag} HTTP ${res.getResponseCode()}`);
+        continue;
+      }
+      const xml = XmlService.parse(res.getContentText());
+      const root = xml.getRootElement();
+      const channel = root.getChild('channel');
+      if (!channel) continue;
+      const items = channel.getChildren('item') || [];
+      for (const item of items) {
+        const title = mtDecodeHtmlEntities(mtStripTags(mtChildText(item, 'title') || '')).replace(/\s+/g, ' ').trim();
+        const url = String(mtChildText(item, 'link') || mtChildText(item, 'guid') || '').trim();
+        const pub = mtChildText(item, 'pubDate');
+        const parsedDate = pub ? new Date(pub) : null;
+        if (!title || !mtIsSafeHttpUrl(url) || !parsedDate || isNaN(parsedDate.getTime())) continue;
+        const publishedAt = parsedDate.toISOString();
+        if (!includeAllYears && !mtIsFrom2026(publishedAt)) continue;
+        const tags = (item.getChildren('category') || []).map(c => mtDecodeHtmlEntities(mtStripTags(c.getText() || '')).trim()).filter(Boolean);
+        const enc = item.getChild('enclosure');
+        const rawImg = enc && enc.getAttribute('url') ? String(enc.getAttribute('url').getValue() || '').trim() : '';
+        const image = mtIsSafeHttpUrl(rawImg) ? rawImg : '';
+        results.push({
+          type: 'site',
+          source: fb.source,
+          title,
+          url,
+          image,
+          summary: normalizeSummary(mtChildText(item, 'description') || ''),
+          tags,
+          publishedAt
+        });
+        if (results.length >= maxItems) break;
+      }
+      if (results.length > 0) {
+        return results.sort((a, b) => new Date(b.publishedAt).getTime() - new Date(a.publishedAt).getTime());
+      }
+    } catch (err) {
+      mtAppendLog('nista_feed_error', `${fb.logTag}: ${String(err.message || err)}`);
+    }
+  }
+
+  return results;
 }
 
 function mtFetchMonaToolsArticles(limit) {
@@ -5880,7 +6629,7 @@ function mtFetchOnchainEvents(limitCount, networkInfo, scanOverride) {
   return highlighted.concat(others).slice(0, maxItems);
 }
 
-function mtSummarizeOnchainWithGemini(network, txs) {
+function mtSummarizeOnchainWithGemini(network, txs, budgetCtx) {
   const counts = {};
   const highlights = [];
   for (const tx of (txs || [])) {
@@ -5904,14 +6653,14 @@ function mtSummarizeOnchainWithGemini(network, txs) {
       `主なイベント:\n${highlights.join('\n') || 'なし'}`
     ].join('\n');
 
-    const text = mtCallGeminiText(prompt, { logTag: 'gemini_onchain_error' });
+    const text = mtCallGeminiText(prompt, { logTag: 'gemini_onchain_error', budgetCtx });
     return (text || fallbackSummary).trim();
   } catch (_) {
     return fallbackSummary;
   }
 }
 
-function mtWriteSportsArticleForDuel(duel) {
+function mtWriteSportsArticleForDuel(duel, budgetCtx) {
   if (!duel) return null;
   const winnerName = duel.winnerSide === 'A' ? duel.playerA : (duel.winnerSide === 'B' ? duel.playerB : '両者');
   const fallbackHeadline = `${winnerName}が制す！ ${duel.playerA} (${duel.scoreA}-${duel.scoreB}) ${duel.playerB}`;
@@ -5926,7 +6675,7 @@ function mtWriteSportsArticleForDuel(duel) {
       `詳細: ${duel.summary}`
     ].join('\n');
 
-    const text = mtCallGeminiText(prompt, { jsonMode: true, logTag: 'gemini_duel_error' });
+    const text = mtCallGeminiText(prompt, { jsonMode: true, logTag: 'gemini_duel_error', budgetCtx });
     if (text) {
       const parsed = JSON.parse(text || '{}');
       return Object.assign({}, duel, {
@@ -6283,7 +7032,14 @@ function mtFetchWalletTransactionsCached(address) {
   return payload;
 }
 
-function mtRepairBoilerplateSummaries() {
+function mtRepairBoilerplateSummaries(options) {
+  const opts = options || {};
+  const maxTargets = typeof opts.maxTargets === 'number' && opts.maxTargets > 0 ? opts.maxTargets : MT_REPAIR_SUMMARY_MAX_TARGETS;
+  const maxHtmlFetches = typeof opts.maxHtmlFetches === 'number' && opts.maxHtmlFetches >= 0 ? opts.maxHtmlFetches : MT_REPAIR_SUMMARY_MAX_FETCHES;
+  const budgetCtx = opts.budgetCtx || null;
+  const nowFn = (budgetCtx && typeof budgetCtx.nowFn === 'function') ? budgetCtx.nowFn : () => Date.now();
+  const repairStartMs = nowFn();
+
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   if (!ss) return 0;
   const itemsSheet = ss.getSheetByName(MT_SHEETS.items);
@@ -6296,13 +7052,18 @@ function mtRepairBoilerplateSummaries() {
   const titleIdx = headers.indexOf('title');
   const sourceIdx = headers.indexOf('source');
   const summaryIdx = headers.indexOf('summary');
+  const pubIdx = headers.indexOf('publishedat') >= 0 ? headers.indexOf('publishedat') : headers.indexOf('published_at');
   if (urlIdx < 0 || summaryIdx < 0) return 0;
 
+  // 最新行から優先探索し、2026年以降＆専用APIホスト以外のみ対象（修復不能な古い行を毎回再取得しない）
   const targets = [];
-  for (let r = 1; r < values.length; r++) {
+  for (let r = values.length - 1; r >= 1 && targets.length < maxTargets; r--) {
     const rawUrl = String(values[r][urlIdx] || '').trim();
     const rawSum = String(values[r][summaryIdx] || '').trim();
+    const rawPub = pubIdx >= 0 ? values[r][pubIdx] : '';
     if (!rawUrl || !mtIsSafeHttpUrl(rawUrl)) continue;
+    if (mtIsDedicatedCrawlerHost(rawUrl)) continue;
+    if (rawPub && !mtIsFrom2026(rawPub)) continue;
     if (!rawSum || /の新着項目です。$/.test(rawSum)) {
       targets.push({
         rowNum: r + 1,
@@ -6314,18 +7075,24 @@ function mtRepairBoilerplateSummaries() {
   }
   if (!targets.length) return 0;
 
+  const targetHosts = new Set(targets.map(t => {
+    const m = t.url.match(/^https?:\/\/([^\/?#]+)/i);
+    return m ? m[1].toLowerCase() : '';
+  }).filter(Boolean));
+
   const descByUrl = {};
   const checkedRssHosts = new Set();
   const sources = mtReadSourcesSheet().filter(s => mtIsEnabled(s.enabled) && !mtIsExcludedSource(s));
   for (const src of sources) {
+    if ((nowFn() - repairStartMs) >= MT_CRAWL_REPAIR_BUDGET_MS || (budgetCtx && budgetCtx.isExpired(45000))) break;
     const srcUrl = String(src.url || '').trim();
     if (!srcUrl || String(src.mode || '').toLowerCase() !== 'rss') continue;
     const hostMatch = srcUrl.match(/^https?:\/\/([^\/?#]+)/i);
     const host = hostMatch ? hostMatch[1].toLowerCase() : srcUrl;
-    if (checkedRssHosts.has(host)) continue;
+    if (!targetHosts.has(host) || checkedRssHosts.has(host)) continue;
     checkedRssHosts.add(host);
     try {
-      const cands = mtFetchRssCandidates(srcUrl, String(src.name || srcUrl), String(src.type || 'site'));
+      const cands = mtFetchRssCandidates(srcUrl, String(src.name || srcUrl), String(src.type || 'site'), budgetCtx);
       for (const c of cands) {
         const u = String((c && c.url) || '').trim();
         const s = String((c && c.summary) || '').trim();
@@ -6338,11 +7105,20 @@ function mtRepairBoilerplateSummaries() {
   }
 
   let repaired = 0;
-  for (const item of targets.slice(0, 8)) {
+  let attempted = 0;
+  let htmlFetched = 0;
+  let deferred = 0;
+  for (const item of targets) {
+    if ((nowFn() - repairStartMs) >= MT_CRAWL_REPAIR_BUDGET_MS || (budgetCtx && budgetCtx.isExpired(45000))) {
+      deferred = targets.length - attempted;
+      break;
+    }
+    attempted++;
     let excerpt = descByUrl[item.url] || descByUrl[item.url.replace(/^https?:\/\//i, '')] || '';
-    if (!excerpt) {
+    if (!excerpt && htmlFetched < maxHtmlFetches) {
+      htmlFetched++;
       try {
-        const res = UrlFetchApp.fetch(item.url, { muteHttpExceptions: true, followRedirects: true });
+        const res = mtTimedFetch('repair_summary_html', item.url, { muteHttpExceptions: true, followRedirects: true }, budgetCtx);
         if (res.getResponseCode() >= 200 && res.getResponseCode() < 300) {
           const html = res.getContentText().slice(0, 40000);
           const og = html.match(/<meta[^>]+(?:property=["']og:description["']|name=["']description["'])[^>]+content=["']([^"']+)["']/i)
@@ -6355,20 +7131,32 @@ function mtRepairBoilerplateSummaries() {
       } catch (_) {}
     }
     if (!excerpt) continue;
-    const fixedSummary = mtSummarizeWithGemini(item.title, item.url, item.source, excerpt);
+    const fixedSummary = mtSummarizeWithGemini(item.title, item.url, item.source, excerpt, { budgetCtx });
     if (fixedSummary && !/の新着項目です。$/.test(fixedSummary)) {
       itemsSheet.getRange(item.rowNum, summaryIdx + 1).setValue(mtSanitizeCell(fixedSummary));
       repaired++;
     }
   }
-  if (repaired > 0) {
-    mtAppendLog('repair_summary', `repaired=${repaired}`);
+  if (repaired > 0 || deferred > 0) {
+    mtAppendLog('repair_summary', `repaired=${repaired} attempted=${attempted} deferred=${deferred} ms=${nowFn() - repairStartMs}`);
   }
   return repaired;
 }
 
-function mtSummarizeWithGemini(title, url, sourceName, excerpt) {
+function mtSummarizeWithGemini(title, url, sourceName, excerpt, options) {
+  const opts = options || {};
+  const budgetCtx = opts.budgetCtx || null;
   const cleanExcerpt = mtStripTags(String(excerpt || '')).replace(/\s+/g, ' ').trim();
+  const fallbackSummary = cleanExcerpt
+    ? (cleanExcerpt.length > 105 ? cleanExcerpt.slice(0, 105).trim() + '…' : cleanExcerpt)
+    : `${sourceName}の新着項目です。`;
+
+  if (opts.skipAi || (budgetCtx && (budgetCtx.geminiDisabled || budgetCtx.aiCalls >= budgetCtx.maxAiCalls || budgetCtx.isExpired(20000)))) {
+    if (budgetCtx) budgetCtx.aiSkipped++;
+    return fallbackSummary;
+  }
+
+  if (budgetCtx) budgetCtx.aiCalls++;
   const promptParts = [
     'モナコイン系ニュース紙「モナコイニック・タイムズ」向けに、次の項目を日本語で1〜2文（80文字以内）で簡潔に要約してください。',
     `掲載元: ${sourceName}`,
@@ -6378,12 +7166,9 @@ function mtSummarizeWithGemini(title, url, sourceName, excerpt) {
   if (cleanExcerpt) {
     promptParts.push(`本文抜粋: ${cleanExcerpt.slice(0, 200)}`);
   }
-  const text = mtCallGeminiText(promptParts.join('\n'), { logTag: 'gemini_item_error' });
+  const text = mtCallGeminiText(promptParts.join('\n'), { logTag: 'gemini_item_error', budgetCtx });
   if (text && String(text).trim()) return String(text).trim();
-  if (cleanExcerpt) {
-    return cleanExcerpt.length > 105 ? cleanExcerpt.slice(0, 105).trim() + '…' : cleanExcerpt;
-  }
-  return `${sourceName}の新着項目です。`;
+  return fallbackSummary;
 }
 
 function mtPlanSourceChangeWithAI(instruction, currentSources) {
@@ -6484,7 +7269,7 @@ function mtReadSourcesSheet() {
 }
 
 function mtIsDedicatedCrawlerHost(url) {
-  return /^https?:\/\/(?:www\.)?(?:monatalk\.com|monachaya\.party|monaledge\.com|note\.com\/jungjung|mona-tools\.com\/articles|vippool\.net|wikiwiki\.jp\/monadom|monacharat\.komikikaku\.com|monacotto\.monatoka\.com|knightsofmonadom\.monatoka\.com|card\.mona\.jp)(?:\/|$)/i.test(String(url || '').trim());
+  return /^https?:\/\/(?:www\.)?(?:monatalk\.com|monachaya\.party|monaledge\.com|note\.com\/jungjung|mona-tools\.com\/articles|vippool\.net|wikiwiki\.jp\/monadom|monacharat\.komikikaku\.com|monacotto\.monatoka\.com|knightsofmonadom\.monatoka\.com|card\.mona\.jp|(?:blog\.)?n-ista\.org)(?:\/|$)/i.test(String(url || '').trim());
 }
 
 function mtIsPollutedSheetItem(item) {
