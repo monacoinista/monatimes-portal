@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2027-01-01T19:13:36+09:00",
+  "updatedAt": "2027-01-02T03:12:39+09:00",
   "state": "night",
   "mode": "worker",
   "worker": {
@@ -7,15 +7,15 @@
     "hashrateMhs": 0
   },
   "weather": {
-    "label": "快晴",
-    "radiationWm2": 0,
+    "label": "取得中",
+    "radiationWm2": null,
     "isDay": false
   },
   "pool": {
     "name": "VIP Pool",
-    "hashrateGhs": 15.32,
-    "workers": 40,
-    "networkHashrateGhs": 36.52,
-    "lastBlock": 4205285
+    "hashrateGhs": 8.45,
+    "workers": 36,
+    "networkHashrateGhs": 37.09,
+    "lastBlock": 4205590
   }
 }
