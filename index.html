@@ -5368,7 +5368,11 @@
 
     let solarMiningData = null;
     let solarMiningStarted = false;
+    let solarMiningInFlight = false;
+    let solarMiningLastFetchMs = 0;
+    let solarMiningTimerId = null;
     const SOLAR_STALE_MS = 45 * 60 * 1000;
+    const SOLAR_REFRESH_INTERVAL_MS = 3 * 60 * 1000;
 
     function solarWeatherLabelFromCode(code) {
       const c = Number(code);
@@ -5552,25 +5556,95 @@
       };
     }
 
+    function isValidSolarPayload(data) {
+      return Boolean(
+        data &&
+        !data.maintenance &&
+        (data.state === 'online' || data.state === 'standby' || data.state === 'night') &&
+        data.worker &&
+        typeof data.worker === 'object'
+      );
+    }
+
+    async function fetchStaticSolarStatus() {
+      const res = await fetch('./data/mining-status.json', { cache: 'no-store' });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = await res.json();
+      if (!isValidSolarPayload(data)) throw new Error('invalid static solar payload');
+      return data;
+    }
+
+    async function fetchGasSolarStatus() {
+      const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+      const timer = ctrl ? setTimeout(() => ctrl.abort(), 10000) : null;
+      try {
+        const res = await fetch(`${GAS_API_URL}?action=mining`, ctrl ? { cache: 'no-store', signal: ctrl.signal } : { cache: 'no-store' });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        if (!isValidSolarPayload(data)) throw new Error('invalid gas solar payload');
+        return data;
+      } finally {
+        if (timer) clearTimeout(timer);
+      }
+    }
+
+    async function fetchSolarMiningStatusOnce() {
+      if (solarMiningInFlight) return solarMiningData;
+      solarMiningInFlight = true;
+      let resolved = null;
+      try {
+        try {
+          const gasData = await fetchGasSolarStatus();
+          if (gasData.mode === 'worker') {
+            resolved = gasData;
+          } else {
+            // GAS側にVIPPOOL_API_KEY未設定時は、鮮度内の静的JSON（実測worker）があれば優先
+            try {
+              const staticData = await fetchStaticSolarStatus();
+              if (!isSolarStatusStale(staticData) && staticData.mode === 'worker') {
+                resolved = staticData;
+              } else {
+                resolved = gasData;
+              }
+            } catch (_) {
+              resolved = gasData;
+            }
+          }
+        } catch (_) {
+          try {
+            const staticData = await fetchStaticSolarStatus();
+            resolved = isSolarStatusStale(staticData)
+              ? await fetchLiveSolarFallback(staticData).catch(() => buildTimeOnlySolarFallback(staticData))
+              : staticData;
+          } catch (__) {
+            resolved = await fetchLiveSolarFallback(null).catch(() => buildTimeOnlySolarFallback(null));
+          }
+        }
+        solarMiningData = resolved;
+        solarMiningLastFetchMs = Date.now();
+        refreshSolarCardElements();
+        return resolved;
+      } finally {
+        solarMiningInFlight = false;
+      }
+    }
+
     function loadSolarMiningStatus() {
       if (solarMiningStarted) return;
       solarMiningStarted = true;
-      fetch('./data/mining-status.json', { cache: 'no-store' })
-        .then((res) => {
-          if (!res.ok) throw new Error(`HTTP ${res.status}`);
-          return res.json();
-        })
-        .then((data) => {
-          if (isSolarStatusStale(data)) {
-            return fetchLiveSolarFallback(data).catch(() => buildTimeOnlySolarFallback(data));
+      fetchSolarMiningStatusOnce();
+      solarMiningTimerId = setInterval(() => {
+        if (typeof document !== 'undefined' && document.hidden) return;
+        fetchSolarMiningStatusOnce();
+      }, SOLAR_REFRESH_INTERVAL_MS);
+      if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+        document.addEventListener('visibilitychange', () => {
+          if (document.hidden) return;
+          if (Date.now() - solarMiningLastFetchMs >= SOLAR_REFRESH_INTERVAL_MS) {
+            fetchSolarMiningStatusOnce();
           }
-          return data;
-        })
-        .catch(() => fetchLiveSolarFallback(null).catch(() => buildTimeOnlySolarFallback(null)))
-        .then((resolved) => {
-          solarMiningData = resolved;
-          refreshSolarCardElements();
         });
+      }
     }
 
     function buildDailyCornerParts(daily, idPrefix = 'main') {

@@ -68,6 +68,11 @@ function doGet(e) {
     return mtJsonResponse(mtGetSnapshotOrRefresh('monacard_feed'));
   }
 
+  // 2h. 太陽光採掘室テレメトリ（オンデマンド・CacheService 3分キャッシュ）
+  if (action === 'mining') {
+    return mtJsonResponse(mtFetchMiningStatusCached());
+  }
+
   // 2d. 読者チェックイン（ウォレット連携済み読者の匿名ユニーク集計＋勢いヒートマップ＋番組表資格状態返却）
   if (action === 'reader_checkin') {
     const address = String(params.address || '').trim();
@@ -6230,6 +6235,187 @@ function mtFetchMonacardFeedCached() {
     const serialized = JSON.stringify(payload);
     if (serialized.length < 95000) cache.put(cacheKey, serialized, 120);
   } catch (_) {}
+  return payload;
+}
+
+const MT_MINING_CACHE_KEY = 'solar_mining_status_v1';
+const MT_MINING_CACHE_TTL_SEC = 180; // 3分キャッシュ
+const MT_MINING_OPEN_METEO_URL = 'https://api.open-meteo.com/v1/forecast?latitude=35.4437&longitude=139.6380&current=is_day,shortwave_radiation,weather_code&daily=weather_code,sunshine_duration&forecast_days=1&timezone=Asia%2FTokyo';
+const MT_MINING_VIPPOOL_PUBLIC_URL = 'https://vippool.net/index.php?page=api&action=public';
+
+function mtSolarWeatherLabelFromCode(code) {
+  const c = Number(code);
+  if (c === 0) return '快晴';
+  if (c === 1) return '晴れ';
+  if (c === 2) return '薄曇り';
+  if (c === 3) return '曇り';
+  if (c === 45 || c === 48) return '霧';
+  if ((c >= 51 && c <= 67) || (c >= 80 && c <= 82)) return '雨';
+  if ((c >= 71 && c <= 77) || (c >= 85 && c <= 86)) return '雪';
+  if (c >= 95 && c <= 99) return '雷雨';
+  return '晴れ';
+}
+
+function mtParseMiningJsonResponse(res) {
+  if (!res || typeof res.getResponseCode !== 'function') return null;
+  if (res.getResponseCode() !== 200) return null;
+  try {
+    return JSON.parse(res.getContentText() || '');
+  } catch (_) {
+    return null;
+  }
+}
+
+function mtFetchMiningStatusCached(options) {
+  const opts = options || {};
+  const cache = CacheService.getScriptCache();
+  if (!opts.bypassCache) {
+    const cached = cache.get(MT_MINING_CACHE_KEY);
+    if (cached) {
+      try {
+        const parsed = JSON.parse(cached);
+        if (parsed && parsed.ok && parsed.state) return parsed;
+      } catch (_) {}
+    }
+  }
+
+  const nowDate = opts.now instanceof Date ? opts.now : new Date();
+  const jstIso = mtFormatJstIso(nowDate);
+  const jstOffset = new Date(nowDate.getTime() + 9 * 3600 * 1000);
+  const jstMinutes = jstOffset.getUTCHours() * 60 + jstOffset.getUTCMinutes();
+  const inSolarWindow = jstMinutes >= 360 && jstMinutes <= 930; // 06:00 - 15:30 JST
+
+  const apiKey = String(PropertiesService.getScriptProperties().getProperty('VIPPOOL_API_KEY') || '').trim();
+  const reqs = [
+    { url: MT_MINING_OPEN_METEO_URL, muteHttpExceptions: true },
+    { url: MT_MINING_VIPPOOL_PUBLIC_URL, muteHttpExceptions: true }
+  ];
+  if (apiKey) {
+    reqs.push({
+      url: 'https://vippool.net/index.php?page=api&action=getuserstatus&api_key=' + encodeURIComponent(apiKey),
+      muteHttpExceptions: true
+    });
+  }
+
+  let responses = [];
+  let fetchFailed = false;
+  try {
+    responses = UrlFetchApp.fetchAll(reqs);
+  } catch (_) {
+    fetchFailed = true;
+    responses = reqs.map((req) => {
+      try {
+        return UrlFetchApp.fetch(req.url, { muteHttpExceptions: true });
+      } catch (__) {
+        return null;
+      }
+    });
+  }
+
+  const meteo = mtParseMiningJsonResponse(responses[0]);
+  const poolPublic = mtParseMiningJsonResponse(responses[1]);
+  const userStatus = apiKey ? mtParseMiningJsonResponse(responses[2]) : null;
+  if (fetchFailed && !meteo && !poolPublic && !userStatus) {
+    // APIキーやURLをログに出さない
+    mtAppendLog('mining_fetch_error', 'all_endpoints_failed');
+  }
+
+  let weather = {
+    label: '取得中',
+    radiationWm2: null,
+    isDay: jstMinutes >= 360 && jstMinutes <= 1050
+  };
+  let dailyCode = 0;
+  let sunshineHours = 0;
+  let currentCode = 0;
+
+  if (meteo && meteo.current) {
+    currentCode = Number(meteo.current.weather_code ?? 0);
+    const rad = Number(meteo.current.shortwave_radiation ?? 0);
+    const isDay = Number(meteo.current.is_day ?? 0) === 1;
+    dailyCode = Number((meteo.daily && meteo.daily.weather_code && meteo.daily.weather_code[0]) ?? currentCode);
+    const sunSec = Number((meteo.daily && meteo.daily.sunshine_duration && meteo.daily.sunshine_duration[0]) ?? 0);
+    sunshineHours = sunSec / 3600;
+    weather = {
+      label: mtSolarWeatherLabelFromCode(currentCode),
+      radiationWm2: Number.isFinite(rad) ? Math.round(rad) : null,
+      isDay
+    };
+  }
+
+  const pool = poolPublic
+    ? {
+        name: String(poolPublic.pool_name || 'VIP Pool'),
+        hashrateGhs: Number.isFinite(Number(poolPublic.hashrate))
+          ? Math.round((Number(poolPublic.hashrate) / 1e6) * 100) / 100
+          : null,
+        workers: Number.isFinite(Number(poolPublic.workers)) ? Number(poolPublic.workers) : null,
+        networkHashrateGhs: Number.isFinite(Number(poolPublic.network_hashrate))
+          ? Math.round((Number(poolPublic.network_hashrate) / 1e9) * 100) / 100
+          : null,
+        lastBlock: Number.isFinite(Number(poolPublic.last_block)) ? Number(poolPublic.last_block) : null
+      }
+    : null;
+
+  const userData = userStatus && userStatus.getuserstatus
+    ? userStatus.getuserstatus.data
+    : (userStatus ? userStatus.data : null);
+  const rawHashrateKh = userData && userData.hashrate !== undefined ? Number(userData.hashrate) : NaN;
+
+  let mode = 'weather-fallback';
+  let state = 'standby';
+  let active = false;
+  let hashrateMhs = null;
+
+  if (Number.isFinite(rawHashrateKh) && rawHashrateKh >= 0) {
+    mode = 'worker';
+    hashrateMhs = Math.round((rawHashrateKh / 1000) * 10) / 10;
+    if (hashrateMhs > 0) {
+      state = 'online';
+      active = true;
+    } else if (!inSolarWindow || !weather.isDay) {
+      state = 'night';
+      active = false;
+    } else {
+      state = 'standby';
+      active = false;
+    }
+  } else {
+    const rad = Number(weather.radiationWm2 ?? 0);
+    if (!inSolarWindow) {
+      state = 'night';
+      active = false;
+    } else if (jstMinutes < 540) {
+      const isSunnyMorning = Boolean(meteo && dailyCode <= 2 && sunshineHours >= 5.0 && currentCode <= 2);
+      state = isSunnyMorning ? 'online' : 'standby';
+      active = isSunnyMorning;
+    } else {
+      const clearEnough = currentCode <= 2 || rad >= 350;
+      const isSolarOnline = Boolean(meteo && weather.isDay && clearEnough && rad >= 200);
+      state = isSolarOnline ? 'online' : 'standby';
+      active = isSolarOnline;
+    }
+  }
+
+  const payload = {
+    ok: true,
+    source: 'gas',
+    updatedAt: jstIso,
+    state,
+    mode,
+    worker: {
+      active,
+      hashrateMhs
+    },
+    weather,
+    pool
+  };
+
+  if (meteo || poolPublic || userStatus) {
+    try {
+      cache.put(MT_MINING_CACHE_KEY, JSON.stringify(payload), MT_MINING_CACHE_TTL_SEC);
+    } catch (_) {}
+  }
   return payload;
 }
 
