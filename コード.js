@@ -10,8 +10,11 @@ const MT_SHEETS = {
   admin_summary: 'admin_summary',
   events: 'events',
   event_ng_words: 'event_ng_words',
-  event_interests: 'event_interests'
+  event_interests: 'event_interests',
+  article_tips: 'article_tips'
 };
+
+const MT_TIP_RECEIVE_ADDRESS = 'MCSRdPZ8ts73rBqB6HcoNiB2DrCT4TmiX7';
 
 const MT_PRIORITY_KEYWORDS = ['モナ茶屋', 'もなとーく', 'モナトーク', 'monachaya', 'monatalk'];
 const MT_EXCLUDED_KEYWORDS = [];
@@ -51,6 +54,12 @@ function doGet(e) {
       return mtJsonResponse({ ok: false, error: 'invalid monacoin address' });
     }
     return mtJsonResponse(mtFetchWalletTransactionsCached(address));
+  }
+
+  // 1c. 記事別投げ銭集計（n-ista.org 記事ごとの応援件数・受取額）
+  if (action === 'article_tips') {
+    const articleId = String(params.articleId || '').trim();
+    return mtJsonResponse(mtGetArticleTipsSummary(articleId));
   }
 
   // 2. オンチェーン速報（snapshot シートから事前取得済みを返却）
@@ -246,6 +255,9 @@ function doPost(e) {
   }
   if (action === 'toggle_event_interest') {
     return mtJsonResponse(mtToggleEventInterest(body));
+  }
+  if (action === 'record_tip') {
+    return mtJsonResponse(mtRecordArticleTip(body));
   }
 
   // 上記以外の公開Webフォーム経由のソース編集機能は廃止（管理はシート／ローカル環境から実施）
@@ -7524,6 +7536,213 @@ function mtStripTags(html) {
 function mtChildText(el, tagName, ns) {
   const child = (ns ? el.getChild(tagName, ns) : null) || el.getChild(tagName);
   return child ? child.getText() : '';
+}
+
+function mtGetOrCreateArticleTipsSheet() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  if (!ss) return null;
+  let sheet = ss.getSheetByName(MT_SHEETS.article_tips);
+  if (!sheet) {
+    sheet = ss.insertSheet(MT_SHEETS.article_tips);
+    sheet.appendRow(['txid', 'articleId', 'sender', 'amount', 'timestamp', 'verified', 'recordedAt']);
+  }
+  return sheet;
+}
+
+function mtVerifyTipTxOnBlockbook(txid, fallbackSender) {
+  try {
+    const res = UrlFetchApp.fetch(
+      'https://blockbook.electrum-mona.org/api/v2/tx/' + encodeURIComponent(txid),
+      { muteHttpExceptions: true }
+    );
+    const code = res.getResponseCode();
+    if (code === 404 || code >= 500) {
+      return { ok: false, retryable: true, error: 'tx not yet indexed on blockbook (HTTP ' + code + ')' };
+    }
+    if (code !== 200) {
+      return { ok: false, retryable: false, error: 'blockbook HTTP ' + code };
+    }
+    const tx = JSON.parse(res.getContentText() || '{}');
+    let receivedSat = 0;
+    for (const vout of (tx.vout || [])) {
+      const addrs = Array.isArray(vout.addresses) ? vout.addresses : [];
+      if (addrs.indexOf(MT_TIP_RECEIVE_ADDRESS) >= 0) {
+        receivedSat += Number(vout.value || 0);
+      }
+    }
+    if (!isFinite(receivedSat) || receivedSat <= 0) {
+      return { ok: false, retryable: false, error: 'no tip output to receive address' };
+    }
+
+    let sender = '';
+    for (const vin of (tx.vin || [])) {
+      const addrs = Array.isArray(vin.addresses) ? vin.addresses : [];
+      for (const a of addrs) {
+        if (a && a !== MT_TIP_RECEIVE_ADDRESS) {
+          sender = String(a);
+          break;
+        }
+      }
+      if (sender) break;
+    }
+    if (!sender && fallbackSender && mtIsValidMonacoinAddress(fallbackSender)) {
+      sender = String(fallbackSender).trim();
+    }
+    if (!sender) sender = 'unknown';
+
+    const amount = Math.round(receivedSat) / 1e8;
+    const timestamp = tx.blockTime ? Number(tx.blockTime) * 1000 : Date.now();
+    const verified = Number(tx.confirmations || 0) > 0 ? 'confirmed' : 'mempool';
+    return { ok: true, sender, amount, timestamp, verified };
+  } catch (err) {
+    return { ok: false, retryable: true, error: 'blockbook fetch failed: ' + String(err.message || err) };
+  }
+}
+
+function mtBuildArticleTipsMapFromSheet() {
+  const byArticle = {};
+  const seenTx = {};
+  const supporterSets = {};
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  if (!ss) return byArticle;
+  const sheet = ss.getSheetByName(MT_SHEETS.article_tips);
+  if (!sheet) return byArticle;
+
+  const values = sheet.getDataRange().getValues();
+  if (!values || values.length < 2) return byArticle;
+
+  for (let r = 1; r < values.length; r++) {
+    const row = values[r];
+    const txid = String(row[0] || '').trim().toLowerCase();
+    const articleId = String(row[1] || '').trim();
+    const sender = String(row[2] || '').trim() || 'unknown';
+    const amount = Number(row[3] || 0);
+    const ts = Number(row[4] || 0);
+    if (!txid || !articleId || seenTx[txid]) continue;
+    if (!isFinite(amount) || amount <= 0) continue;
+    seenTx[txid] = true;
+
+    if (!byArticle[articleId]) {
+      byArticle[articleId] = {
+        articleId,
+        count: 0,
+        uniqueSupporters: 0,
+        totalAmount: 0,
+        latestTs: 0
+      };
+      supporterSets[articleId] = {};
+    }
+    const entry = byArticle[articleId];
+    entry.count += 1;
+    entry.totalAmount = Math.round((entry.totalAmount + amount) * 1e8) / 1e8;
+    if (isFinite(ts) && ts > entry.latestTs) entry.latestTs = ts;
+    if (sender && sender !== 'unknown' && !supporterSets[articleId][sender]) {
+      supporterSets[articleId][sender] = true;
+      entry.uniqueSupporters += 1;
+    }
+  }
+  return byArticle;
+}
+
+function mtGetArticleTipsSummary(articleId) {
+  const cacheKey = 'article_tips_all_v1';
+  const cache = CacheService.getScriptCache();
+  let byArticle = null;
+  try {
+    const cached = cache.get(cacheKey);
+    if (cached) byArticle = JSON.parse(cached);
+  } catch (_) {
+    byArticle = null;
+  }
+  if (!byArticle || typeof byArticle !== 'object') {
+    byArticle = mtBuildArticleTipsMapFromSheet();
+    try {
+      cache.put(cacheKey, JSON.stringify(byArticle), 30);
+    } catch (_) {}
+  }
+
+  const key = String(articleId || '').trim();
+  if (key) {
+    return {
+      ok: true,
+      article: byArticle[key] || {
+        articleId: key,
+        count: 0,
+        uniqueSupporters: 0,
+        totalAmount: 0,
+        latestTs: 0
+      }
+    };
+  }
+  return { ok: true, articles: byArticle };
+}
+
+function mtRecordArticleTip(body) {
+  const txid = String((body && body.txid) || '').trim().toLowerCase();
+  const articleId = String((body && body.articleId) || '').trim();
+  const fallbackSender = String((body && body.sender) || '').trim();
+
+  if (!/^[0-9a-f]{64}$/.test(txid)) {
+    return { ok: false, retryable: false, error: 'invalid txid' };
+  }
+  if (!/^[a-zA-Z0-9._-]{1,64}$/.test(articleId)) {
+    return { ok: false, retryable: false, error: 'invalid articleId' };
+  }
+
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(10000)) {
+    return { ok: false, retryable: true, error: 'busy, please retry' };
+  }
+  try {
+    const sheet = mtGetOrCreateArticleTipsSheet();
+    if (!sheet) {
+      return { ok: false, retryable: true, error: 'spreadsheet unavailable' };
+    }
+    const values = sheet.getDataRange().getValues();
+    for (let r = 1; r < values.length; r++) {
+      if (String(values[r][0] || '').trim().toLowerCase() === txid) {
+        return {
+          ok: true,
+          duplicate: true,
+          txid,
+          articleId: String(values[r][1] || articleId).trim(),
+          article: mtGetArticleTipsSummary(articleId).article
+        };
+      }
+    }
+
+    const v = mtVerifyTipTxOnBlockbook(txid, fallbackSender);
+    if (!v.ok) {
+      return { ok: false, retryable: Boolean(v.retryable), error: v.error };
+    }
+
+    sheet.appendRow([
+      mtSanitizeCell(txid),
+      mtSanitizeCell(articleId),
+      mtSanitizeCell(v.sender),
+      v.amount,
+      v.timestamp,
+      v.verified,
+      new Date().toISOString()
+    ]);
+
+    try {
+      CacheService.getScriptCache().remove('article_tips_all_v1');
+    } catch (_) {}
+
+    return {
+      ok: true,
+      recorded: true,
+      txid,
+      articleId,
+      sender: v.sender,
+      amount: v.amount,
+      verified: v.verified,
+      article: mtGetArticleTipsSummary(articleId).article
+    };
+  } finally {
+    lock.releaseLock();
+  }
 }
 
 function mtJsonResponse(obj) {
