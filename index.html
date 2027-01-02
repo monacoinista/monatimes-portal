@@ -3192,6 +3192,52 @@
       background: #4e3b2c;
       border-color: #4e3b2c;
     }
+    .article.is-monameshi-story {
+      border-top: 2px solid var(--accent);
+      background: #fcf8ef;
+      padding: 10px 11px 9px;
+    }
+    .monameshi-front-new-badge {
+      display: inline-block;
+      font-size: 0.66rem;
+      font-weight: 700;
+      padding: 1px 6px;
+      border-radius: 2px;
+      background: var(--accent);
+      color: #fff;
+      letter-spacing: 0.04em;
+      margin-left: 4px;
+    }
+    .monameshi-front-actions {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px 10px;
+      margin-top: 6px;
+      font-family: system-ui, -apple-system, sans-serif;
+    }
+    .monameshi-front-read-btn {
+      padding: 3px 10px;
+      border: 1px solid var(--accent);
+      background: var(--accent);
+      color: #fff;
+      font-size: 0.72rem;
+      font-weight: 700;
+      cursor: pointer;
+      border-radius: 2px;
+    }
+    .monameshi-front-read-btn:hover {
+      opacity: 0.9;
+    }
+    .monameshi-front-read-btn.is-unlocked {
+      background: #1f5c2e;
+      border-color: #1f5c2e;
+    }
+    .monameshi-front-archive-link {
+      font-size: 0.71rem;
+      color: #5c4632;
+      text-decoration: underline;
+    }
     .monameshi-novel-err {
       font-family: system-ui, -apple-system, sans-serif;
       font-size: 0.71rem;
@@ -4138,6 +4184,7 @@
     const eventInterestPendingIds = new Set();
     let topicClusters = [];
     let dailyEdition = null;
+    let latestMonameshiStory = null;
     let selectedDailyDate = '';
     let backnumberDates = [];
     let backnumberCache = null;
@@ -4173,6 +4220,10 @@
     }
 
     function getItemImage(item) {
+      if (item && item.kind === 'monameshi_story' && item.coverImage) {
+        const cov = String(item.coverImage).trim();
+        if (/^\.\/assets\/[a-zA-Z0-9._-]+(?:\?v=[a-zA-Z0-9._-]+)?$/.test(cov)) return cov;
+      }
       const raw = item && (item.image || item.image_url || '');
       const safe = safeUrl(raw);
       return safe === '#' ? '' : safe;
@@ -4630,6 +4681,9 @@
       if (item && item.kind === 'monachaya_digest') {
         return { w: 1, h: 2, cls: 'is-unit-2 is-digest-box', isWide: false };
       }
+      if (item && item.kind === 'monameshi_story') {
+        return { w: 2, h: 1, cls: 'is-wide-2 is-monameshi-story', isWide: true };
+      }
       const img = getItemImage(item);
       const hasRelated = Array.isArray(item && item.relatedItems) && item.relatedItems.length > 0;
       const summaryLen = String((item && item.summary) || '').trim().length;
@@ -4685,9 +4739,78 @@
       return `<div class="nista-bureau-badge" aria-label="自局記録・検閲済み"><span class="nista-bureau-label">自局記録</span><span class="nista-bureau-stamp">検閲済み</span></div>`;
     }
 
+    function buildMonameshiFrontArticleItem(story, nowMs = Date.now()) {
+      if (!story || !story.id || !story.title) return null;
+      const pubDate = String(story.publishDate || '').trim();
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(pubDate)) return null;
+      const pubMs = Date.parse(`${pubDate}T00:00:00+09:00`);
+      if (isNaN(pubMs)) return null;
+      const ageMs = nowMs - pubMs;
+      if (ageMs < 0 || ageMs > 7 * 86400 * 1000) return null;
+      const ep = String(story.ep || '').trim();
+      const titleText = `${ep ? ep + ' ' : ''}『${String(story.title).trim()}』`;
+      const coverImage = typeof getMonameshiCoverImage === 'function' ? getMonameshiCoverImage(story) : '';
+      return {
+        type: 'site',
+        kind: 'monameshi_story',
+        storyId: String(story.id),
+        ep,
+        company: String(story.company || '').trim(),
+        publishDate: pubDate,
+        publishedCount: Number(story.publishedCount || 1),
+        source: '連載小説『もなめし年代記』',
+        title: titleText,
+        url: story.archiveIndexUrl || MONAMESHI_ARCHIVE_INDEX_URL,
+        coverImage,
+        image: story.image || '',
+        summary: String(story.excerpt || '『もなめし年代記』の最新話が解禁されました。').trim(),
+        publishedAt: `${pubDate}T00:00:00+09:00`,
+        isNewRelease: ageMs <= 3 * 86400 * 1000
+      };
+    }
+
+    function buildMonameshiStoryCardHtml(item, forcedShape = null) {
+      const shape = forcedShape || getArticleGridShape(item);
+      const img = getItemImage(item);
+      const loggedIn = Boolean(typeof getSavedWalletAddress === 'function' && getSavedWalletAddress());
+      const openCall = loggedIn ? 'openMonameshiLatestStory(false)' : 'openMonameshiLatestStory(true)';
+      const badgeHtml = item.isNewRelease
+        ? '<span class="monameshi-front-new-badge">最新話解禁</span>'
+        : '<span class="monameshi-front-new-badge">公開中</span>';
+      const photoHtml = img
+        ? `<div class="article-photo"><a href="${escapeAttr(safeUrl(item.url))}" onclick="${openCall}; return false;"><img src="${escapeAttr(img)}" alt="${escapeAttr(item.title || 'もなめし年代記')}" loading="lazy" onerror="var p=this.closest('.article-photo');if(p)p.style.display='none';" /></a></div>`
+        : '';
+      const btnLabel = loggedIn
+        ? `📖 最新話を読む${item.publishedCount > 1 ? `（${item.publishedCount}話公開中）` : ''}`
+        : '🔐 ウォレット連携で全文を読む';
+      const bodyHtml = `
+        <h3 title="${escapeAttr(item.title || '')}"><a href="${escapeAttr(safeUrl(item.url))}" onclick="${openCall}; return false;">${escapeHtml(item.title || '')}</a></h3>
+        <p title="${escapeAttr(item.summary || '')}">${escapeHtml(item.summary || '')}</p>
+        <div class="monameshi-front-actions">
+          <button type="button" class="monameshi-front-read-btn${loggedIn ? ' is-unlocked' : ''}" onclick="${openCall}">${escapeHtml(btnLabel)}</button>
+          <a class="monameshi-front-archive-link" href="${escapeAttr(safeUrl(item.url))}" target="_blank" rel="noopener noreferrer">全話目次 ↗</a>
+        </div>
+      `;
+      const innerBody = (shape.isWide && img)
+        ? `<div class="wide-body">${photoHtml}<div class="wide-body-text">${bodyHtml}</div></div>`
+        : `${photoHtml}${bodyHtml}`;
+      return `
+        <article class="article${shape.cls ? ' ' + shape.cls : ''}">
+          <div class="tag-line">
+            <span class="source">${escapeHtml(normalizeSourceLabel(item))}${badgeHtml}</span>
+            <time>${escapeHtml(item.publishDate || formatDate(getItemDate(item)))}</time>
+          </div>
+          ${innerBody}
+        </article>
+      `;
+    }
+
     function buildArticleCardHtml(item, forcedShape = null) {
       if (item && item.kind === 'monachaya_digest') {
         return buildMonachayaDigestCardHtml(item);
+      }
+      if (item && item.kind === 'monameshi_story') {
+        return buildMonameshiStoryCardHtml(item, forcedShape);
       }
       const img = getItemImage(item);
       const relatedHtml = buildRelatedCoverageHtml(item);
@@ -5244,16 +5367,25 @@
       sortByNewest(featuredMonacotto).slice(0, 2).forEach(pushUnique);
       sortByNewest(featuredMonacharat).slice(0, 1).forEach(pushUnique);
       onchainPool.slice(0, 3).forEach(pushUnique);
+      const monameshiFront = (typeof buildMonameshiFrontArticleItem === 'function' && typeof latestMonameshiStory !== 'undefined' && latestMonameshiStory)
+        ? buildMonameshiFrontArticleItem(latestMonameshiStory)
+        : null;
+      if (monameshiFront) pushUnique(monameshiFront);
 
       // 複数サイトの同趣旨記事を1枠に集約し、1面トップ1本＋3列2Dグリッド（横2〜3マス読み物＋縦2マス短信/写真＋1マス短報）が最下段まで1マスも欠けず長方形に揃うよう編成
       const grouped = groupRelatedFrontItems(picked);
       const sortedAll = sortByNewest(grouped);
       if (!sortedAll.length) return [];
-      const leadIdx = sortedAll.findIndex(i => i.type === 'site' && i.kind !== 'monachaya_digest' && !isMonachayaThread(i));
-      const fallbackLeadIdx = leadIdx >= 0 ? leadIdx : sortedAll.findIndex(i => i.type !== 'onchain' && i.kind !== 'monachaya_digest');
+      const leadIdx = sortedAll.findIndex(i => i.type === 'site' && i.kind !== 'monachaya_digest' && i.kind !== 'monameshi_story' && !isMonachayaThread(i));
+      const fallbackLeadIdx = leadIdx >= 0 ? leadIdx : sortedAll.findIndex(i => i.type !== 'onchain' && i.kind !== 'monachaya_digest' && i.kind !== 'monameshi_story');
       const pickLeadAt = fallbackLeadIdx >= 0 ? fallbackLeadIdx : 0;
       const leadItem = sortedAll[pickLeadAt];
       const restPool = sortedAll.filter((_, idx) => idx !== pickLeadAt);
+      const storyIdxInRest = restPool.findIndex(i => i && i.kind === 'monameshi_story');
+      if (storyIdxInRest > 0) {
+        const [storyItem] = restPool.splice(storyIdxInRest, 1);
+        restPool.unshift(storyItem);
+      }
 
       // 3列新聞大組み「帯」ビルダーで空きマス0・最大5段の紙面を確定（極端に記事が少ない日は非exactで補完）
       let bands = buildBroadsheetBands(restPool, { maxRows: 5, exactOnly: true });
@@ -6128,6 +6260,40 @@
             ${linkHtml}
           </section>
         `;
+        const sideTeaser = (typeof latestMonameshiStory !== 'undefined' && latestMonameshiStory && latestMonameshiStory.id)
+          ? latestMonameshiStory
+          : null;
+        if (sideTeaser) {
+          const sArchHref = safeUrl(sideTeaser.archiveIndexUrl || MONAMESHI_ARCHIVE_INDEX_URL) !== '#'
+            ? safeUrl(sideTeaser.archiveIndexUrl || MONAMESHI_ARCHIVE_INDEX_URL)
+            : MONAMESHI_ARCHIVE_INDEX_URL;
+          const sLoggedIn = Boolean(typeof getSavedWalletAddress === 'function' && getSavedWalletAddress());
+          const sOpenCall = sLoggedIn ? 'openMonameshiLatestStory(false)' : 'openMonameshiLatestStory(true)';
+          const sNextHtml = (sideTeaser.nextSchedule && sideTeaser.nextSchedule.publishDate)
+            ? `<div class="monameshi-next-schedule">次回予約：${escapeHtml(sideTeaser.nextSchedule.ep || '次回')}（${escapeHtml(sideTeaser.nextSchedule.publishDate)} 公開予定）</div>`
+            : '';
+          const sArchList = Array.isArray(sideTeaser.archiveList) ? sideTeaser.archiveList.filter(isMonameshiNovelArchiveItem) : [];
+          const sArchBox = buildMonameshiArchiveBoxHtml(sArchList, sArchHref);
+          historyHtml += `
+            <section class="monameshi-section" aria-label="もなめし年代記 最新話">
+              <div class="monameshi-header">
+                <span class="monameshi-badge">◆ 連載小説『もなめし年代記』</span>
+                <span class="monameshi-meta">${escapeHtml(sideTeaser.publishDate || '')}</span>
+              </div>
+              <div class="monameshi-novel-box" style="margin-top:0;">
+                <div class="monameshi-novel-head">
+                  <span class="monameshi-perk-badge">ログイン特典・最新話</span>
+                  <span class="monameshi-novel-ep">${escapeHtml(sideTeaser.ep || '')}</span>
+                </div>
+                <div class="monameshi-novel-title">『${escapeHtml(sideTeaser.title || '')}』${sideTeaser.company ? `（${escapeHtml(sideTeaser.company)}）` : ''}</div>
+                ${sideTeaser.excerpt ? `<p class="monameshi-novel-excerpt">${escapeHtml(sideTeaser.excerpt)}</p>` : ''}
+                <button type="button" class="monameshi-novel-btn${sLoggedIn ? ' is-unlocked' : ''}" onclick="${sOpenCall}">${sLoggedIn ? `📖 最新話を読む${sideTeaser.publishedCount > 1 ? `（${sideTeaser.publishedCount}話公開中）` : ''}` : '🔐 ウォレット接続で最新話を読む'}</button>
+                ${sNextHtml}
+                ${sArchBox}
+              </div>
+            </section>
+          `;
+        }
       } else if (daily.monameshi && daily.monameshi.body) {
         const m = daily.monameshi;
         const cardHref = safeUrl(m.cardUrl);
@@ -7902,6 +8068,7 @@
           archiveGateMessage = '';
           performReaderCheckin(addr);
           rerenderDailyWidgets();
+          if (currentType === 'all') render();
         } catch (err) {
           monameshiStoryError = (err && err.message) ? err.message : 'ウォレット連携に失敗しました。';
           rerenderDailyWidgets();
@@ -8020,6 +8187,7 @@
       featuredEvents = Array.isArray(data.featuredEvents) ? data.featuredEvents : [];
       topicClusters = Array.isArray(data.topicClusters) ? data.topicClusters : [];
       dailyEdition = data.dailyEdition || null;
+      latestMonameshiStory = (data && data.latestMonameshiStory) || (dailyEdition && dailyEdition.monameshi && dailyEdition.monameshi.storyTeaser) || null;
       backnumberDates = Array.isArray(data.backnumberDates) ? data.backnumberDates : [];
       if (data.readerHeatmap && !readerHeatmap) {
         readerHeatmap = data.readerHeatmap;
