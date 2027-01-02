@@ -163,6 +163,7 @@ function doGet(e) {
         loginRequired: true,
         error: 'もなめし年代記（最新話）の閲覧にはウォレット連携（Mpurse / Monakeys）が必要です。',
         teaser: bundle.teaser,
+        publicStories: bundle.publicStories,
         nextSchedule: bundle.nextSchedule,
         archiveIndexUrl: bundle.archiveIndexUrl,
         archiveList: bundle.archiveList
@@ -176,6 +177,7 @@ function doGet(e) {
       latest: bundle.latest,
       story: bundle.latest,
       publishedStories: bundle.publishedStories,
+      publicStories: bundle.publicStories,
       stories: bundle.publishedStories,
       nextSchedule: bundle.nextSchedule,
       archiveIndexUrl: bundle.archiveIndexUrl,
@@ -2595,6 +2597,14 @@ function mtBuildMonameshiStoryBundle(monatalkArticles, jstDateInput, nistaBlogAr
 
   const publishedStories = sortedForLatest.map(formatStory);
   const latest = latestRaw ? formatStory(latestRaw) : null;
+  const publicStories = publishedStories.filter(s => {
+    if (!latest) return true;
+    const isLatestItem =
+      (s.id && latest.id && String(s.id).trim() === String(latest.id).trim()) ||
+      (s.ep && latest.ep && String(s.ep).trim() === String(latest.ep).trim());
+    if (!isLatestItem) return true;
+    return Boolean(s.archiveUrl);
+  });
   const teaser = latest
     ? {
         id: latest.id,
@@ -2651,6 +2661,7 @@ function mtBuildMonameshiStoryBundle(monatalkArticles, jstDateInput, nistaBlogAr
   return {
     latest,
     publishedStories,
+    publicStories,
     teaser,
     nextSchedule,
     archiveIndexUrl: MT_MONAMESHI_ARCHIVE_INDEX_URL,
