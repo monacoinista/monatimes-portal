@@ -4454,6 +4454,7 @@
     let idCardRenderSeq = 0;
     let walletIdentityCache = { addr: '', hex: '' };
     let walletMpv2State = { addr: '', loading: false, heldCount: null, issuedCount: null, error: false };
+    let walletDropState = { addr: '', loading: false, stats: null };
 
     async function getWalletHexHash(addr) {
       const target = String(addr || '').trim();
@@ -4493,6 +4494,14 @@
       if (shouldFetchMpv2) {
         walletMpv2State = { addr, loading: true, heldCount: null, issuedCount: null, error: false };
       }
+      const shouldFetchDrop = walletDropState.addr !== addr;
+      if (shouldFetchDrop) {
+        walletDropState = {
+          addr,
+          loading: true,
+          stats: typeof M.readDropStats === 'function' ? M.readDropStats() : null
+        };
+      }
 
       const paintCard = () => {
         const meta = M.getIdenticonMeta(hex);
@@ -4504,6 +4513,12 @@
         const jan1Attended = M.checkAndRecordJan1Attendance(hex, JAN1_ATTEND_KEY);
         const heldVal = walletMpv2State.addr === addr ? walletMpv2State.heldCount : null;
         const issuedVal = walletMpv2State.addr === addr ? walletMpv2State.issuedCount : null;
+        const dropStats = (walletDropState.addr === addr && walletDropState.stats)
+          ? walletDropState.stats
+          : (typeof M.readDropStats === 'function' ? M.readDropStats() : null);
+        const extraSlots = typeof M.buildDropAchievementSlots === 'function'
+          ? M.buildDropAchievementSlots(dropStats)
+          : [];
         const ach = M.evaluateAllAchievements({
           addr,
           portalDays,
@@ -4519,7 +4534,7 @@
           eventEligible: Boolean(myEventEligible),
           scheduleBlocked: myEligibleReason === 'blocked',
           jan1Attended
-        });
+        }, extraSlots);
 
         const headerBtn = document.getElementById('header-wallet-btn');
         const cardTitle = `にすた史料編纂局 IDカード（${meta.cardNo} / ${ach.dynamicClass}）`;
@@ -4550,16 +4565,28 @@
 
       paintCard();
 
-      if (shouldFetchMpv2) {
-        const res = await M.fetchMonapartyV2Counts(addr, hex, { cachePrefix: MPV2_CACHE_PREFIX });
+      if (shouldFetchMpv2 || shouldFetchDrop) {
+        const [mpRes, dropRes] = await Promise.all([
+          shouldFetchMpv2 ? M.fetchMonapartyV2Counts(addr, hex, { cachePrefix: MPV2_CACHE_PREFIX }) : Promise.resolve(null),
+          (shouldFetchDrop && typeof M.fetchDropStats === 'function') ? M.fetchDropStats(addr) : Promise.resolve(null)
+        ]);
         if (seq !== idCardRenderSeq || getSavedWalletAddress() !== addr) return;
-        walletMpv2State = {
-          addr,
-          loading: false,
-          heldCount: res.heldCount,
-          issuedCount: res.issuedCount,
-          error: res.error
-        };
+        if (mpRes) {
+          walletMpv2State = {
+            addr,
+            loading: false,
+            heldCount: mpRes.heldCount,
+            issuedCount: mpRes.issuedCount,
+            error: mpRes.error
+          };
+        }
+        if (shouldFetchDrop) {
+          walletDropState = {
+            addr,
+            loading: false,
+            stats: dropRes || walletDropState.stats
+          };
+        }
         paintCard();
       }
     }
@@ -6994,6 +7021,10 @@
         eventEligibilityChecking = false;
         walletIdentityCache = { addr: '', hex: '' };
         walletMpv2State = { addr: '', loading: false, heldCount: null, issuedCount: null, error: false };
+        walletDropState = { addr: '', loading: false, stats: null };
+        if (window.MmsId && typeof window.MmsId.clearDropStats === 'function') {
+          try { window.MmsId.clearDropStats(); } catch (_) {}
+        }
         selectedDailyDate = '';
         archiveGateMessage = '';
         input.value = '';
