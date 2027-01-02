@@ -1409,6 +1409,66 @@
       padding: 1px 6px;
       border-radius: 3px;
     }
+    .drop-closed-list {
+      list-style: none;
+      margin: 10px 0 0;
+      padding: 0;
+      border-top: 1px solid var(--rule-light);
+      font-family: system-ui, -apple-system, sans-serif;
+    }
+    .drop-closed-list.is-only {
+      margin-top: 0;
+    }
+    .drop-closed-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 4px;
+      border-bottom: 1px dotted #d3cabd;
+      font-size: 0.78rem;
+      line-height: 1.35;
+      color: #5c564f;
+      min-width: 0;
+    }
+    .drop-closed-row .drop-status-pill {
+      font-size: 0.66rem;
+      padding: 0 6px;
+      flex-shrink: 0;
+    }
+    .drop-closed-link {
+      flex: 1;
+      min-width: 0;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      color: var(--ink);
+      text-decoration: none;
+      font-weight: 600;
+    }
+    .drop-closed-link:hover {
+      color: var(--accent);
+      text-decoration: underline;
+    }
+    .drop-closed-meta {
+      font-size: 0.71rem;
+      color: #7b7268;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 340px;
+      flex-shrink: 1;
+    }
+    .drop-closed-time {
+      font-size: 0.7rem;
+      color: var(--muted);
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    @media (max-width: 640px) {
+      .drop-closed-meta {
+        display: none;
+      }
+    }
     .drop-empty-bar {
       display: flex;
       justify-content: space-between;
@@ -6415,16 +6475,47 @@
       `;
     }
 
+    function buildMonacardDropCompactRowHtml(drop, nowMs = Date.now()) {
+      const st = resolveDropClientState(drop, nowMs);
+      const pillCls = st.status === 'distributing' ? 'is-distributing' : 'is-closed';
+      const displayTitle = drop.rawTitle || String(drop.title || '').replace(/^【[^】]+】/, '') || drop.assetName || 'モナカード配布';
+      const modeLabel = drop.selectionMode === 'lottery' ? '抽選' : '先着';
+      const deadline = formatDropDeadlineShort(drop.endsAt);
+      const metaParts = [];
+      if (drop.cardName || drop.assetName) metaParts.push(drop.cardName || drop.assetName);
+      if (drop.amountPerWinner) metaParts.push(`${drop.amountPerWinner}枚/人・${modeLabel}`);
+      if (deadline) metaParts.push(`締切 ${deadline}`);
+      const metaText = metaParts.join(' ／ ');
+      const dateStr = formatDate(getItemDate(drop)).replace(/^\d{4}\//, '');
+      const fullTip = [displayTitle, metaText].filter(Boolean).join(' — ');
+      return `
+        <li class="drop-closed-row">
+          <span class="drop-status-pill ${pillCls}">${escapeHtml(st.statusLabel)}</span>
+          <a class="drop-closed-link" href="${escapeAttr(safeUrl(drop.url))}" target="_blank" rel="noopener noreferrer" title="${escapeAttr(fullTip)}">${escapeHtml(displayTitle)} ↗</a>
+          ${metaText ? `<span class="drop-closed-meta" title="${escapeAttr(metaText)}">${escapeHtml(metaText)}</span>` : ''}
+          ${dateStr ? `<time class="drop-closed-time">${escapeHtml(dateStr)}</time>` : ''}
+        </li>
+      `;
+    }
+
     function renderMonacardSection(container, data) {
       const nowMs = Date.now();
       const rawDrops = Array.isArray(data.drops) ? data.drops : featuredDrops;
       const drops = sortDropsOpenFirst(rawDrops, nowMs);
+      const openDrops = drops.filter(d => d && resolveDropClientState(d, nowMs).isOpen);
+      const endedDrops = drops.filter(d => d && !resolveDropClientState(d, nowMs).isOpen);
       const cards = sortByNewest(Array.isArray(data.items) ? data.items : []);
       const cotto = Array.isArray(data.monacotto) ? data.monacotto : [];
       const charat = Array.isArray(data.monacharat) ? data.monacharat : [];
 
+      const openGridHtml = openDrops.length
+        ? `<div class="card-grid">${openDrops.map(d => buildMonacardDropCardHtml(d, nowMs)).join('')}</div>`
+        : '';
+      const endedListHtml = endedDrops.length
+        ? `<ul class="drop-closed-list${openDrops.length ? '' : ' is-only'}" aria-label="受付終了・締切済の配布">${endedDrops.map(d => buildMonacardDropCompactRowHtml(d, nowMs)).join('')}</ul>`
+        : '';
       const dropsBodyHtml = drops.length
-        ? `<div class="card-grid">${drops.map(d => buildMonacardDropCardHtml(d, nowMs)).join('')}</div>`
+        ? (openGridHtml + endedListHtml)
         : `<div class="drop-empty-bar"><span>現在公開中のモナカード配布はありません。</span><a href="https://drop.n-ista.org/" target="_blank" rel="noopener noreferrer">モナタイムズ配布所（drop.n-ista.org）を見る ↗</a></div>`;
 
       const dropsHtml = `
