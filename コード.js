@@ -204,6 +204,8 @@ function doGet(e) {
   const readerHeatmap = mtGetReaderHeatmapCached(84);
   const liveChaya = mtGetLiveMonachayaThreadsCached(frontExtras);
   const liveDrops = mtGetLiveMonacardDropsCached(Array.isArray(frontExtras.featuredDrops) ? frontExtras.featuredDrops : []);
+  const todayJst = mtGetJstDateString(new Date());
+  const latestMonameshiStory = mtGetLatestMonameshiTeaserCached(todayJst, frontExtras);
   return mtJsonResponse({
     updatedAt: frontExtras.updatedAt || new Date().toISOString(),
     monachayaUpdatedAt: liveChaya.fetchedAt || frontExtras.updatedAt || new Date().toISOString(),
@@ -227,6 +229,7 @@ function doGet(e) {
     featuredUpdates: frontExtras.featuredUpdates || [],
     featuredEvents: mtGetLiveEventsCached(),
     topicClusters: frontExtras.topicClusters || [],
+    latestMonameshiStory,
     dailyEdition,
     backnumberDates,
     readerHeatmap,
@@ -2655,6 +2658,52 @@ function mtBuildMonameshiStoryBundle(monatalkArticles, jstDateInput, nistaBlogAr
   };
 }
 
+function mtBuildLatestMonameshiTeaser(monatalkArticles, jstDateInput, nistaBlogArticles) {
+  const bundle = mtBuildMonameshiStoryBundle(monatalkArticles, jstDateInput, nistaBlogArticles);
+  if (!bundle || !bundle.teaser || !bundle.latest) return null;
+  // 公開フィード用：本文(body)は絶対に同梱しない
+  return {
+    id: bundle.teaser.id,
+    ep: bundle.teaser.ep,
+    title: bundle.teaser.title,
+    company: bundle.teaser.company,
+    asset: bundle.teaser.asset,
+    cardName: bundle.latest.cardName || bundle.teaser.asset || '',
+    image: bundle.latest.image || '',
+    excerpt: bundle.teaser.excerpt || '',
+    publishDate: bundle.teaser.publishDate || '',
+    publishedCount: bundle.teaser.publishedCount || 1,
+    nextSchedule: bundle.teaser.nextSchedule || null,
+    archiveIndexUrl: bundle.archiveIndexUrl || MT_MONAMESHI_ARCHIVE_INDEX_URL,
+    loreUrl: bundle.latest.loreUrl || MT_MONAMESHI_LORE_URL,
+    archiveList: (bundle.archiveList || []).slice(0, 6)
+  };
+}
+
+function mtGetLatestMonameshiTeaserCached(jstDate, frontExtras) {
+  const dateKey = String(jstDate || mtGetJstDateString(new Date())).slice(0, 10);
+  const cacheKey = 'mt_monameshi_teaser_v1_' + dateKey;
+  const fallback = (frontExtras && frontExtras.latestMonameshiStory) || null;
+  try {
+    const cache = CacheService.getScriptCache();
+    const cachedRaw = cache.get(cacheKey);
+    if (cachedRaw) {
+      const parsed = JSON.parse(cachedRaw);
+      if (parsed && typeof parsed === 'object' && parsed.id) return parsed;
+    }
+    const talkList = (frontExtras && Array.isArray(frontExtras.featuredMonatalk)) ? frontExtras.featuredMonatalk : [];
+    const nistaList = (frontExtras && Array.isArray(frontExtras.featuredNistaBlog)) ? frontExtras.featuredNistaBlog : [];
+    const teaser = mtBuildLatestMonameshiTeaser(talkList, dateKey, nistaList);
+    if (teaser) {
+      try { cache.put(cacheKey, JSON.stringify(teaser), 300); } catch (_) {}
+      return teaser;
+    }
+    return fallback;
+  } catch (_) {
+    return fallback;
+  }
+}
+
 function mtIsMonameshiNovelArticle(a) {
   if (!a || !a.url) return false;
   const title = String(a.title || '').trim();
@@ -3401,6 +3450,7 @@ function refreshPortalSnapshot(options) {
       monameshi: hasTodayAnniv ? null : mtPickMonameshiCornerForDate(jstDate, dailyCtx)
     });
   }
+  const latestMonameshiStory = mtBuildLatestMonameshiTeaser(monatalkArticles, jstDate, nistaBlogAll);
 
   const payloads = {
     front_extras: {
@@ -3426,6 +3476,7 @@ function refreshPortalSnapshot(options) {
       featuredUpdates,
       topicClusters: clusterResult.clusters,
       topicClusterSig: clusterResult.sig,
+      latestMonameshiStory,
       monachayaPosMap: chayaData.posMap
     },
     daily_edition: dailyEdition,
