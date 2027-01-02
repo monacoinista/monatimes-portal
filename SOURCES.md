@@ -28,6 +28,7 @@
 | 名称 | URL | 取得内容 | 掲載面 |
 | --- | --- | --- | --- |
 | **MONACARD（新着Monacard）** | https://card.mona.jp/ | 新規登録日時順の最新カード・作者・タグ・画像（`TEST` 等を除外） | 総合面 / モナカード面 |
+| **モナタイムズ配布所（drop.n-ista.org）** | https://drop.n-ista.org/ | 公式 JSON Feed（`/feed.json`・RSS `/feed.xml`、GAS `events_list` フォールバック）による新着モナカード配布イベント・受付状態・締切・カード画像 | 総合面 / モナカード面 |
 | **もなこっと（新着出品・完売）** | https://monacotto.monatoka.com/ | 新着出品（価格・在庫数・カード画像）および在庫 0 の【完売】ニュース | 総合面 / モナカード面 |
 | **モナキャラット** | https://monacharat.komikikaku.com/ | ランダムに追加される新キャラ誕生（通し番号・季語・ブロック高・公式画像） | 総合面 / モナカード面 |
 | **Knights of Monadom（モナダム）** | https://knightsofmonadom.monatoka.com/ | 最新対戦履歴（勝敗・スコア・VS モンスター画像・AI 実況・公式リプレイ）および公式登録カード新着 | 総合面（スポーツ面 1 試合紹介） / モナダム面 |

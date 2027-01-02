@@ -72,9 +72,11 @@ function doGet(e) {
     return mtJsonResponse(mtGetSnapshotOrRefresh('monadom_feed'));
   }
 
-  // 2c. 新着モナカード速報（snapshot シートから事前取得済みを返却）
+  // 2c. 新着モナカード速報（snapshot シートから事前取得済みを返却＋配布イベントはライブキャッシュで補完）
   if (action === 'monacard') {
-    return mtJsonResponse(mtGetSnapshotOrRefresh('monacard_feed'));
+    const snap = mtGetSnapshotOrRefresh('monacard_feed') || {};
+    const liveDrops = mtGetLiveMonacardDropsCached(Array.isArray(snap.drops) ? snap.drops : []);
+    return mtJsonResponse(Object.assign({}, snap, { drops: liveDrops }));
   }
 
   // 2h. 太陽光採掘室テレメトリ（オンデマンド・CacheService 3分キャッシュ）
@@ -201,6 +203,7 @@ function doGet(e) {
   const backnumberDates = mtListBacknumberSummaries(30);
   const readerHeatmap = mtGetReaderHeatmapCached(84);
   const liveChaya = mtGetLiveMonachayaThreadsCached(frontExtras);
+  const liveDrops = mtGetLiveMonacardDropsCached(Array.isArray(frontExtras.featuredDrops) ? frontExtras.featuredDrops : []);
   return mtJsonResponse({
     updatedAt: frontExtras.updatedAt || new Date().toISOString(),
     monachayaUpdatedAt: liveChaya.fetchedAt || frontExtras.updatedAt || new Date().toISOString(),
@@ -208,6 +211,7 @@ function doGet(e) {
     onchainDigest: frontExtras.onchainDigest || null,
     monadomSpotlight: frontExtras.monadomSpotlight || null,
     featuredMonacards: frontExtras.featuredMonacards || [],
+    featuredDrops: liveDrops.slice(0, 3),
     featuredMonacotto: frontExtras.featuredMonacotto || [],
     featuredMonacharat: frontExtras.featuredMonacharat || [],
     featuredOnchain: frontExtras.featuredOnchain || [],
@@ -663,7 +667,9 @@ function runCrawlAndSummarize(options) {
   };
 }
 
-const MT_SNAPSHOT_VERSION = 24;
+const MT_SNAPSHOT_VERSION = 25;
+const MT_MONACARD_DROP_FEED_URL = 'https://drop.n-ista.org/feed.json';
+const MT_MONACARD_DROP_API_URL = 'https://script.google.com/macros/s/AKfycbzqIRPXqrJr8EwJ4YxshU0raypJWvk6dJD9ji9a4A8AowgXhHCW3q65gGslR-PytEJp/exec';
 
 // 既存の items シートに「無題」で保存された最新サイト記事があり、元サイト/RSSで後から正式タイトルが付いた場合に自動修復する（最大5件・高速実行）
 function mtRepairUntitledSheetRows(options) {
@@ -3213,6 +3219,8 @@ function refreshPortalSnapshot(options) {
     ? (prevSpot && prevSpot.url === latestDuel.url && prevSpot.sportsHeadline && prevSpot.usedAI ? prevSpot : mtWriteSportsArticleForDuel(latestDuel, snapBudget))
     : null;
   const recentMonacards = mtFetchRecentMonacards(12);
+  const monacardDrops = mtFetchMonacardDrops(12, snapBudget);
+  const featuredDrops = monacardDrops.slice(0, 3);
   const monacottoListings = mtFetchMonacottoNewListings(12);
   const monacharatRecent = mtFetchMonacharatRecent(6);
   const chronicleNews = mtFetchChronicleNews(30);
@@ -3250,7 +3258,7 @@ function refreshPortalSnapshot(options) {
   // 複数サイトにまたがる同趣旨の記事を話題クラスタリング（AI＋ルール併用・前回同一候補ならキャッシュ再利用）
   const sheetSiteRecent = mtReadItemsSheet().filter(i => i.type === 'site').slice(0, 8);
   const clusterCandidates = monatalkArticles
-    .concat(chayaData.items, nistaBlogArticles, monaledgeArticles, noteJungjungArticles, youtubeVideos, monaToolsArticles, monadomWikiUpdates, sheetSiteRecent, featuredMonacotto, monacharatRecent.slice(0, 2));
+    .concat(chayaData.items, nistaBlogArticles, monaledgeArticles, noteJungjungArticles, youtubeVideos, monaToolsArticles, monadomWikiUpdates, sheetSiteRecent, featuredDrops, featuredMonacotto, monacharatRecent.slice(0, 2));
   const clusterResult = mtClusterRelatedArticles(clusterCandidates, prevFront, snapBudget);
 
   // 日替わり朝刊コーナー（JST日付が変わった1回目だけ生成。同日内でAI執筆済み＋2コマ化済みなら既存を再利用）
@@ -3293,6 +3301,7 @@ function refreshPortalSnapshot(options) {
       onchainDigest,
       monadomSpotlight,
       featuredMonacards: recentMonacards.filter(c => c.type === 'monacard').slice(0, 3),
+      featuredDrops,
       featuredMonacotto,
       featuredMonacharat: monacharatRecent.slice(0, 2),
       featuredOnchain: onchainItems.slice(0, 3),
@@ -3335,6 +3344,7 @@ function refreshPortalSnapshot(options) {
       updatedAt: nowIso,
       count: recentMonacards.length,
       items: recentMonacards,
+      drops: monacardDrops,
       monacotto: monacottoListings,
       monacharat: monacharatRecent
     }
@@ -5341,6 +5351,189 @@ function mtFetchMonacharatRecent(limit) {
     }
   } catch (_) {}
   return results;
+}
+
+function mtFormatDropJstShort(iso) {
+  const ms = Date.parse(String(iso || ''));
+  if (isNaN(ms)) return '';
+  const jst = new Date(ms + 9 * 60 * 60 * 1000);
+  const pad = n => String(n).padStart(2, '0');
+  return `${jst.getUTCMonth() + 1}/${jst.getUTCDate()} ${pad(jst.getUTCHours())}:${pad(jst.getUTCMinutes())} JST`;
+}
+
+function mtNormalizeMonacardDropRecord(raw, nowMs) {
+  if (!raw || typeof raw !== 'object') return null;
+  const meta = (raw._monadrop && typeof raw._monadrop === 'object') ? raw._monadrop : raw;
+  const slug = String(meta.slug || raw.slug || '').trim().toLowerCase();
+  const rawTitle = String(raw.title || meta.title || meta.asset_name || slug).trim();
+  if (!rawTitle) return null;
+
+  const rawStatus = String(meta.status || '').trim().toLowerCase();
+  if (rawStatus === 'draft' || rawStatus === 'cancelled') return null;
+
+  const publishedAt = String(raw.date_published || raw.created_at || meta.created_at || raw.date_modified || meta.updated_at || '').trim();
+  if (publishedAt && !mtIsFrom2026(publishedAt)) return null;
+
+  const endsAt = String(meta.ends_at || '').trim();
+  const endsMs = endsAt ? Date.parse(endsAt) : NaN;
+  const curMs = (typeof nowMs === 'number' && !isNaN(nowMs)) ? nowMs : Date.now();
+  const effectiveStatus = (rawStatus === 'open' && !isNaN(endsMs) && endsMs <= curMs) ? 'closed' : (rawStatus || 'closed');
+  const isOpen = effectiveStatus === 'open';
+  const statusLabel = effectiveStatus === 'open'
+    ? '受付中'
+    : (effectiveStatus === 'distributing'
+      ? '配布中'
+      : (effectiveStatus === 'completed' ? '配布完了' : '締切済'));
+
+  const assetName = String(meta.asset_name || '').trim();
+  const cardName = String(meta.card_name || assetName || '').trim();
+  const amountPerWinner = String(meta.amount_per_winner !== undefined && meta.amount_per_winner !== null ? meta.amount_per_winner : '1').trim();
+  const maxWinnersRaw = meta.max_winners;
+  const maxWinners = (maxWinnersRaw !== undefined && maxWinnersRaw !== null && maxWinnersRaw !== '' && Number(maxWinnersRaw) > 0)
+    ? Number(maxWinnersRaw)
+    : null;
+  const selectionMode = String(meta.selection_mode || 'fcfs').trim().toLowerCase() === 'lottery' ? 'lottery' : 'fcfs';
+  const modeLabel = selectionMode === 'lottery' ? '抽選' : '先着';
+  const entryCount = Math.max(0, Number(meta.entry_count || 0) || 0);
+  const remainingSlots = (meta.remaining_slots !== undefined && meta.remaining_slots !== null && meta.remaining_slots !== '')
+    ? Number(meta.remaining_slots)
+    : null;
+
+  const shareUrlCandidate = String(meta.share_url || raw.url || meta.public_url || (slug ? `https://drop.n-ista.org/e/${encodeURIComponent(slug)}/` : 'https://drop.n-ista.org/')).trim();
+  const shareUrl = mtIsSafeHttpUrl(shareUrlCandidate) ? shareUrlCandidate : 'https://drop.n-ista.org/';
+
+  const imgCandidate = String(meta.card_image || raw.image || meta.og_image || raw.banner_image || '').trim();
+  const imgUrl = (imgCandidate && mtIsSafeHttpUrl(imgCandidate)) ? imgCandidate : '';
+
+  const summaryParts = [];
+  if (cardName || assetName) {
+    const qtyDetail = `${amountPerWinner}枚/人・${modeLabel}${maxWinners ? `・上限${maxWinners}名` : ''}`;
+    summaryParts.push(`${cardName || assetName}（${qtyDetail}）`);
+  }
+  const deadlineShort = mtFormatDropJstShort(endsAt);
+  if (deadlineShort) summaryParts.push(`締切: ${deadlineShort}`);
+  if (entryCount > 0) summaryParts.push(`応募${entryCount}件`);
+  const descRaw = String(raw.description || '').replace(/[\r\n\t]+/g, ' ').replace(/\s+/g, ' ').trim();
+  if (descRaw) summaryParts.push(descRaw.slice(0, 90));
+
+  return {
+    type: 'monacard',
+    kind: 'monacard_drop',
+    slug,
+    assetName,
+    cardName,
+    amountPerWinner,
+    maxWinners,
+    selectionMode,
+    status: effectiveStatus,
+    statusLabel,
+    isOpen,
+    endsAt,
+    entryCount,
+    remainingSlots,
+    source: isOpen ? 'モナカード配布【受付中】' : `モナカード配布【${statusLabel}】`,
+    title: isOpen ? `【配布中】${rawTitle}` : `【${statusLabel}】${rawTitle}`,
+    rawTitle,
+    url: shareUrl,
+    image: imgUrl,
+    summary: summaryParts.join(' ／ '),
+    publishedAt: publishedAt || new Date(curMs).toISOString()
+  };
+}
+
+function mtFetchMonacardDrops(limit, budgetCtx) {
+  const maxItems = limit || 12;
+  const nowMs = Date.now();
+  let normalized = [];
+
+  // 第1経路：drop.n-ista.org 公式 JSON Feed 1.1
+  try {
+    const res = mtTimedFetch('monacard_drop_feed', MT_MONACARD_DROP_FEED_URL, {
+      muteHttpExceptions: true,
+      followRedirects: true,
+      headers: {
+        'User-Agent': 'MonaTimesBot/1.0 (+https://portal.n-ista.org/)',
+        Accept: 'application/json'
+      }
+    }, budgetCtx);
+    if (res && res.getResponseCode() === 200) {
+      const json = JSON.parse(res.getContentText() || '{}');
+      if (json && Array.isArray(json.items) && json.items.length > 0) {
+        normalized = json.items
+          .map(it => mtNormalizeMonacardDropRecord(it, nowMs))
+          .filter(Boolean);
+      }
+    }
+  } catch (err) {
+    mtAppendLog('monacard_drop_feed_error', String(err.message || err));
+  }
+
+  // 第2経路：JSON Feed 取得不可／空時は配布所 GAS ?action=events_list へフォールバック
+  if (!normalized.length) {
+    try {
+      const apiUrl = `${MT_MONACARD_DROP_API_URL}?action=events_list`;
+      const res = mtTimedFetch('monacard_drop_api', apiUrl, {
+        muteHttpExceptions: true,
+        followRedirects: true,
+        headers: {
+          'User-Agent': 'MonaTimesBot/1.0 (+https://portal.n-ista.org/)',
+          Accept: 'application/json'
+        }
+      }, budgetCtx);
+      if (res && res.getResponseCode() === 200) {
+        const data = JSON.parse(res.getContentText() || '{}');
+        if (data && data.ok === true && Array.isArray(data.events) && data.events.length > 0) {
+          const assetNames = [];
+          for (const ev of data.events) {
+            if (ev && ev.asset_name) assetNames.push(String(ev.asset_name).trim());
+          }
+          const cardMap = assetNames.length ? mtFetchMonacardDetailsByAssets(assetNames) : {};
+          normalized = data.events.map(ev => {
+            if (!ev || typeof ev !== 'object') return null;
+            const assetKey = String(ev.asset_name || '').trim();
+            const card = assetKey ? (cardMap[assetKey] || null) : null;
+            const enriched = Object.assign({}, ev, {
+              card_name: (card && card.card_name) ? String(card.card_name) : assetKey,
+              card_image: (card && card.imgur_url && mtIsSafeHttpUrl(card.imgur_url)) ? String(card.imgur_url).trim() : ''
+            });
+            return mtNormalizeMonacardDropRecord(enriched, nowMs);
+          }).filter(Boolean);
+        }
+      }
+    } catch (err) {
+      mtAppendLog('monacard_drop_api_error', String(err.message || err));
+    }
+  }
+
+  normalized.sort((a, b) => {
+    if (Boolean(a.isOpen) !== Boolean(b.isOpen)) return a.isOpen ? -1 : 1;
+    const ta = Date.parse(a.publishedAt || '') || 0;
+    const tb = Date.parse(b.publishedAt || '') || 0;
+    return tb - ta;
+  });
+  return normalized.slice(0, maxItems);
+}
+
+function mtGetLiveMonacardDropsCached(fallbackDrops) {
+  const fallback = Array.isArray(fallbackDrops) ? fallbackDrops : [];
+  const cacheKey = 'mt_monacard_drops_live_v1';
+  try {
+    const cache = CacheService.getScriptCache();
+    const cachedRaw = cache.get(cacheKey);
+    if (cachedRaw) {
+      const parsed = JSON.parse(cachedRaw);
+      if (Array.isArray(parsed)) return parsed;
+    }
+    const fresh = mtFetchMonacardDrops(12);
+    if (fresh.length > 0) {
+      try { cache.put(cacheKey, JSON.stringify(fresh), 300); } catch (_) {}
+      return fresh;
+    }
+    try { cache.put(cacheKey, JSON.stringify(fallback), 120); } catch (_) {}
+    return fallback;
+  } catch (_) {
+    return fallback;
+  }
 }
 
 function mtFetchMonacottoNewListings(limit) {
@@ -7467,7 +7660,7 @@ function mtReadSourcesSheet() {
 }
 
 function mtIsDedicatedCrawlerHost(url) {
-  return /^https?:\/\/(?:www\.)?(?:monatalk\.com|monachaya\.party|monaledge\.com|note\.com\/jungjung|mona-tools\.com\/articles|vippool\.net|wikiwiki\.jp\/monadom|monacharat\.komikikaku\.com|monacotto\.monatoka\.com|knightsofmonadom\.monatoka\.com|card\.mona\.jp|(?:blog\.)?n-ista\.org)(?:\/|$)/i.test(String(url || '').trim());
+  return /^https?:\/\/(?:www\.)?(?:monatalk\.com|monachaya\.party|monaledge\.com|note\.com\/jungjung|mona-tools\.com\/articles|vippool\.net|wikiwiki\.jp\/monadom|monacharat\.komikikaku\.com|monacotto\.monatoka\.com|knightsofmonadom\.monatoka\.com|card\.mona\.jp|(?:blog\.|drop\.)?n-ista\.org)(?:\/|$)/i.test(String(url || '').trim());
 }
 
 function mtIsPollutedSheetItem(item) {

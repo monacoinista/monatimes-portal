@@ -1223,6 +1223,151 @@
       color: var(--muted);
       font-family: system-ui, -apple-system, sans-serif;
     }
+    .drop-section-head {
+      margin: 24px 0 12px;
+      padding-bottom: 6px;
+      border-bottom: 2px solid var(--rule);
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      flex-wrap: wrap;
+      gap: 6px 14px;
+    }
+    .drop-section-head h2 {
+      margin: 0;
+      font-size: 1rem;
+      letter-spacing: 0.08em;
+      display: inline-flex;
+      align-items: baseline;
+      gap: 8px;
+    }
+    .drop-section-head small {
+      font-size: 0.75rem;
+      color: var(--muted);
+      font-family: system-ui, -apple-system, sans-serif;
+    }
+    .drop-section-actions {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 0.76rem;
+      font-family: system-ui, -apple-system, sans-serif;
+    }
+    .drop-section-actions a {
+      color: var(--accent);
+      text-decoration: underline;
+      white-space: nowrap;
+    }
+    .drop-status-pill {
+      display: inline-block;
+      font-size: 0.7rem;
+      font-weight: 700;
+      padding: 1px 7px;
+      border-radius: 999px;
+      border: 1px solid #bbb3a8;
+      background: #f0ece5;
+      color: #5c564f;
+      font-family: system-ui, -apple-system, sans-serif;
+      white-space: nowrap;
+    }
+    .drop-status-pill.is-open {
+      border-color: #2f7d4b;
+      background: #eef8f1;
+      color: #1f5c2e;
+    }
+    .drop-status-pill.is-distributing {
+      border-color: #316b9c;
+      background: #eef5fb;
+      color: #1f4d75;
+    }
+    .drop-status-pill.is-closed {
+      border-color: #c5bdb2;
+      background: #f3efe8;
+      color: #6b635a;
+    }
+    .drop-meta-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px 8px;
+      margin: 4px 0 6px;
+      font-size: 0.74rem;
+      color: #4f4840;
+      font-family: system-ui, -apple-system, sans-serif;
+    }
+    .drop-meta-chip {
+      border: 1px solid var(--rule-light);
+      background: #f8f5ef;
+      padding: 1px 6px;
+      border-radius: 3px;
+    }
+    .drop-empty-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px 12px;
+      border: 1px solid var(--rule-light);
+      background: #fbf9f5;
+      padding: 10px 14px;
+      font-size: 0.82rem;
+      color: var(--muted);
+      font-family: system-ui, -apple-system, sans-serif;
+    }
+    .drop-empty-bar a {
+      color: var(--accent);
+      text-decoration: underline;
+      font-weight: 700;
+    }
+    .drop-front-banner {
+      border: 1px solid #9ec5ab;
+      border-left: 4px solid #2f7d4b;
+      background: #f2f9f4;
+      padding: 9px 12px;
+      margin: 0 0 14px;
+      font-family: system-ui, -apple-system, sans-serif;
+      font-size: 0.82rem;
+      line-height: 1.5;
+    }
+    .drop-front-banner-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px 12px;
+      margin-bottom: 4px;
+    }
+    .drop-front-banner-badge {
+      display: inline-block;
+      background: #1f5c2e;
+      color: #fff;
+      font-size: 0.7rem;
+      font-weight: 700;
+      padding: 1px 7px;
+      letter-spacing: 0.04em;
+    }
+    .drop-front-banner-list {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+    .drop-front-banner-item {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      gap: 4px 10px;
+    }
+    .drop-front-banner-item a {
+      color: #163d21;
+      font-weight: 700;
+      text-decoration: none;
+    }
+    .drop-front-banner-item a:hover {
+      text-decoration: underline;
+    }
+    .drop-front-banner-meta {
+      font-size: 0.74rem;
+      color: #3d5a45;
+    }
     .wallet-summary-box {
       border: 1px solid var(--rule-light);
       background: #fbf9f5;
@@ -3652,6 +3797,7 @@
               <a href="https://mona-tools.com/" target="_blank" rel="noopener noreferrer">Mona tools</a>
               <a href="https://monacotto.monatoka.com/" target="_blank" rel="noopener noreferrer">もなこっと</a>
               <a href="https://monacharat.komikikaku.com/" target="_blank" rel="noopener noreferrer">モナキャラット</a>
+              <a href="https://drop.n-ista.org/" target="_blank" rel="noopener noreferrer">モナタイムズ配布所</a>
             </div>
           </div>
           <div class="footer-dir-group">
@@ -3786,6 +3932,7 @@
     let onchainDigest = null;
     let monadomSpotlight = null;
     let featuredMonacards = [];
+    let featuredDrops = [];
     let featuredMonacotto = [];
     let featuredMonacharat = [];
     let featuredOnchain = [];
@@ -4914,6 +5061,7 @@
       // モナ茶屋「掲示板短信」は右サイドバー（スマホは朝刊コーナー）の常設枠へ独立配置したため、総合面グリッドへは重複投入しない
       otherSitePool.slice(0, 5).forEach(pushUnique);
       cardsPool.slice(0, 2).forEach(pushUnique);
+      sortDropsOpenFirst(featuredDrops).slice(0, 2).forEach(pushUnique);
       sortByNewest(featuredMonacotto).slice(0, 2).forEach(pushUnique);
       sortByNewest(featuredMonacharat).slice(0, 1).forEach(pushUnique);
       onchainPool.slice(0, 3).forEach(pushUnique);
@@ -6014,10 +6162,127 @@
       }
     }
 
+    function resolveDropClientState(drop, nowMs = Date.now()) {
+      const rawStatus = String((drop && drop.status) || '').trim().toLowerCase();
+      const endsAt = String((drop && drop.endsAt) || '').trim();
+      const endsMs = endsAt ? Date.parse(endsAt) : NaN;
+      const effectiveStatus = (rawStatus === 'open' && !isNaN(endsMs) && endsMs <= nowMs)
+        ? 'closed'
+        : (rawStatus || 'closed');
+      const isOpen = effectiveStatus === 'open';
+      const statusLabel = isOpen
+        ? '受付中'
+        : (effectiveStatus === 'distributing'
+          ? '配布中'
+          : (effectiveStatus === 'completed' ? '配布完了' : '締切済'));
+      return { status: effectiveStatus, isOpen, statusLabel };
+    }
+
+    function sortDropsOpenFirst(list, nowMs = Date.now()) {
+      return (Array.isArray(list) ? list : []).slice().sort((a, b) => {
+        const sa = resolveDropClientState(a, nowMs).isOpen;
+        const sb = resolveDropClientState(b, nowMs).isOpen;
+        if (sa !== sb) return sa ? -1 : 1;
+        return getItemTimestamp(b) - getItemTimestamp(a);
+      });
+    }
+
+    function formatDropDeadlineShort(iso) {
+      const ms = Date.parse(String(iso || ''));
+      if (isNaN(ms)) return '';
+      const jst = new Date(ms + 9 * 3600 * 1000);
+      const pad = n => String(n).padStart(2, '0');
+      return `${jst.getUTCMonth() + 1}/${jst.getUTCDate()} ${pad(jst.getUTCHours())}:${pad(jst.getUTCMinutes())} JST`;
+    }
+
+    function buildActiveDropsBannerHtml(nowMs = Date.now()) {
+      const active = sortDropsOpenFirst(featuredDrops, nowMs)
+        .filter(d => d && resolveDropClientState(d, nowMs).isOpen)
+        .slice(0, 3);
+      if (!active.length) return '';
+      const rows = active.map(d => {
+        const title = d.rawTitle || String(d.title || '').replace(/^【[^】]+】/, '');
+        const modeLabel = d.selectionMode === 'lottery' ? '抽選' : '先着';
+        const deadline = formatDropDeadlineShort(d.endsAt);
+        const metaParts = [];
+        if (d.cardName || d.assetName) metaParts.push(d.cardName || d.assetName);
+        if (d.amountPerWinner) metaParts.push(`${d.amountPerWinner}枚/人・${modeLabel}`);
+        if (d.maxWinners) metaParts.push(`上限${d.maxWinners}名`);
+        if (deadline) metaParts.push(`締切 ${deadline}`);
+        return `
+          <div class="drop-front-banner-item">
+            <a href="${escapeAttr(safeUrl(d.url))}" target="_blank" rel="noopener noreferrer">${escapeHtml(title)} ↗</a>
+            ${metaParts.length ? `<span class="drop-front-banner-meta">${escapeHtml(metaParts.join(' ／ '))}</span>` : ''}
+          </div>
+        `;
+      }).join('');
+      return `
+        <section class="drop-front-banner" aria-label="受付中のモナカード配布">
+          <div class="drop-front-banner-head">
+            <span class="drop-front-banner-badge">● 受付中のモナカード配布</span>
+            <button type="button" class="footer-link" onclick="switchToTab('monacard')">モナカード面ですべて見る</button>
+          </div>
+          <div class="drop-front-banner-list">${rows}</div>
+        </section>
+      `;
+    }
+
+    function buildMonacardDropCardHtml(drop, nowMs = Date.now()) {
+      const st = resolveDropClientState(drop, nowMs);
+      const pillCls = st.isOpen ? 'is-open' : (st.status === 'distributing' ? 'is-distributing' : 'is-closed');
+      const pillText = st.isOpen ? '● 受付中' : st.statusLabel;
+      const img = getItemImage(drop);
+      const photoHtml = img
+        ? `<div class="article-photo"><a href="${escapeAttr(safeUrl(drop.url))}" target="_blank" rel="noopener noreferrer"><img src="${escapeAttr(img)}" alt="${escapeAttr(drop.cardName || drop.rawTitle || drop.title || '')}" loading="lazy" referrerpolicy="no-referrer" onerror="var p=this.closest('.article-photo');if(p)p.style.display='none';" /></a></div>`
+        : '';
+      const displayTitle = drop.rawTitle || String(drop.title || '').replace(/^【[^】]+】/, '') || drop.assetName || 'モナカード配布';
+      const modeLabel = drop.selectionMode === 'lottery' ? '抽選' : '先着';
+      const deadline = formatDropDeadlineShort(drop.endsAt);
+      const chips = [];
+      if (drop.cardName || drop.assetName) chips.push(drop.cardName || drop.assetName);
+      if (drop.amountPerWinner) chips.push(`${drop.amountPerWinner}枚/人・${modeLabel}`);
+      if (drop.maxWinners) chips.push(`上限${drop.maxWinners}名`);
+      if (deadline) chips.push(`締切 ${deadline}`);
+      if (Number(drop.entryCount || 0) > 0) chips.push(`応募${Number(drop.entryCount)}件`);
+      const chipsHtml = chips.length
+        ? `<div class="drop-meta-list">${chips.map(c => `<span class="drop-meta-chip">${escapeHtml(c)}</span>`).join('')}</div>`
+        : '';
+      return `
+        <article class="article">
+          <div class="tag-line">
+            <span class="drop-status-pill ${pillCls}">${escapeHtml(pillText)}</span>
+            <time>${formatDate(getItemDate(drop))}</time>
+          </div>
+          ${photoHtml}
+          <h3 title="${escapeAttr(displayTitle)}"><a href="${escapeAttr(safeUrl(drop.url))}" target="_blank" rel="noopener noreferrer">${escapeHtml(displayTitle)} ↗</a></h3>
+          ${chipsHtml}
+          <p title="${escapeAttr(drop.summary || '')}">${escapeHtml(drop.summary || '')}</p>
+        </article>
+      `;
+    }
+
     function renderMonacardSection(container, data) {
+      const nowMs = Date.now();
+      const rawDrops = Array.isArray(data.drops) ? data.drops : featuredDrops;
+      const drops = sortDropsOpenFirst(rawDrops, nowMs);
       const cards = sortByNewest(Array.isArray(data.items) ? data.items : []);
       const cotto = Array.isArray(data.monacotto) ? data.monacotto : [];
       const charat = Array.isArray(data.monacharat) ? data.monacharat : [];
+
+      const dropsBodyHtml = drops.length
+        ? `<div class="card-grid">${drops.map(d => buildMonacardDropCardHtml(d, nowMs)).join('')}</div>`
+        : `<div class="drop-empty-bar"><span>現在公開中のモナカード配布はありません。</span><a href="https://drop.n-ista.org/" target="_blank" rel="noopener noreferrer">モナタイムズ配布所（drop.n-ista.org）を見る ↗</a></div>`;
+
+      const dropsHtml = `
+        <div class="drop-section-head">
+          <h2>新着モナカード配布（モナタイムズ配布所）<small>${drops.length}件</small></h2>
+          <div class="drop-section-actions">
+            <a href="https://drop.n-ista.org/" target="_blank" rel="noopener noreferrer">配布所へ・新規作成 ↗</a>
+            <a href="https://drop.n-ista.org/feed.xml" target="_blank" rel="noopener noreferrer">RSS ↗</a>
+          </div>
+        </div>
+        ${dropsBodyHtml}
+      `;
 
       const cottoHtml = cotto.length
         ? `
@@ -6040,7 +6305,7 @@
         `
         : '';
 
-      container.innerHTML = (cottoHtml + cardsHtml + charatHtml) || '<p style="text-align:center; color:#5c564f;">取得できるモナカード情報がありませんでした。</p>';
+      container.innerHTML = (dropsHtml + cottoHtml + cardsHtml + charatHtml) || '<p style="text-align:center; color:#5c564f;">取得できるモナカード情報がありませんでした。</p>';
     }
 
     async function fetchMonacardLive(container) {
@@ -6048,12 +6313,13 @@
         renderMonacardSection(container, liveMonacardData);
         return;
       }
-      container.innerHTML = '<p style="text-align:center; color:#5c564f;">新着モナカード・もなこっと出品・モナキャラットを読み込み中...</p>';
+      container.innerHTML = '<p style="text-align:center; color:#5c564f;">新着モナカード配布・もなこっと出品・モナキャラットを読み込み中...</p>';
       try {
         const res = await fetch(`${GAS_API_URL}?action=monacard`);
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const data = await res.json();
         liveMonacardData = {
+          drops: Array.isArray(data.drops) ? data.drops : featuredDrops.slice(),
           items: Array.isArray(data.items) ? data.items : [],
           monacotto: Array.isArray(data.monacotto) ? data.monacotto : [],
           monacharat: Array.isArray(data.monacharat) ? data.monacharat : []
@@ -6144,7 +6410,7 @@
 
       if (currentType === 'all') {
         const balanced = buildBalancedFrontPageItems();
-        const topHeaderHtml = buildUpdateBannerHtml() + buildEventScheduleHtml() + buildOnchainDigestBoxHtml(onchainDigest, true);
+        const topHeaderHtml = buildUpdateBannerHtml() + buildEventScheduleHtml() + buildActiveDropsBannerHtml() + buildOnchainDigestBoxHtml(onchainDigest, true);
         const sportsHtml = buildMonadomSpotlightHtml(monadomSpotlight);
         const dailyFooterHtml = buildDailyCornersHtml(dailyEdition);
         if (!balanced.length) {
@@ -7471,6 +7737,7 @@
       onchainDigest = data.onchainDigest || null;
       monadomSpotlight = data.monadomSpotlight || null;
       featuredMonacards = Array.isArray(data.featuredMonacards) ? data.featuredMonacards : [];
+      featuredDrops = Array.isArray(data.featuredDrops) ? data.featuredDrops : [];
       featuredMonacotto = Array.isArray(data.featuredMonacotto) ? data.featuredMonacotto : [];
       featuredMonacharat = Array.isArray(data.featuredMonacharat) ? data.featuredMonacharat : [];
       featuredOnchain = Array.isArray(data.featuredOnchain) ? data.featuredOnchain : [];
