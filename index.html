@@ -3738,7 +3738,7 @@
             <button id="connect-mpurse" class="wallet-btn-primary" type="button">ウォレット連携</button>
             <input id="wallet-address" class="wallet-input" type="text" placeholder="M... / mona1...（Mpurse / Monakeys で自動入力）" autocomplete="off" />
             <button id="lookup-wallet" class="wallet-btn-sub" type="button">照会</button>
-            <button id="clear-wallet" class="wallet-btn-clear" type="button">解除</button>
+            <button id="clear-wallet" class="wallet-btn-clear" type="button">ログアウト</button>
           </div>
           <div id="wallet-status" class="wallet-status">
             Mpurse・Monakeys の両方に対応し、n-ista.org と共通のセッション Cookie（<code>mms_wallet</code>）で連携状態を共有します。<strong>※世界観を楽しむための演出（ジョーク）であり、送金・秘密鍵の取得・サーバー保存は一切行いません</strong>（履歴照会時のみ公開アドレスを使ってブロックチェーン API に問い合わせ、最大120秒一時キャッシュします）。
@@ -3876,6 +3876,7 @@
     const GAS_API_URL = 'https://script.google.com/macros/s/AKfycbz3mA7vy5xVjY6789870DnpZhR0-IfaOujjy19RN7fzN3JYSYLB_65zSuY9Gy68P-iHOg/exec';
     const WALLET_STORAGE_KEY = 'monatimes_wallet_address';
     const MMS_WALLET_COOKIE = 'mms_wallet';
+    const MMS_WALLET_OUT_COOKIE = 'mms_wallet_out';
     const FEED_CACHE_KEY = 'monatimes_feed_cache_v1';
     const DISMISSED_UPDATES_KEY = 'monatimes_dismissed_updates_v1';
     const PORTAL_UPDATE_TTL_DAYS = 7;
@@ -4334,6 +4335,7 @@
           addr,
           hex,
           achievements: ach,
+          showLogout: true,
           statsCells: [
             { label: 'モナタイムズ (portal)', value: `${portalDays} 日` },
             { label: '史料編纂局 (n-ista.org)', value: archiveStatText },
@@ -5197,10 +5199,20 @@
       return '';
     }
 
+    function isMmsWalletLoggedOut() {
+      try {
+        const m = document.cookie.match(/(?:^|;\s*)mms_wallet_out=([^;]+)/);
+        return Boolean(m && decodeURIComponent(m[1]).trim() === '1');
+      } catch (_) {}
+      return false;
+    }
+
     function setMmsWalletCookie(address) {
       const addr = String(address || '').trim();
       if (!addr) return;
       if (isNistaSharedDomain()) {
+        document.cookie = `${MMS_WALLET_OUT_COOKIE}=; domain=.n-ista.org; path=/; Max-Age=0; SameSite=Lax; Secure`;
+        document.cookie = `${MMS_WALLET_OUT_COOKIE}=; path=/; Max-Age=0; SameSite=Lax; Secure`;
         document.cookie = `${MMS_WALLET_COOKIE}=${encodeURIComponent(addr)}; domain=.n-ista.org; path=/; SameSite=Lax; Secure`;
       } else {
         try { sessionStorage.setItem(MMS_WALLET_COOKIE, addr); } catch (_) {}
@@ -5210,9 +5222,12 @@
     }
 
     function clearMmsWalletCookie() {
+      const secure = location.protocol === 'https:' ? '; Secure' : '';
       if (isNistaSharedDomain()) {
         document.cookie = `${MMS_WALLET_COOKIE}=; domain=.n-ista.org; path=/; Max-Age=0; SameSite=Lax; Secure`;
+        document.cookie = `${MMS_WALLET_OUT_COOKIE}=1; domain=.n-ista.org; path=/; Max-Age=2592000; SameSite=Lax; Secure`;
       }
+      document.cookie = `${MMS_WALLET_COOKIE}=; path=/; Max-Age=0; SameSite=Lax${secure}`;
       try { sessionStorage.removeItem(MMS_WALLET_COOKIE); } catch (_) {}
       try { localStorage.removeItem(WALLET_STORAGE_KEY); } catch (_) {}
       document.body.classList.remove('is-mpurse-verified');
@@ -5221,6 +5236,11 @@
     function getSavedWalletAddress() {
       const fromCookie = readMmsWalletCookie();
       if (fromCookie) return fromCookie;
+      if (isMmsWalletLoggedOut()) {
+        try { sessionStorage.removeItem(MMS_WALLET_COOKIE); } catch (_) {}
+        try { localStorage.removeItem(WALLET_STORAGE_KEY); } catch (_) {}
+        return '';
+      }
       try {
         const fromSession = String(sessionStorage.getItem(MMS_WALLET_COOKIE) || '').trim();
         if (fromSession) return fromSession;
@@ -6696,7 +6716,8 @@
         fetchWalletHistory(addr);
       });
 
-      document.getElementById('clear-wallet').addEventListener('click', async () => {
+      const performWalletLogout = async (opts) => {
+        const silent = Boolean(opts && opts.silent);
         clearMmsWalletCookie();
         backnumberCache = null;
         monameshiStoryCache = null;
@@ -6712,19 +6733,37 @@
         selectedDailyDate = '';
         archiveGateMessage = '';
         input.value = '';
-        try {
-          if (window.mpurse && typeof window.mpurse.pseudoDisconnect === 'function') {
-            await window.mpurse.pseudoDisconnect();
-          } else if (window.pseudoMpurse && typeof window.pseudoMpurse.pseudoDisconnect === 'function') {
-            await window.pseudoMpurse.pseudoDisconnect();
-          }
-        } catch (_) {}
-        setWalletStatus('保存されたアドレスと連携状態を解除しました。');
+        if (!silent) {
+          try {
+            if (window.mpurse && typeof window.mpurse.pseudoDisconnect === 'function') {
+              await window.mpurse.pseudoDisconnect();
+            } else if (window.pseudoMpurse && typeof window.pseudoMpurse.pseudoDisconnect === 'function') {
+              await window.pseudoMpurse.pseudoDisconnect();
+            }
+          } catch (_) {}
+        }
+        setWalletStatus('ログアウトしました（保存されたアドレスと連携状態を解除しました）。');
         closeInterestIdModal();
         rerenderDailyWidgets();
         refreshScheduleWidgetIfVisible();
         renderWalletIdCard();
-        document.getElementById('content').innerHTML = '<p style="text-align:center; color:#5c564f;">ウォレット連携を解除しました。</p>';
+        if (!silent || currentType === 'wallet') {
+          document.getElementById('content').innerHTML = '<p style="text-align:center; color:#5c564f;">ログアウトしました（ウォレット連携を解除しました）。</p>';
+        }
+      };
+
+      document.getElementById('clear-wallet').addEventListener('click', () => {
+        performWalletLogout();
+      });
+
+      document.addEventListener('mms:logout-request', () => {
+        performWalletLogout();
+      });
+
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible' && document.body.classList.contains('is-mpurse-verified') && !getSavedWalletAddress()) {
+          performWalletLogout({ silent: true });
+        }
       });
     }
 
