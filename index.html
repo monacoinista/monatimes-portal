@@ -113,13 +113,27 @@
     .sticky-domain:hover {
       color: var(--ink);
     }
-    .sticky-wallet-btn .header-wallet-icon {
-      width: 22px;
-      height: 22px;
+    .sticky-wallet-btn {
+      padding: 2px 8px 2px 3px;
+      border-width: 1.5px;
     }
-    .sticky-wallet-btn.is-connected .header-wallet-icon {
+    .sticky-wallet-btn .header-wallet-icon {
       width: 24px;
       height: 24px;
+    }
+    .sticky-wallet-btn.is-connected {
+      padding: 2px 8px 2px 2px;
+      gap: 5px;
+      border-radius: 8px;
+      box-shadow: 0 2px 6px rgba(139, 38, 53, 0.2), 0 0 0 1.5px rgba(212, 175, 90, 0.5);
+    }
+    .sticky-wallet-btn.is-connected .header-wallet-icon {
+      width: 32px;
+      height: 32px;
+      border-radius: 5px;
+    }
+    .sticky-wallet-btn.is-connected::after {
+      font-size: 0.68rem;
     }
     .sticky-wallet-btn .header-wallet-label {
       font-size: 0.68rem;
@@ -229,6 +243,23 @@
       .sticky-wallet-btn .header-wallet-label {
         font-size: 0.65rem;
       }
+      .header-wallet-btn.is-connected .header-wallet-icon {
+        width: 36px;
+        height: 36px;
+      }
+      .header-wallet-btn.is-connected::after {
+        font-size: 0.7rem;
+      }
+      .sticky-wallet-btn.is-connected {
+        padding: 2px;
+      }
+      .sticky-wallet-btn.is-connected .header-wallet-icon {
+        width: 28px;
+        height: 28px;
+      }
+      .sticky-wallet-btn.is-connected::after {
+        display: none;
+      }
     }
     .masthead {
       position: relative;
@@ -261,9 +292,9 @@
       display: inline-flex;
       align-items: center;
       justify-content: flex-end;
-      gap: 10px;
+      gap: 12px;
       min-width: 0;
-      padding-right: 4px;
+      padding: 3px 4px;
     }
     @media (max-width: 640px) {
       .masthead-top {
@@ -538,15 +569,16 @@
       display: inline-flex;
       align-items: center;
       gap: 6px;
-      border: none;
-      background: transparent;
-      color: #0B0C0E;
+      border: 1.5px solid var(--accent);
+      border-radius: 999px;
+      background: #fffdf8;
+      color: var(--accent);
       font-family: system-ui, -apple-system, sans-serif;
       font-size: 0.72rem;
       font-weight: 700;
       letter-spacing: 0.04em;
       text-transform: none;
-      padding: 0;
+      padding: 3px 10px 3px 4px;
       cursor: pointer;
       line-height: 1;
       vertical-align: middle;
@@ -554,10 +586,18 @@
       box-sizing: border-box;
       white-space: nowrap;
       flex-shrink: 0;
+      box-shadow: 0 2px 6px rgba(139, 38, 53, 0.14);
+      transition: transform 0.16s ease, box-shadow 0.16s ease, background-color 0.16s ease;
+    }
+    .header-wallet-btn:hover {
+      transform: translateY(-1px);
+      background: #fdf5f6;
+      box-shadow: 0 4px 10px rgba(139, 38, 53, 0.22);
     }
     .header-wallet-icon {
-      width: 24px;
-      height: 24px;
+      width: 28px;
+      height: 28px;
+      border-radius: 6px;
       flex-shrink: 0;
       display: block;
     }
@@ -568,20 +608,40 @@
       text-decoration: underline;
     }
     .header-wallet-btn.is-connected {
-      border: none;
-      background: transparent;
-      padding: 0;
+      border: 2px solid var(--accent);
+      border-radius: 10px;
+      background: #fffdf8;
+      padding: 3px 10px 3px 3px;
+      gap: 7px;
+      box-shadow: 0 3px 10px rgba(139, 38, 53, 0.24), 0 0 0 2px rgba(212, 175, 90, 0.55);
     }
     .header-wallet-btn.is-connected .header-wallet-icon {
-      width: 28px;
-      height: 28px;
+      width: 42px;
+      height: 42px;
+      border-radius: 7px;
+      background: #fff;
+    }
+    .header-wallet-btn.is-connected::after {
+      content: 'モナ印';
+      font-size: 0.76rem;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      color: var(--accent);
+      line-height: 1;
     }
     .header-wallet-btn.is-connected:hover {
-      opacity: 0.8;
+      opacity: 1;
+      transform: translateY(-1px) scale(1.03);
+      box-shadow: 0 5px 14px rgba(139, 38, 53, 0.32), 0 0 0 2px rgba(212, 175, 90, 0.85);
     }
     .header-wallet-btn.is-connected.is-active {
-      outline: 1.5px solid #0B0C0E;
-      outline-offset: 2px;
+      background: var(--accent);
+      color: #fdf5dc;
+      outline: none;
+      box-shadow: 0 0 0 2px #d4af5a, 0 3px 10px rgba(139, 38, 53, 0.32);
+    }
+    .header-wallet-btn.is-connected.is-active::after {
+      color: #fdf5dc;
     }
 
     .tabs {
