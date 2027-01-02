@@ -261,6 +261,106 @@
         display: none;
       }
     }
+    .mms-family-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 6px 14px;
+      padding: 7px 2px 6px;
+      border-bottom: 1px solid var(--rule-light);
+      font-family: system-ui, -apple-system, sans-serif;
+      font-size: 0.74rem;
+    }
+    .mms-family-parent {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-weight: 700;
+      color: var(--ink);
+      text-decoration: none;
+      letter-spacing: 0.04em;
+      white-space: nowrap;
+    }
+    .mms-family-parent:hover {
+      color: var(--accent);
+      text-decoration: underline;
+    }
+    .mms-family-children {
+      display: inline-flex;
+      align-items: center;
+      flex-wrap: nowrap;
+      gap: 6px;
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+    .mms-family-children::-webkit-scrollbar {
+      display: none;
+    }
+    .mms-family-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 9px;
+      border: 1px solid var(--rule-light);
+      border-radius: 999px;
+      background: #fbf9f5;
+      color: var(--ink);
+      text-decoration: none;
+      font-size: 0.73rem;
+      font-weight: 600;
+      white-space: nowrap;
+      transition: border-color 0.14s ease, background-color 0.14s ease, color 0.14s ease;
+    }
+    a.mms-family-item:hover {
+      border-color: var(--accent);
+      color: var(--accent);
+      background: #fffdf8;
+    }
+    .mms-family-item.is-current {
+      border-color: var(--rule);
+      background: var(--ink);
+      color: #f8f5ef;
+      cursor: default;
+    }
+    .mms-family-item.is-drop {
+      border-color: #c9b59a;
+      background: #fffaf0;
+    }
+    .mms-family-item.is-drop.has-active {
+      border-color: #2f7d4b;
+      background: #eef8f1;
+      color: #1f5c2e;
+    }
+    .mms-family-drop-badge {
+      display: inline-block;
+      padding: 0 5px;
+      border-radius: 999px;
+      background: #1f5c2e;
+      color: #fff;
+      font-size: 0.65rem;
+      font-weight: 700;
+      line-height: 1.45;
+    }
+    .mms-family-drop-badge[hidden] {
+      display: none;
+    }
+    @media (max-width: 640px) {
+      .mms-family-bar {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 5px;
+        padding: 6px 0 6px;
+      }
+      .mms-family-children {
+        width: 100%;
+        gap: 5px;
+      }
+      .mms-family-item {
+        font-size: 0.71rem;
+        padding: 2px 7px;
+      }
+    }
     .masthead {
       position: relative;
       overflow: hidden;
@@ -268,7 +368,7 @@
       border-top: 4px solid var(--rule);
       border-bottom: 4px double var(--rule);
       padding: 6px 0 8px;
-      margin-top: 10px;
+      margin-top: 6px;
       margin-bottom: 8px;
     }
     .masthead-top {
@@ -655,12 +755,21 @@
     }
     @media (max-width: 640px) {
       .tabs {
-        gap: 10px;
+        gap: 8px;
+        flex-wrap: nowrap;
+        justify-content: space-between;
+        overflow-x: auto;
+        scrollbar-width: none;
+      }
+      .tabs::-webkit-scrollbar {
+        display: none;
       }
       .tab {
-        font-size: 0.8rem;
+        font-size: 0.78rem;
         padding: 4px 1px;
-        letter-spacing: 0.02em;
+        letter-spacing: 0.01em;
+        white-space: nowrap;
+        flex-shrink: 0;
       }
     }
     .tab {
@@ -3664,6 +3773,14 @@
 </head>
 <body>
   <div class="page">
+    <nav class="mms-family-bar" aria-label="にすた史料編纂局 ファミリーサイト">
+      <a class="mms-family-parent" href="https://n-ista.org/" target="_blank" rel="noopener noreferrer">◆ にすた史料編纂局 ↗</a>
+      <div class="mms-family-children">
+        <span class="mms-family-item is-current" aria-current="page">モナタイムズ</span>
+        <a class="mms-family-item" href="https://n-ista.org/monameshi/" target="_blank" rel="noopener noreferrer">連載小説 ↗</a>
+        <a id="family-drop-link" class="mms-family-item is-drop" href="https://drop.n-ista.org/" target="_blank" rel="noopener noreferrer">モナカード配布所<span id="family-drop-badge" class="mms-family-drop-badge" hidden></span> ↗</a>
+      </div>
+    </nav>
     <header id="masthead" class="masthead">
       <div id="masthead-confetti-layer" class="masthead-confetti-layer" aria-hidden="true"></div>
       <div class="masthead-top">
@@ -3708,7 +3825,6 @@
           <button class="tab" data-type="monacard">モナカード</button>
           <button class="tab" data-type="monadom">モナダム</button>
           <button class="tab" data-type="onchain">オンチェーン</button>
-          <a class="tab tab-ext" href="https://n-ista.org/monameshi/" target="_blank" rel="noopener noreferrer">連載小説 ↗</a>
         </nav>
         <div class="sticky-nav-right">
           <a href="#top" class="sticky-domain" onclick="window.scrollTo({ top: 0, behavior: 'smooth' }); return false;" title="ページ上部へ戻る">PORTAL.N-ISTA.ORG</a>
@@ -3814,6 +3930,7 @@
               <a href="https://n-ista.org/" target="_blank" rel="noopener noreferrer">編纂局トップ</a>
               <a href="https://n-ista.org/blog/" target="_blank" rel="noopener noreferrer">記録ブログ</a>
               <a href="https://n-ista.org/monameshi/" target="_blank" rel="noopener noreferrer">連載小説『もなめし年代記』</a>
+              <a href="https://drop.n-ista.org/" target="_blank" rel="noopener noreferrer">モナカード配布所</a>
               <a href="https://n-ista.org/blog/2018/06/201411.html" target="_blank" rel="noopener noreferrer">モナコイン史</a>
             </div>
           </div>
@@ -6215,6 +6332,23 @@
       return `${jst.getUTCMonth() + 1}/${jst.getUTCDate()} ${pad(jst.getUTCHours())}:${pad(jst.getUTCMinutes())} JST`;
     }
 
+    function updateFamilyDropBadge(nowMs = Date.now()) {
+      const badge = document.getElementById('family-drop-badge');
+      const link = document.getElementById('family-drop-link');
+      if (!badge || !link) return;
+      const activeCount = (Array.isArray(featuredDrops) ? featuredDrops : [])
+        .filter(d => d && resolveDropClientState(d, nowMs).isOpen).length;
+      if (activeCount > 0) {
+        badge.textContent = `受付中 ${activeCount}`;
+        badge.hidden = false;
+        link.classList.add('has-active');
+      } else {
+        badge.textContent = '';
+        badge.hidden = true;
+        link.classList.remove('has-active');
+      }
+    }
+
     function buildActiveDropsBannerHtml(nowMs = Date.now()) {
       const active = sortDropsOpenFirst(featuredDrops, nowMs)
         .filter(d => d && resolveDropClientState(d, nowMs).isOpen)
@@ -7777,6 +7911,7 @@
       monadomSpotlight = data.monadomSpotlight || null;
       featuredMonacards = Array.isArray(data.featuredMonacards) ? data.featuredMonacards : [];
       featuredDrops = Array.isArray(data.featuredDrops) ? data.featuredDrops : [];
+      updateFamilyDropBadge();
       featuredMonacotto = Array.isArray(data.featuredMonacotto) ? data.featuredMonacotto : [];
       featuredMonacharat = Array.isArray(data.featuredMonacharat) ? data.featuredMonacharat : [];
       featuredOnchain = Array.isArray(data.featuredOnchain) ? data.featuredOnchain : [];
