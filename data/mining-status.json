@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2027-01-02T19:49:33+09:00",
+  "updatedAt": "2027-01-03T02:23:26+09:00",
   "state": "night",
   "mode": "worker",
   "worker": {
@@ -13,9 +13,9 @@
   },
   "pool": {
     "name": "VIP Pool",
-    "hashrateGhs": 12.28,
-    "workers": 37,
-    "networkHashrateGhs": 35.73,
-    "lastBlock": 4206218
+    "hashrateGhs": 11.19,
+    "workers": 35,
+    "networkHashrateGhs": 34.34,
+    "lastBlock": 4206467
   }
 }
