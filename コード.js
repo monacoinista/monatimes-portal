@@ -3054,17 +3054,104 @@ function mtClusterRelatedArticles(rawCandidates, prevFront, budgetCtx) {
   }
 }
 
+function mtFormatDailyShortDate(iso) {
+  const ms = Date.parse(String(iso || ''));
+  if (isNaN(ms)) return '';
+  const jst = new Date(ms + 9 * 60 * 60 * 1000);
+  return `${jst.getUTCMonth() + 1}/${jst.getUTCDate()}`;
+}
+
+function mtFormatFreshDailyItems(items, refMs, opts) {
+  const o = opts || {};
+  const maxAgeDays = typeof o.maxAgeDays === 'number' && o.maxAgeDays > 0 ? o.maxAgeDays : 5;
+  const limit = typeof o.limit === 'number' && o.limit > 0 ? o.limit : 3;
+  const stripPostCount = o.stripPostCount === true;
+  const allowUndated = o.allowUndated === true;
+  const baseMs = (typeof refMs === 'number' && !isNaN(refMs)) ? refMs : Date.now();
+  const maxAgeMs = maxAgeDays * 86400 * 1000;
+  const futureSlackMs = 86400 * 1000;
+
+  const picked = [];
+  for (const item of (Array.isArray(items) ? items : [])) {
+    if (!item || !item.title) continue;
+    let title = String(item.title || '').trim();
+    if (stripPostCount) title = title.replace(/（全\d+レス）\s*$/, '').trim();
+    if (!title) continue;
+    const rawDate = item.publishedAt || item.published_at || '';
+    const t = rawDate ? Date.parse(String(rawDate)) : NaN;
+    if (!isNaN(t)) {
+      if (baseMs - t > maxAgeMs) continue;
+      if (t > baseMs + futureSlackMs) continue;
+      picked.push({ title, ts: t, dateLabel: mtFormatDailyShortDate(rawDate) });
+    } else if (allowUndated) {
+      picked.push({ title, ts: 0, dateLabel: '' });
+    }
+  }
+  picked.sort((a, b) => b.ts - a.ts);
+  return picked.slice(0, limit).map(x => (x.dateLabel ? `[${x.dateLabel}] ${x.title}` : x.title)).join(' / ');
+}
+
+function mtFormatRecentDailyAvoidLines(jstDate, recentBacknumbers, maxDays) {
+  const limit = typeof maxDays === 'number' && maxDays > 0 ? maxDays : 5;
+  const curDate = String(jstDate || '');
+  const list = (Array.isArray(recentBacknumbers) ? recentBacknumbers : [])
+    .filter(bn => bn && bn.date && String(bn.date) < curDate)
+    .sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')))
+    .slice(0, limit);
+
+  return list.map(bn => {
+    const sTitle = String((bn.sasuga && bn.sasuga.title) || '').trim();
+    const p1 = (bn.sasuga && Array.isArray(bn.sasuga.panels) && bn.sasuga.panels[0]) || null;
+    const p1Line = p1 ? String(p1.speakerA || p1.speakerB || '').replace(/\s+/g, ' ').trim().slice(0, 42) : '';
+    const colLine = String((bn.column && bn.column.body) || '').replace(/\s+/g, ' ').trim().slice(0, 42);
+    const parts = [];
+    if (sTitle || p1Line) parts.push(`流石兄弟${sTitle}${p1Line ? `(${p1Line})` : ''}`);
+    if (colLine) parts.push(`天声モナ語「${colLine}」`);
+    return `- ${bn.date}: ${parts.join('／')}`;
+  }).filter(line => !line.endsWith(': '));
+}
+
 function mtGenerateDailyEdition(jstDate, ctx, budgetCtx) {
   const fallback = mtBuildFallbackDailyEdition(jstDate, ctx);
   const pickedHist = mtPickMonacoinHistoryForDate(jstDate);
   try {
-    const talkTitles = (ctx.monatalk || []).slice(0, 3).map(x => x.title).join(' / ');
-    const chayaTitles = (ctx.monachaya || []).slice(0, 3).map(x => x.title).join(' / ');
-    const cardTitles = (ctx.monacards || []).slice(0, 3).map(x => x.title).join(' / ');
+    const refMs = Date.parse(`${jstDate}T23:59:59+09:00`) || Date.now();
+    let talkTitles = mtFormatFreshDailyItems(ctx.monatalk, refMs, { maxAgeDays: 5, limit: 3 });
+    const webOtherPool = []
+      .concat(ctx.nistaBlogRecent || [])
+      .concat(ctx.monaledge || [])
+      .concat(ctx.monaTools || [])
+      .concat(ctx.noteJungjung || [])
+      .concat(ctx.youtube || [])
+      .concat(ctx.monadomWiki || []);
+    const webOtherTitles = mtFormatFreshDailyItems(webOtherPool, refMs, { maxAgeDays: 5, limit: 5 });
+    const chayaTitles = mtFormatFreshDailyItems(ctx.monachaya, refMs, { maxAgeDays: 5, limit: 3, stripPostCount: true });
+    const dropTitles = mtFormatFreshDailyItems(ctx.drops, refMs, { maxAgeDays: 5, limit: 3 });
+    let cardTitles = mtFormatFreshDailyItems(ctx.monacards, refMs, { maxAgeDays: 5, limit: 3 });
+    const marketTitles = mtFormatFreshDailyItems(
+      [].concat(ctx.monacotto || []).concat(ctx.monacharat || []),
+      refMs,
+      { maxAgeDays: 5, limit: 3 }
+    );
     const duelTitle = (ctx.duel && ctx.duel.title) || 'なし';
     const blockH = (ctx.network && ctx.network.blockHeight) || '-';
 
+    // 極端な閑散日（全ソースで直近5日以内の新着がゼロ）のみ日付なしフォールバックを少し補う
+    if (!talkTitles && !webOtherTitles && !chayaTitles && !dropTitles && !cardTitles && !marketTitles) {
+      talkTitles = (ctx.monatalk || []).slice(0, 2).map(x => x.title).join(' / ');
+      cardTitles = (ctx.monacards || []).slice(0, 2).map(x => x.title).join(' / ');
+    }
+
+    const avoidLines = mtFormatRecentDailyAvoidLines(jstDate, ctx.recentBacknumbers, 5);
     const daySeed = Number(jstDate.replace(/-/g, '')) || 1;
+    const focusThemes = [
+      'Web記事・創作・動画（もなとーく／にすた史料編纂局／モナレッジ／MonaTools／note／YouTube等）',
+      'モナ茶屋の掲示板スレッドやオンチェーンの動き',
+      'モナカード界隈（新着Monacard／モナカード配布所／もなこっと／モナキャラット）',
+      'モナダム対戦・Wiki更新・ブロックチェーン界隈の日常'
+    ];
+    const todayFocusTheme = focusThemes[daySeed % focusThemes.length];
+
     const brotherStyles = [
       'おだて共犯オチ（例：「さすが兄者、秒で解決だな。」「これもう実質プロだろ俺ら。」）',
       '冷静ツッコミオチ（例：「……いや、1ミリも中身読んでなくね？」「それただの言い換えだろ。」）',
@@ -3078,9 +3165,11 @@ function mtGenerateDailyEdition(jstDate, ctx, budgetCtx) {
     const promptLines = [
       'あなたはモナコイン情報紙「The Monacoinic Times（モナコイニック・タイムズ）」の朝刊編集長です。',
       `本日(${jstDate})の実データをもとに、以下の日替わり新聞コーナーをJSONのみで生成してください。`,
+      '共通重要ルール: 直近数日間で既に扱った出来事・同じ記事・似た巻タイトルの再利用・焼き直しは厳禁。必ず別の新鮮な話題（公開日が新しいもの）を主役に選ぶこと。',
+      `本日の優先テーマ候補: 「${todayFocusTheme}」（この枠に未採用の新着があれば優先し、無ければ他カテゴリの未採用新着を採用）`,
       '1) weather: 界隈の活気を表す天気予報（iconは ☀️/⛅/🌤️/🌧️ のいずれか、labelは10字以内、commentは55字以内）',
-      '2) column: 朝日新聞「天声人語」風の「天声モナ語」（220〜280字、段落区切りに「▼」を2回使用、季節感＋本日の話題＋余韻のある結び。記事タイトルやカード名を途中で文字数ブツ切りにせず、全文を自然に収めるか意味の通る自然な言い換えで表現すること）',
-      `3) sasuga: 2ch発祥のAAキャラ「流石兄弟（左の兄者（ ´_ゝ\`）はFMVパソコンを操作するゆるいボケ・知ったかぶり役で「ふーん」「OK、〇〇ゲット」口調、右の弟者（´<_｀ ）は隣から覗き込むツッコミ兼相槌役）」の【2コマ漫画】（panelsは必ず要素2つ：1コマ目＝本日の話題へのフリと掛け合い、2コマ目＝脱力オチ。firstは "a" または "b"、moodA/moodBは happy|surprised|smug|excited|sweat から1コマ目と2コマ目で表情が変化するよう選ぶ。各セリフは40字以内。記事タイトルを途中でブツ切り省略するのは厳禁で、全文または自然な短い言い換えにすること。重要：弟者のオチを毎回「流石だよな俺ら。」に固定せず、本日は「${todayBrotherStyle}」のノリで自然なバリエーションにする）`
+      '2) column: 朝日新聞「天声人語」風の「天声モナ語」（220〜280字、段落区切りに「▼」を2回使用、季節感＋本日の話題＋余韻のある結び。直近と別の新着話題を選び、記事タイトルやカード名を途中で文字数ブツ切りにせず、全文を自然に収めるか意味の通る自然な言い換えで表現すること）',
+      `3) sasuga: 2ch発祥のAAキャラ「流石兄弟（左の兄者（ ´_ゝ\`）はFMVパソコンを操作するゆるいボケ・知ったかぶり役で「ふーん」「OK、〇〇ゲット」口調、右の弟者（´<_｀ ）は隣から覗き込むツッコミ兼相槌役）」の【2コマ漫画】（panelsは必ず要素2つ：1コマ目＝本日の話題へのフリと掛け合い、2コマ目＝脱力オチ。firstは "a" または "b"、moodA/moodBは happy|surprised|smug|excited|sweat から1コマ目と2コマ目で表情が変化するよう選ぶ。各セリフは40字以内。記事タイトルを途中でブツ切り省略するのは厳禁で、全文または自然な短い言い換えにすること。重要：直近の既出ネタと重複させず、弟者のオチを毎回「流石だよな俺ら。」に固定せず、本日は「${todayBrotherStyle}」のノリで自然なバリエーションにする）`
     ];
     if (pickedHist) {
       promptLines.push('4) history: 「今日は何の日（モナコイン史）」記念日限定ミニコラム（下記の史実メモだけを根拠に、創作や嘘の年号を足さず、新聞の回顧録風に温かく120〜160字で綴る）');
@@ -3088,12 +3177,18 @@ function mtGenerateDailyEdition(jstDate, ctx, budgetCtx) {
     } else {
       promptLines.push('形式: {"weather":{"icon":"☀️","label":"","comment":""},"column":{"title":"天声モナ語","body":""},"sasuga":{"title":"「〜の巻」","panels":[{"first":"a","moodA":"happy","moodB":"surprised","speakerA":"","speakerB":""},{"first":"a","moodA":"smug","moodB":"sweat","speakerA":"","speakerB":""}]}}');
     }
+    if (avoidLines.length) {
+      promptLines.push('--- 直近の既出ネタ（重複・焼き直し厳禁） ---', ...avoidLines);
+    }
     promptLines.push(
-      `--- 本日の実データ (${jstDate}) ---`,
+      `--- 本日の実データ (${jstDate}・直近5日以内の新着優先) ---`,
       `最新ブロック: #${blockH}`,
       `もなとーく新着: ${talkTitles || 'なし'}`,
+      `その他Web/動画/Wiki新着: ${webOtherTitles || 'なし'}`,
       `モナ茶屋アクティブスレ: ${chayaTitles || 'なし'}`,
+      `モナカード配布所新着: ${dropTitles || 'なし'}`,
       `新着Monacard: ${cardTitles || 'なし'}`,
+      `もなこっと/モナキャラット: ${marketTitles || 'なし'}`,
       `モナダム注目戦: ${duelTitle}`
     );
     if (pickedHist) {
@@ -3264,12 +3359,26 @@ function refreshPortalSnapshot(options) {
   // 日替わり朝刊コーナー（JST日付が変わった1回目だけ生成。同日内でAI執筆済み＋2コマ化済みなら既存を再利用）
   const prevDaily = mtReadSnapshotFromSheet('daily_edition');
   const hasTodayAnniv = Boolean(mtPickMonacoinHistoryForDate(jstDate));
+  let recentBacknumbers = [];
+  try {
+    recentBacknumbers = mtReadBacknumbers(7);
+  } catch (_) {}
   const dailyCtx = {
     network,
     monatalk: monatalkArticles,
     nistaBlog: nistaBlogAll,
+    nistaBlogRecent: nistaBlogArticles,
     monachaya: chayaData.items,
     monacards: recentMonacards,
+    drops: monacardDrops,
+    monacotto: monacottoListings,
+    monacharat: monacharatRecent,
+    monaledge: monaledgeArticles,
+    monadomWiki: monadomWikiUpdates,
+    noteJungjung: noteJungjungArticles,
+    youtube: youtubeVideos,
+    monaTools: monaToolsArticles,
+    recentBacknumbers,
     duels: monadomDuels,
     duel: monadomSpotlight || monadomDuels[0] || null
   };
