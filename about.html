@@ -15,7 +15,13 @@
   <link rel="apple-touch-icon" href="./favicon.svg" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=UnifrakturMaguntia&family=Playfair+Display:ital,wght@0,700;1,400&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=UnifrakturMaguntia&family=Playfair+Display:ital,wght@0,700;1,400&family=IBM+Plex+Mono:wght@400;500&family=Noto+Sans+JP:wght@400;500;700&family=Shippori+Mincho:wght@500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Zen+Antique&text=%E3%81%AB%E3%81%99%E3%81%9F%E5%8F%B2%E6%96%99%E7%B7%A8%E7%BA%82%E5%B1%80%E5%8D%B0%E9%95%B7%E6%A4%9C%E9%96%B2%E6%B8%88%E3%81%BF&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://monacoinista.github.io/mms-shared/mms-id.css" />
+  <link rel="stylesheet" href="https://monacoinista.github.io/mms-shared/mms-header.css" />
+  <link rel="stylesheet" href="https://monacoinista.github.io/mms-shared/mms-notify.css" />
+  <script src="https://monacoinista.github.io/mms-shared/mms-id.js"></script>
+  <script src="https://monacoinista.github.io/mms-shared/mms-notify.js"></script>
   <style>
     :root {
       --paper: #f8f5ef;
@@ -214,6 +220,40 @@
   </style>
 </head>
 <body>
+  <header class="site-header">
+    <div class="header-inner">
+      <a href="https://n-ista.org/index.html" class="site-brand">
+        <img src="https://n-ista.org/assets/mms-logo.png" alt="MMS ロゴ" class="brand-mark" width="52" height="52" />
+        <span class="site-brand__labels">
+          <span class="site-brand__ja">にすた史料編纂局</span>
+          <span class="site-brand__en">Monacoin-ista Memorial Seeker</span>
+        </span>
+      </a>
+
+      <div class="header-right">
+        <nav id="site-nav" class="site-nav" aria-label="グローバルナビゲーション">
+          <a href="https://n-ista.org/index.html" class="site-nav__link">概要</a>
+          <a href="https://n-ista.org/blog/index.html" class="site-nav__link">記録ブログ</a>
+          <a href="https://n-ista.org/monameshi/index.html" class="site-nav__link">連載小説</a>
+          <a href="./" class="site-nav__link is-active" aria-current="page">日刊情報紙</a>
+          <a href="https://drop.n-ista.org/" class="site-nav__link">配布所</a>
+          <a href="https://n-ista.org/team/index.html" class="site-nav__link">局員・関係</a>
+          <a href="https://n-ista.org/policy/index.html" class="site-nav__link">方針・規程</a>
+        </nav>
+
+        <div class="header-actions">
+          <div id="mms-notif-slot" class="mms-notif-slot"></div>
+          <a id="header-wallet-btn" class="header-wallet-btn" href="./#wallet" aria-label="ウォレット連携" title="ウォレット連携">ウォレット連携</a>
+          <button type="button" class="nav-toggle" aria-expanded="false" aria-controls="site-nav" aria-label="メニューを開く">
+            <span class="nav-toggle__bar"></span>
+            <span class="nav-toggle__bar"></span>
+            <span class="nav-toggle__bar"></span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </header>
+
   <div class="page">
     <header class="masthead">
       <div class="masthead-top">
@@ -300,5 +340,36 @@
       <a href="https://x.com/MONACOINISTA" target="_blank" rel="noopener noreferrer">X（DM）</a>
     </footer>
   </div>
+  <script>
+    (function () {
+      function syncWalletBtn() {
+        var btn = document.getElementById('header-wallet-btn');
+        if (!btn) return;
+        var m = (document.cookie || '').match(/(?:^|;\s*)mms_wallet=([^;]+)/);
+        var addr = (m && m[1]) ? decodeURIComponent(m[1]).trim() : '';
+        var connected = Boolean(addr);
+        document.body.classList.toggle('is-mpurse-verified', connected);
+        btn.classList.toggle('is-connected', connected);
+        if (window.MmsId && typeof window.MmsId.renderHeaderButton === 'function') {
+          if (!connected) {
+            window.MmsId.renderHeaderButton(btn, { connected: false, guestLabel: 'ウォレット連携' });
+          } else {
+            window.MmsId.sha256HexShort(addr).then(function (hex) {
+              window.MmsId.renderHeaderButton(btn, { connected: true, hex: hex, mode: 'icon-only' });
+            });
+          }
+        }
+      }
+      syncWalletBtn();
+      if (window.MmsNotify && typeof window.MmsNotify.mount === 'function') {
+        window.MmsNotify.mount({
+          container: '#mms-notif-slot',
+          siteId: 'portal-about',
+          bindMobileNav: true,
+          onWalletLogin: function () { syncWalletBtn(); }
+        });
+      }
+    })();
+  </script>
 </body>
 </html>

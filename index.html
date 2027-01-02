@@ -18,9 +18,13 @@
           crossorigin="anonymous"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=UnifrakturMaguntia&family=Playfair+Display:ital,wght@0,700;1,400&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=UnifrakturMaguntia&family=Playfair+Display:ital,wght@0,700;1,400&family=IBM+Plex+Mono:wght@400;500&family=Noto+Sans+JP:wght@400;500;700&family=Shippori+Mincho:wght@500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Zen+Antique&text=%E3%81%AB%E3%81%99%E3%81%9F%E5%8F%B2%E6%96%99%E7%B7%A8%E7%BA%82%E5%B1%80%E5%8D%B0%E9%95%B7%E6%A4%9C%E9%96%B2%E6%B8%88%E3%81%BF&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="https://monacoinista.github.io/mms-shared/mms-id.css" />
+  <link rel="stylesheet" href="https://monacoinista.github.io/mms-shared/mms-header.css" />
+  <link rel="stylesheet" href="https://monacoinista.github.io/mms-shared/mms-notify.css" />
   <script src="https://monacoinista.github.io/mms-shared/mms-id.js"></script>
+  <script src="https://monacoinista.github.io/mms-shared/mms-notify.js"></script>
   <style>
     @font-face {
       font-family: "MonaAA";
@@ -52,7 +56,7 @@
     }
     .sticky-header {
       position: sticky;
-      top: 0;
+      top: var(--mms-header-height, 80px);
       z-index: 30;
       background: var(--paper);
       margin-bottom: 16px;
@@ -164,8 +168,8 @@
         flex-direction: column;
         gap: 14px;
         position: sticky;
-        top: 56px;
-        max-height: calc(100vh - 68px);
+        top: calc(var(--mms-header-height, 80px) + 56px);
+        max-height: calc(100vh - var(--mms-header-height, 80px) - 68px);
         overflow-y: auto;
         padding-right: 4px;
         scrollbar-width: thin;
@@ -334,6 +338,7 @@
     }
     .mms-family-drop-badge {
       display: inline-block;
+      margin-left: 4px;
       padding: 0 5px;
       border-radius: 999px;
       background: #1f5c2e;
@@ -341,6 +346,7 @@
       font-size: 0.65rem;
       font-weight: 700;
       line-height: 1.45;
+      vertical-align: middle;
     }
     .mms-family-drop-badge[hidden] {
       display: none;
@@ -3832,15 +3838,41 @@
   </style>
 </head>
 <body>
-  <div class="page">
-    <nav class="mms-family-bar" aria-label="にすた史料編纂局 ファミリーサイト">
-      <a class="mms-family-parent" href="https://n-ista.org/" target="_blank" rel="noopener noreferrer">◆ にすた史料編纂局 ↗</a>
-      <div class="mms-family-children">
-        <span class="mms-family-item is-current" aria-current="page">モナタイムズ</span>
-        <a class="mms-family-item" href="https://n-ista.org/monameshi/" target="_blank" rel="noopener noreferrer">連載小説 ↗</a>
-        <a id="family-drop-link" class="mms-family-item is-drop" href="https://drop.n-ista.org/" target="_blank" rel="noopener noreferrer">モナカード配布所<span id="family-drop-badge" class="mms-family-drop-badge" hidden></span> ↗</a>
+  <header class="site-header">
+    <div class="header-inner">
+      <a href="https://n-ista.org/index.html" class="site-brand">
+        <img src="https://n-ista.org/assets/mms-logo.png" alt="MMS ロゴ" class="brand-mark" width="52" height="52" />
+        <span class="site-brand__labels">
+          <span class="site-brand__ja">にすた史料編纂局</span>
+          <span class="site-brand__en">Monacoin-ista Memorial Seeker</span>
+        </span>
+      </a>
+
+      <div class="header-right">
+        <nav id="site-nav" class="site-nav" aria-label="グローバルナビゲーション">
+          <a href="https://n-ista.org/index.html" class="site-nav__link">概要</a>
+          <a href="https://n-ista.org/blog/index.html" class="site-nav__link">記録ブログ</a>
+          <a href="https://n-ista.org/monameshi/index.html" class="site-nav__link">連載小説</a>
+          <a href="./" class="site-nav__link is-active" aria-current="page">日刊情報紙</a>
+          <a id="family-drop-link" href="https://drop.n-ista.org/" class="site-nav__link">配布所<span id="family-drop-badge" class="mms-family-drop-badge" hidden></span></a>
+          <a href="https://n-ista.org/team/index.html" class="site-nav__link">局員・関係</a>
+          <a href="https://n-ista.org/policy/index.html" class="site-nav__link">方針・規程</a>
+        </nav>
+
+        <div class="header-actions">
+          <div id="mms-notif-slot" class="mms-notif-slot"></div>
+          <button type="button" id="header-wallet-btn" class="header-wallet-btn" onclick="openWalletSettings()" aria-label="ウォレット連携" title="ウォレット連携">ウォレット連携</button>
+          <button type="button" class="nav-toggle" aria-expanded="false" aria-controls="site-nav" aria-label="メニューを開く">
+            <span class="nav-toggle__bar"></span>
+            <span class="nav-toggle__bar"></span>
+            <span class="nav-toggle__bar"></span>
+          </button>
+        </div>
       </div>
-    </nav>
+    </div>
+  </header>
+
+  <div class="page">
     <header id="masthead" class="masthead">
       <div id="masthead-confetti-layer" class="masthead-confetti-layer" aria-hidden="true"></div>
       <div class="masthead-top">
@@ -3848,7 +3880,6 @@
         <span id="masthead-top-center" class="masthead-top-center">MONACOIN COMMUNITY DIGEST</span>
         <span class="masthead-top-right">
           <span class="masthead-domain">PORTAL.N-ISTA.ORG</span>
-          <button type="button" id="header-wallet-btn" class="header-wallet-btn" onclick="openWalletSettings()" aria-label="ウォレット連携" title="ウォレット連携"></button>
         </span>
       </div>
       <div class="masthead-title-row">
@@ -3888,7 +3919,6 @@
         </nav>
         <div class="sticky-nav-right">
           <a href="#top" class="sticky-domain" onclick="window.scrollTo({ top: 0, behavior: 'smooth' }); return false;" title="ページ上部へ戻る">PORTAL.N-ISTA.ORG</a>
-          <button type="button" id="sticky-wallet-btn" class="header-wallet-btn sticky-wallet-btn" onclick="openWalletSettings()" aria-label="ウォレット連携" title="ウォレット連携"></button>
         </div>
       </div>
     </div>
@@ -4492,13 +4522,9 @@
         });
 
         const headerBtn = document.getElementById('header-wallet-btn');
-        const stickyBtn = document.getElementById('sticky-wallet-btn');
         const cardTitle = `にすた史料編纂局 IDカード（${meta.cardNo} / ${ach.dynamicClass}）`;
         if (headerBtn && getSavedWalletAddress() === addr) {
           headerBtn.setAttribute('title', cardTitle);
-        }
-        if (stickyBtn && getSavedWalletAddress() === addr) {
-          stickyBtn.setAttribute('title', cardTitle);
         }
 
         const archiveStatText = (mmsStats.m > 0 || mmsStats.d > 0)
@@ -4540,12 +4566,11 @@
 
     function updateHeaderWalletButton() {
       const btn = document.getElementById('header-wallet-btn');
-      const stickyBtn = document.getElementById('sticky-wallet-btn');
-      if (!btn && !stickyBtn) return;
+      if (!btn) return;
       const addr = getSavedWalletAddress();
       const connected = Boolean(addr);
       document.body.classList.toggle('is-mpurse-verified', connected);
-      const targets = [btn, stickyBtn].filter(Boolean);
+      const targets = [btn];
       targets.forEach(el => {
         el.classList.toggle('is-connected', connected);
         el.classList.toggle('is-active', currentType === 'wallet');
@@ -5305,7 +5330,9 @@
       const hdr = document.getElementById('sticky-header');
       const rail = document.getElementById('side-right');
       if (!hdr || !rail) return;
-      const h = Math.ceil(hdr.getBoundingClientRect().height) + 12;
+      const siteHdr = document.querySelector('.site-header');
+      const siteH = siteHdr ? Math.ceil(siteHdr.getBoundingClientRect().height) : 80;
+      const h = siteH + Math.ceil(hdr.getBoundingClientRect().height) + 12;
       rail.style.top = h + 'px';
       rail.style.maxHeight = `calc(100vh - ${h + 12}px)`;
     }
@@ -5314,6 +5341,10 @@
       const hdr = document.getElementById('sticky-header');
       const sentinel = document.getElementById('sticky-sentinel');
       if (!hdr || !sentinel) return;
+      const getSiteHeaderHeight = () => {
+        const siteHdr = document.querySelector('.site-header');
+        return siteHdr ? Math.ceil(siteHdr.getBoundingClientRect().height) : 80;
+      };
       const setStuck = (stuck) => {
         const next = Boolean(stuck);
         if (hdr.classList.contains('is-stuck') !== next) {
@@ -5322,14 +5353,15 @@
         }
       };
       if (typeof IntersectionObserver === 'function') {
+        const hh = getSiteHeaderHeight();
         const io = new IntersectionObserver((entries) => {
           if (!entries || !entries.length) return;
           setStuck(!entries[0].isIntersecting);
-        }, { threshold: 0 });
+        }, { threshold: 0, rootMargin: `-${hh}px 0px 0px 0px` });
         io.observe(sentinel);
       } else {
         const onScroll = () => {
-          setStuck(sentinel.getBoundingClientRect().bottom <= 0);
+          setStuck(sentinel.getBoundingClientRect().bottom <= getSiteHeaderHeight());
         };
         window.addEventListener('scroll', onScroll, { passive: true });
         onScroll();
@@ -6944,6 +6976,13 @@
       const performWalletLogout = async (opts) => {
         const silent = Boolean(opts && opts.silent);
         clearMmsWalletCookie();
+        if (window.MmsNotify) {
+          if (silent && typeof window.MmsNotify.clearSession === 'function') {
+            window.MmsNotify.clearSession();
+          } else if (typeof window.MmsNotify.logout === 'function') {
+            try { await window.MmsNotify.logout(); } catch (_) {}
+          }
+        }
         backnumberCache = null;
         monameshiStoryCache = null;
         monameshiStoryError = '';
@@ -8197,8 +8236,29 @@
 
     initBirthdayEdition();
     initWalletEvents();
+    if (window.MmsNotify && typeof window.MmsNotify.mount === 'function') {
+      window.MmsNotify.mount({
+        container: '#mms-notif-slot',
+        siteId: 'portal',
+        bindMobileNav: true,
+        onWalletLogin: (addr) => {
+          if (!addr) return;
+          setMmsWalletCookie(addr);
+          const inputEl = document.getElementById('wallet-address');
+          if (inputEl) inputEl.value = addr;
+          setWalletStatus(`ウォレット連携済: ${addr}（演出用セッションCookieを保存／送金・秘密鍵取得は行いません）`);
+          updateHeaderWalletButton();
+          renderWalletIdCard();
+          performReaderCheckin(addr);
+          rerenderDailyWidgets();
+        }
+      });
+    }
     loadSolarMiningStatus();
     initStickyHeaderObserver();
+    if (location.hash === '#wallet') {
+      openWalletSettings();
+    }
 
     const isPreviewMaint = new URLSearchParams(location.search).get('preview') === 'maintenance';
     if (MAINTENANCE_MODE || isPreviewMaint) {
